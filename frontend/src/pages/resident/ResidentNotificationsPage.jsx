@@ -59,8 +59,8 @@ export function ResidentNotificationsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Thông báo của tôi</h1>
-          <p className="text-sm text-slate-500 mt-1">Cập nhật hóa đơn, thanh toán, phản ánh và thông báo từ ban quản lý</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Thông báo của tôi</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Cập nhật hóa đơn, thanh toán, phản ánh và thông báo từ ban quản lý</p>
         </div>
         <Button variant="secondary" onClick={handleMarkAllRead}>
           <CheckCheck className="h-4 w-4" /> Đánh dấu đã đọc tất cả
@@ -78,15 +78,15 @@ export function ResidentNotificationsPage() {
                   key={n.id}
                   onClick={() => !n.read && handleMarkRead(n.id)}
                   className={`rounded-lg border p-3.5 text-sm cursor-pointer transition-colors ${
-                    n.read ? 'border-slate-200 bg-white' : 'border-blue-200 bg-blue-50/70'
+                    n.read ? 'border-ocean-border/15 bg-white' : 'border-ocean-primary/30 bg-ocean-surface-muted/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">{n.title}</span>
+                    <span className="font-semibold text-ocean-text">{n.title}</span>
                     {!n.read && <Badge variant="primary">Mới</Badge>}
                   </div>
-                  <p className="text-slate-600 mt-1">{n.content}</p>
-                  <div className="text-xs text-slate-400 mt-2">{formatDateTime(n.createdAt)}</div>
+                  <p className="text-ocean-text/75 mt-1">{n.content}</p>
+                  <div className="text-xs text-ocean-text/55 mt-2">{formatDateTime(n.createdAt)}</div>
                 </div>
               ))}
             </div>
@@ -99,13 +99,13 @@ export function ResidentNotificationsPage() {
           ) : (
             <div className="space-y-3">
               {announcements.map((a) => (
-                <div key={a.id} className="rounded-lg border border-slate-200 p-4 text-sm">
+                <div key={a.id} className="rounded-lg border border-ocean-border/15 p-4 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">{a.title}</span>
+                    <span className="font-semibold text-ocean-text">{a.title}</span>
                     <Badge variant="info">{a.announcementType}</Badge>
                   </div>
-                  <p className="text-slate-700 mt-2 whitespace-pre-line">{a.content}</p>
-                  <div className="text-xs text-slate-400 mt-2">
+                  <p className="text-ocean-text/85 mt-2 whitespace-pre-line">{a.content}</p>
+                  <div className="text-xs text-ocean-text/55 mt-2">
                     {a.createdByName} · {formatDateTime(a.publishedAt)}
                   </div>
                 </div>

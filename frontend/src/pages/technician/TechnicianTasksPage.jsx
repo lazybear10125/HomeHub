@@ -51,8 +51,8 @@ export function TechnicianTasksPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Công việc được phân công</h1>
-          <p className="text-sm text-slate-500 mt-1">Danh sách sự cố và lịch sử nhiệm vụ của bản thân</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Công việc được phân công</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Danh sách sự cố và lịch sử nhiệm vụ của bản thân</p>
         </div>
         <Checkbox
           label="Chỉ hiện công việc đang phụ trách"
@@ -68,7 +68,7 @@ export function TechnicianTasksPage() {
           error={error}
           onRetry={() => load(page)}
           columns={[
-            { key: 'complaintCode', title: 'Mã sự cố', render: (t) => <strong className="text-blue-700">{t.complaintCode}</strong> },
+            { key: 'complaintCode', title: 'Mã sự cố', render: (t) => <strong className="text-ocean-primary-strong">{t.complaintCode}</strong> },
             { key: 'complaintTitle', title: 'Tiêu đề' },
             { key: 'apartmentCode', title: 'Căn hộ' },
             { key: 'categoryName', title: 'Danh mục' },

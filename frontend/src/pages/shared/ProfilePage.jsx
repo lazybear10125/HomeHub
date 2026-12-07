@@ -37,30 +37,30 @@ export function ProfilePage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Hồ sơ cá nhân</h1>
-        <p className="text-sm text-slate-500 mt-1">Thông tin tài khoản và bảo mật đăng nhập</p>
+        <h1 className="text-2xl font-semibold text-ocean-text">Hồ sơ cá nhân</h1>
+        <p className="text-sm text-ocean-text/65 mt-1">Thông tin tài khoản và bảo mật đăng nhập</p>
       </div>
 
       <Card title="Thông tin tài khoản">
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <div>
-            <dt className="text-slate-500">Tên đăng nhập</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">{user?.username}</dd>
+            <dt className="text-ocean-text/65">Tên đăng nhập</dt>
+            <dd className="font-semibold text-ocean-text mt-0.5">{user?.username}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Họ và tên</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">{user?.fullName}</dd>
+            <dt className="text-ocean-text/65">Họ và tên</dt>
+            <dd className="font-semibold text-ocean-text mt-0.5">{user?.fullName}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Email</dt>
-            <dd className="font-medium text-slate-900 mt-0.5">{user?.email || '—'}</dd>
+            <dt className="text-ocean-text/65">Email</dt>
+            <dd className="font-medium text-ocean-text mt-0.5">{user?.email || '—'}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Số điện thoại</dt>
-            <dd className="font-medium text-slate-900 mt-0.5">{user?.phone || '—'}</dd>
+            <dt className="text-ocean-text/65">Số điện thoại</dt>
+            <dd className="font-medium text-ocean-text mt-0.5">{user?.phone || '—'}</dd>
           </div>
           <div className="sm:col-span-2">
-            <dt className="text-slate-500">Vai trò</dt>
+            <dt className="text-ocean-text/65">Vai trò</dt>
             <dd className="mt-1 flex flex-wrap gap-2">
               {(user?.roles || []).map((r) => (
                 <Badge key={r} variant="primary">

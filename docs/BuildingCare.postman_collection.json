@@ -1,0 +1,214 @@
+{
+  "info": {
+    "name": "BuildingCare API Collection",
+    "_postman_id": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+    "description": "Bộ sưu tập API đầy đủ cho hệ thống quản lý chung cư BuildingCare (Spring Boot 3.5.x + JWT).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Login (auto-save accessToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.data && json.data.accessToken) {",
+                  "    pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"1\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/refresh"
+          }
+        },
+        {
+          "name": "Current User (/me)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"1\",\n  \"newPassword\": \"NewPass@123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/change-password"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Users, Roles & Settings",
+      "item": [
+        { "name": "List Users", "request": { "method": "GET", "url": "{{baseUrl}}/api/users?page=0&size=10" } },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"staff01\",\n  \"password\": \"Staff@123\",\n  \"fullName\": \"Nhân Viên Mới\",\n  \"email\": \"staff01@buildingcare.vn\",\n  \"phone\": \"0909111222\",\n  \"roles\": [\"MANAGER\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/users"
+          }
+        },
+        { "name": "List Technicians", "request": { "method": "GET", "url": "{{baseUrl}}/api/users/technicians" } },
+        { "name": "List Roles", "request": { "method": "GET", "url": "{{baseUrl}}/api/roles" } },
+        { "name": "List Activity Logs", "request": { "method": "GET", "url": "{{baseUrl}}/api/activity-logs?page=0&size=20" } },
+        { "name": "List Settings", "request": { "method": "GET", "url": "{{baseUrl}}/api/settings" } }
+      ]
+    },
+    {
+      "name": "3. Building, Residents & Vehicles",
+      "item": [
+        { "name": "List Floors", "request": { "method": "GET", "url": "{{baseUrl}}/api/floors" } },
+        { "name": "List Apartments", "request": { "method": "GET", "url": "{{baseUrl}}/api/apartments?page=0&size=10" } },
+        { "name": "My Apartments (Resident)", "request": { "method": "GET", "url": "{{baseUrl}}/api/apartments/my" } },
+        { "name": "List Residents", "request": { "method": "GET", "url": "{{baseUrl}}/api/residents?page=0&size=10" } },
+        { "name": "My Resident Profile", "request": { "method": "GET", "url": "{{baseUrl}}/api/residents/me" } },
+        { "name": "List Vehicles", "request": { "method": "GET", "url": "{{baseUrl}}/api/vehicles?page=0&size=10" } },
+        { "name": "My Vehicles (Resident)", "request": { "method": "GET", "url": "{{baseUrl}}/api/vehicles/my" } }
+      ]
+    },
+    {
+      "name": "4. Complaints & Assignments",
+      "item": [
+        { "name": "List Complaint Categories", "request": { "method": "GET", "url": "{{baseUrl}}/api/complaint-categories" } },
+        { "name": "List Complaints", "request": { "method": "GET", "url": "{{baseUrl}}/api/complaints?page=0&size=10" } },
+        { "name": "Get Complaint Detail", "request": { "method": "GET", "url": "{{baseUrl}}/api/complaints/1" } },
+        {
+          "name": "Create Complaint (Resident)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"apartmentId\": 1,\n  \"categoryId\": 1,\n  \"title\": \"Hỏng đèn hành lang\",\n  \"description\": \"Đèn nhấp nháy liên tục\",\n  \"locationDetail\": \"Hành lang tầng 1\",\n  \"priority\": \"MEDIUM\"\n}"
+            },
+            "url": "{{baseUrl}}/api/complaints"
+          }
+        },
+        {
+          "name": "Confirm Complaint (Manager)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"note\": \"Đã tiếp nhận\"\n}" },
+            "url": "{{baseUrl}}/api/complaints/1/confirm"
+          }
+        },
+        {
+          "name": "Assign Technician (Manager)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"complaintId\": 1,\n  \"technicianId\": 5,\n  \"note\": \"Xử lý trong ngày\"\n}"
+            },
+            "url": "{{baseUrl}}/api/complaint-assignments"
+          }
+        },
+        { "name": "My Tasks (Technician)", "request": { "method": "GET", "url": "{{baseUrl}}/api/complaint-assignments/my-tasks" } }
+      ]
+    },
+    {
+      "name": "5. Finance (Fees, Invoices & Payments)",
+      "item": [
+        { "name": "List Fee Types", "request": { "method": "GET", "url": "{{baseUrl}}/api/fees" } },
+        { "name": "List Invoices", "request": { "method": "GET", "url": "{{baseUrl}}/api/invoices?page=0&size=10" } },
+        { "name": "My Invoices (Resident)", "request": { "method": "GET", "url": "{{baseUrl}}/api/invoices/my" } },
+        {
+          "name": "Generate Batch Invoices",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billingMonth\": 12,\n  \"billingYear\": 2026\n}"
+            },
+            "url": "{{baseUrl}}/api/invoices/generate-batch"
+          }
+        },
+        { "name": "List Payments", "request": { "method": "GET", "url": "{{baseUrl}}/api/payments?page=0&size=10" } },
+        { "name": "List Payment Accounts", "request": { "method": "GET", "url": "{{baseUrl}}/api/payment-accounts" } }
+      ]
+    },
+    {
+      "name": "6. Announcements, Notifications & Reports",
+      "item": [
+        { "name": "List Announcements", "request": { "method": "GET", "url": "{{baseUrl}}/api/announcements?page=0&size=10" } },
+        { "name": "List Notifications", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications?page=0&size=20" } },
+        { "name": "Unread Notification Count", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications/unread-count" } },
+        { "name": "Admin Dashboard", "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/admin" } },
+        { "name": "Accountant Dashboard", "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/accountant" } },
+        { "name": "Technician Dashboard", "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/technician" } },
+        { "name": "Resident Dashboard", "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/resident" } },
+        { "name": "Financial Report", "request": { "method": "GET", "url": "{{baseUrl}}/api/reports/financial" } },
+        { "name": "Export Invoices CSV", "request": { "method": "GET", "url": "{{baseUrl}}/api/reports/invoices/export" } },
+        { "name": "Health Check", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/api/health" } }
+      ]
+    }
+  ]
+}

@@ -134,10 +134,10 @@ export function VehiclesPage({ residentMode = false }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-semibold text-ocean-text">
             {residentMode ? 'Phương tiện của tôi' : 'Quản lý phương tiện'}
           </h1>
-          <p className="text-sm text-slate-500 mt-1">Đăng ký, tra cứu biển số và theo dõi trạng thái gửi xe</p>
+          <p className="text-sm text-ocean-text/65 mt-1">Đăng ký, tra cứu biển số và theo dõi trạng thái gửi xe</p>
         </div>
         <Button onClick={openCreate}>
           <Plus className="h-4 w-4" /> Đăng ký phương tiện
@@ -167,7 +167,7 @@ export function VehiclesPage({ residentMode = false }) {
           error={error}
           onRetry={() => load(page)}
           columns={[
-            { key: 'licensePlate', title: 'Biển số', render: (v) => <span className="font-bold text-slate-900">{v.licensePlate}</span> },
+            { key: 'licensePlate', title: 'Biển số', render: (v) => <span className="font-semibold text-ocean-text">{v.licensePlate}</span> },
             { key: 'vehicleType', title: 'Loại xe', render: (v) => VEHICLE_TYPE_LABELS[v.vehicleType] || v.vehicleType },
             { key: 'brand', title: 'Hãng / Dòng xe', render: (v) => [v.brand, v.model].filter(Boolean).join(' ') || '—' },
             { key: 'apartmentCode', title: 'Căn hộ' },
@@ -192,7 +192,7 @@ export function VehiclesPage({ residentMode = false }) {
                       <Edit2 className="h-4 w-4" />
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setDeactivateTarget(v)} title="Ngừng đăng ký">
-                      <Ban className="h-4 w-4 text-rose-600" />
+                      <Ban className="h-4 w-4 text-semantic-danger" />
                     </Button>
                   </div>
                 ) : null,
@@ -226,7 +226,7 @@ export function VehiclesPage({ residentMode = false }) {
             <Input label="Màu sắc" {...register('color')} />
           </div>
           <Textarea label="Ghi chú" {...register('note')} />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button type="submit" loading={isSubmitting}>Lưu</Button>
           </div>

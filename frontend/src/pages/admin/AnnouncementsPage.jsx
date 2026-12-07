@@ -78,8 +78,8 @@ export function AnnouncementsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Quản lý thông báo</h1>
-          <p className="text-sm text-slate-500 mt-1">Gửi thông báo bảo trì, thu phí và tin tức đến cư dân</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Quản lý thông báo</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Gửi thông báo bảo trì, thu phí và tin tức đến cư dân</p>
         </div>
         <Button onClick={() => setModalOpen(true)}>
           <Plus className="h-4 w-4" /> Phát hành thông báo
@@ -94,7 +94,7 @@ export function AnnouncementsPage() {
           error={error}
           onRetry={() => load(page)}
           columns={[
-            { key: 'title', title: 'Tiêu đề', render: (a) => <span className="font-semibold text-slate-900">{a.title}</span> },
+            { key: 'title', title: 'Tiêu đề', render: (a) => <span className="font-semibold text-ocean-text">{a.title}</span> },
             { key: 'announcementType', title: 'Phân loại', render: (a) => <Badge variant="info">{a.announcementType}</Badge> },
             {
               key: 'targetType',
@@ -132,7 +132,7 @@ export function AnnouncementsPage() {
             </Select>
           )}
           <Textarea label="Nội dung thông báo" rows={4} required value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button type="submit" loading={submitting}>Phát hành</Button>
           </div>

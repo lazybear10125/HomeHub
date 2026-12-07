@@ -51,8 +51,8 @@ export function ReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Báo cáo tài chính</h1>
-          <p className="text-sm text-slate-500 mt-1">Tổng hợp doanh thu, công nợ và xuất dữ liệu hóa đơn</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Báo cáo tài chính</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Tổng hợp doanh thu, công nợ và xuất dữ liệu hóa đơn</p>
         </div>
         <Button onClick={handleExportCsv}>
           <Download className="h-4 w-4" /> Xuất CSV hóa đơn

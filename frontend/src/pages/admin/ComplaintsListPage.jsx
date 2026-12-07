@@ -61,10 +61,10 @@ export function ComplaintsListPage({ residentMode = false }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-semibold text-ocean-text">
             {residentMode ? 'Phản ánh của tôi' : 'Tiếp nhận & Xử lý phản ánh'}
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-ocean-text/65 mt-1">
             Theo dõi trạng thái, phân công kỹ thuật viên và lịch sử xử lý sự cố
           </p>
         </div>
@@ -99,8 +99,8 @@ export function ComplaintsListPage({ residentMode = false }) {
           error={error}
           onRetry={() => load(page)}
           columns={[
-            { key: 'code', title: 'Mã', render: (c) => <span className="font-semibold text-blue-700">{c.code}</span> },
-            { key: 'title', title: 'Tiêu đề', render: (c) => <span className="font-medium text-slate-900">{c.title}</span> },
+            { key: 'code', title: 'Mã', render: (c) => <span className="font-semibold text-ocean-primary-strong">{c.code}</span> },
+            { key: 'title', title: 'Tiêu đề', render: (c) => <span className="font-medium text-ocean-text">{c.title}</span> },
             { key: 'apartmentCode', title: 'Căn hộ' },
             { key: 'categoryName', title: 'Danh mục' },
             {

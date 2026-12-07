@@ -15,9 +15,9 @@
 - `database/apartment_management.sql`
 - `backend/pom.xml`, `backend/src/main/java/com/buildingcare/**`, `backend/src/test/java/com/buildingcare/**`, `backend/.env.example`, `backend/Dockerfile`
 - `frontend/package.json`, `frontend/src/**`, `frontend/.env.example`, `frontend/Dockerfile`, `frontend/nginx.conf`
-- `docs/ERD.md`, `docs/DATABASE.md`, `docs/USE_CASE.md`, `docs/API.md`, `docs/SETUP.md`, `docs/PROGRESS.md`
+- `docs/ERD.md`, `docs/DATABASE.md`, `docs/USE_CASE.md`, `docs/API.md`, `docs/SETUP.md`, `docs/PROGRESS.md`, `docs/DEMO_ACCOUNTS.md`, `docs/BuildingCare.postman_collection.json`
 - `docker-compose.yml`, `README.md`, `.gitignore`
 
 ## 3. Lỗi / Lưu ý
-- Cần cấu hình `DB_PASSWORD`, `JWT_SECRET`, `APP_SEED_PASSWORD` trong `.env` trước khi chạy môi trường MySQL thực tế.
-- Kiểm thử tích hợp Backend chạy trên H2 chế độ MySQL (`application-test.yml`).
+- Cần cấu hình `DB_PASSWORD`, `JWT_SECRET`, `APP_SEED_PASSWORD` trong `.env` trước khi chạy môi trường MySQL/MariaDB thực tế (đã cập nhật `DB_DRIVER=org.mariadb.jdbc.Driver` và `DB_URL=jdbc:mariadb://...` trong `backend/.env.example`).
+- Kiểm thử tích hợp Backend chạy trên H2 chế độ MySQL (`application-test.yml`, đã bổ sung dependency `com.h2database:h2` vào `backend/pom.xml` để `./mvnw test` chạy thành công).

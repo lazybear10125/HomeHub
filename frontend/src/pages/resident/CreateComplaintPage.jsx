@@ -72,8 +72,8 @@ export function CreateComplaintPage() {
           <ArrowLeft className="h-4 w-4" /> Quay lại
         </Button>
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Gửi phản ánh mới</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Mô tả chi tiết sự cố để ban quản lý tiếp nhận và xử lý nhanh nhất</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Gửi phản ánh mới</h1>
+          <p className="text-sm text-ocean-text/65 mt-0.5">Mô tả chi tiết sự cố để ban quản lý tiếp nhận và xử lý nhanh nhất</p>
         </div>
       </div>
 
@@ -111,7 +111,7 @@ export function CreateComplaintPage() {
             onChange={setAttachments}
           />
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => navigate(-1)}>Hủy</Button>
             <Button type="submit" loading={isSubmitting}>Gửi phản ánh</Button>
           </div>

@@ -35,8 +35,8 @@ export function TechniciansPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Đội ngũ kỹ thuật viên</h1>
-        <p className="text-sm text-slate-500 mt-1">Theo dõi danh sách và khối lượng công việc của kỹ thuật viên</p>
+        <h1 className="text-2xl font-semibold text-ocean-text">Đội ngũ kỹ thuật viên</h1>
+        <p className="text-sm text-ocean-text/65 mt-1">Theo dõi danh sách và khối lượng công việc của kỹ thuật viên</p>
       </div>
 
       <Card>

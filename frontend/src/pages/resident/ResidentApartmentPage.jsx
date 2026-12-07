@@ -37,8 +37,8 @@ export function ResidentApartmentPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Thông tin căn hộ & Cư trú</h1>
-        <p className="text-sm text-slate-500 mt-1">Chi tiết căn hộ đang cư trú và thành viên cùng hộ</p>
+        <h1 className="text-2xl font-semibold text-ocean-text">Thông tin căn hộ & Cư trú</h1>
+        <p className="text-sm text-ocean-text/65 mt-1">Chi tiết căn hộ đang cư trú và thành viên cùng hộ</p>
       </div>
 
       {apartments.length === 0 ? (
@@ -55,10 +55,10 @@ export function ResidentApartmentPage() {
               action={<Badge variant={st.variant}>{st.label}</Badge>}
             >
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mb-5">
-                <div><span className="text-slate-500">Diện tích:</span> <strong>{apt.area} m²</strong></div>
-                <div><span className="text-slate-500">Số phòng:</span> <strong>{apt.roomCount}</strong></div>
-                <div><span className="text-slate-500">Số thành viên:</span> <strong>{apt.activeResidentCount}</strong></div>
-                <div><span className="text-slate-500">Ghi chú:</span> <strong>{apt.note || '—'}</strong></div>
+                <div><span className="text-ocean-text/65">Diện tích:</span> <strong>{apt.area} m²</strong></div>
+                <div><span className="text-ocean-text/65">Số phòng:</span> <strong>{apt.roomCount}</strong></div>
+                <div><span className="text-ocean-text/65">Số thành viên:</span> <strong>{apt.activeResidentCount}</strong></div>
+                <div><span className="text-ocean-text/65">Ghi chú:</span> <strong>{apt.note || '—'}</strong></div>
               </div>
               <DataTable
                 data={(apt.activeResidents || []).filter((r) => r.active)}

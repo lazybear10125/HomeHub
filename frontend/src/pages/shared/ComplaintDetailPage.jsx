@@ -221,11 +221,11 @@ export function ComplaintDetailPage() {
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-slate-900">{complaint.code}: {complaint.title}</h1>
+              <h1 className="text-xl font-semibold text-ocean-text">{complaint.code}: {complaint.title}</h1>
               <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
               <Badge variant={priorityMeta.variant}>{priorityMeta.label}</Badge>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-ocean-text/65 mt-1">
               Căn hộ {complaint.apartmentCode} · Người gửi: {complaint.residentName} ({complaint.residentPhone}) · {formatDateTime(complaint.createdAt)}
             </p>
           </div>
@@ -285,52 +285,52 @@ export function ComplaintDetailPage() {
           <Card title="Thông tin phản ánh">
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mb-4">
               <div>
-                <dt className="text-slate-500">Danh mục</dt>
-                <dd className="font-medium text-slate-900">{complaint.categoryName}</dd>
+                <dt className="text-ocean-text/65">Danh mục</dt>
+                <dd className="font-medium text-ocean-text">{complaint.categoryName}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Vị trí cụ thể</dt>
-                <dd className="font-medium text-slate-900">{complaint.locationDetail || '—'}</dd>
+                <dt className="text-ocean-text/65">Vị trí cụ thể</dt>
+                <dd className="font-medium text-ocean-text">{complaint.locationDetail || '—'}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Kỹ thuật viên phụ trách</dt>
-                <dd className="font-medium text-slate-900">{complaint.currentTechnicianName || 'Chưa phân công'}</dd>
+                <dt className="text-ocean-text/65">Kỹ thuật viên phụ trách</dt>
+                <dd className="font-medium text-ocean-text">{complaint.currentTechnicianName || 'Chưa phân công'}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Hạn xử lý</dt>
-                <dd className="font-medium text-slate-900">{formatDateTime(complaint.dueDate)}</dd>
+                <dt className="text-ocean-text/65">Hạn xử lý</dt>
+                <dd className="font-medium text-ocean-text">{formatDateTime(complaint.dueDate)}</dd>
               </div>
             </dl>
 
-            <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-800 whitespace-pre-line">
+            <div className="rounded-lg bg-ocean-surface p-4 text-sm text-ocean-text whitespace-pre-line">
               {complaint.description}
             </div>
 
             {complaint.rejectionReason && (
-              <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+              <div className="mt-4 rounded-lg border border-semantic-danger/30 bg-red-50 p-3 text-sm text-red-800">
                 <strong>Lý do từ chối:</strong> {complaint.rejectionReason}
               </div>
             )}
 
             {complaint.resolutionSummary && (
-              <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+              <div className="mt-4 rounded-lg border border-semantic-success/30 bg-green-50 p-3 text-sm text-green-800">
                 <strong>Kết quả xử lý:</strong> {complaint.resolutionSummary}
               </div>
             )}
 
             {complaint.attachments?.length > 0 && (
               <div className="mt-5">
-                <h4 className="text-sm font-semibold text-slate-800 mb-2">Hình ảnh đính kèm</h4>
+                <h4 className="text-sm font-semibold text-ocean-text mb-2">Hình ảnh đính kèm</h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {complaint.attachments.map((att) => (
                     <button
                       key={att.id}
                       type="button"
                       onClick={() => setPreviewUrl(att.fileUrl)}
-                      className="group relative rounded-lg border border-slate-200 overflow-hidden text-left"
+                      className="group relative rounded-lg border border-ocean-border/15 overflow-hidden text-left"
                     >
                       <img src={att.fileUrl} alt={att.fileName} className="h-24 w-full object-cover" />
-                      <span className="block px-2 py-1 text-[11px] bg-white text-slate-600 truncate">
+                      <span className="block px-2 py-1 text-[11px] bg-white text-ocean-text/75 truncate">
                         {att.attachmentStage}
                       </span>
                     </button>
@@ -344,21 +344,21 @@ export function ComplaintDetailPage() {
             <div className="space-y-3 mb-4">
               {complaint.comments?.length ? (
                 complaint.comments.map((cm) => (
-                  <div key={cm.id} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm">
+                  <div key={cm.id} className="rounded-lg border border-ocean-border/10 bg-ocean-surface p-3 text-sm">
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="font-semibold text-slate-900">
+                      <span className="font-semibold text-ocean-text">
                         {cm.userName}{' '}
-                        <span className="text-xs font-normal text-slate-500">
+                        <span className="text-xs font-normal text-ocean-text/65">
                           ({(cm.userRoles || []).map((r) => ROLE_LABELS[r] || r).join(', ')})
                         </span>
                       </span>
-                      <span className="text-xs text-slate-400">{formatDateTime(cm.createdAt)}</span>
+                      <span className="text-xs text-ocean-text/55">{formatDateTime(cm.createdAt)}</span>
                     </div>
-                    <p className="text-slate-700 whitespace-pre-line">{cm.content}</p>
+                    <p className="text-ocean-text/85 whitespace-pre-line">{cm.content}</p>
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-slate-500 flex items-center gap-2">
+                <p className="text-sm text-ocean-text/65 flex items-center gap-2">
                   <MessageSquare className="h-4 w-4" /> Chưa có bình luận nào
                 </p>
               )}
@@ -381,13 +381,13 @@ export function ComplaintDetailPage() {
             <Card title="Đánh giá chất lượng xử lý">
               {complaint.rating ? (
                 <div className="space-y-2 text-sm">
-                  <div className="flex items-center gap-1 text-amber-500">
+                  <div className="flex items-center gap-1 text-semantic-warning">
                     {Array.from({ length: complaint.rating.rating }).map((_, idx) => (
-                      <Star key={idx} className="h-5 w-5 fill-amber-400" />
+                      <Star key={idx} className="h-5 w-5 fill-semantic-warning" />
                     ))}
-                    <span className="ml-2 font-semibold text-slate-800">{complaint.rating.rating}/5 sao</span>
+                    <span className="ml-2 font-semibold text-ocean-text">{complaint.rating.rating}/5 sao</span>
                   </div>
-                  {complaint.rating.feedback && <p className="text-slate-700">{complaint.rating.feedback}</p>}
+                  {complaint.rating.feedback && <p className="text-ocean-text/85">{complaint.rating.feedback}</p>}
                 </div>
               ) : (
                 <form onSubmit={handleSubmitRating} className="space-y-3">
@@ -415,14 +415,14 @@ export function ComplaintDetailPage() {
           <Card title="Lịch sử trạng thái">
             <div className="space-y-4">
               {(complaint.statusHistory || []).map((h) => (
-                <div key={h.id} className="border-l-2 border-blue-200 pl-3 text-sm">
-                  <div className="font-semibold text-slate-900">
+                <div key={h.id} className="border-l-2 border-ocean-primary/30 pl-3 text-sm">
+                  <div className="font-semibold text-ocean-text">
                     {COMPLAINT_STATUS_META[h.toStatus]?.label || h.toStatus}
                   </div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-ocean-text/65">
                     {h.changedByName} · {formatDateTime(h.createdAt)}
                   </div>
-                  {h.note && <p className="text-xs text-slate-600 mt-1">{h.note}</p>}
+                  {h.note && <p className="text-xs text-ocean-text/75 mt-1">{h.note}</p>}
                 </div>
               ))}
             </div>
@@ -432,20 +432,20 @@ export function ComplaintDetailPage() {
             {complaint.assignments?.length ? (
               <div className="space-y-3 text-sm">
                 {complaint.assignments.map((a) => (
-                  <div key={a.id} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                  <div key={a.id} className="rounded-lg border border-ocean-border/10 bg-ocean-surface p-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-slate-900">{a.technicianName}</span>
+                      <span className="font-semibold text-ocean-text">{a.technicianName}</span>
                       {a.current && <Badge variant="primary">Hiện tại</Badge>}
                     </div>
-                    <div className="text-xs text-slate-500 mt-1">
+                    <div className="text-xs text-ocean-text/65 mt-1">
                       Giao bởi {a.assignedByName} · {formatDateTime(a.assignedAt)}
                     </div>
-                    {a.note && <div className="text-xs text-slate-600 mt-1">{a.note}</div>}
+                    {a.note && <div className="text-xs text-ocean-text/75 mt-1">{a.note}</div>}
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate-500">Chưa có phân công</p>
+              <p className="text-sm text-ocean-text/65">Chưa có phân công</p>
             )}
           </Card>
         </div>
@@ -460,7 +460,7 @@ export function ComplaintDetailPage() {
             onChange={(e) => setRejectReason(e.target.value)}
             placeholder="Nhập lý do từ chối phản ánh..."
           />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setRejectOpen(false)}>Hủy</Button>
             <Button type="submit" variant="danger" loading={submitting}>Từ chối</Button>
           </div>
@@ -490,7 +490,7 @@ export function ComplaintDetailPage() {
             value={assignForm.note}
             onChange={(e) => setAssignForm({ ...assignForm, note: e.target.value })}
           />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setAssignOpen(false)}>Hủy</Button>
             <Button type="submit" loading={submitting}>Phân công</Button>
           </div>
@@ -505,7 +505,7 @@ export function ComplaintDetailPage() {
             value={reopenNote}
             onChange={(e) => setReopenNote(e.target.value)}
           />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setReopenOpen(false)}>Hủy</Button>
             <Button type="submit" loading={submitting}>Gửi yêu cầu</Button>
           </div>
@@ -534,7 +534,7 @@ export function ComplaintDetailPage() {
             files={techForm.attachments}
             onChange={(attachments) => setTechForm({ ...techForm, attachments })}
           />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setTechStatusOpen(false)}>Hủy</Button>
             <Button type="submit" loading={submitting}>Lưu cập nhật</Button>
           </div>

@@ -116,8 +116,8 @@ export function UsersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Tài khoản & Phân quyền</h1>
-          <p className="text-sm text-slate-500 mt-1">Quản lý tài khoản người dùng, gán vai trò và khóa/mở khóa</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Tài khoản & Phân quyền</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Quản lý tài khoản người dùng, gán vai trò và khóa/mở khóa</p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4" /> Thêm tài khoản
@@ -214,7 +214,7 @@ export function UsersPage() {
             <Input label="Số điện thoại" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Vai trò</label>
+            <label className="block text-sm font-medium text-ocean-text/85 mb-2">Vai trò</label>
             <div className="flex flex-wrap gap-3">
               {ALL_ROLES.map((r) => (
                 <Checkbox
@@ -226,7 +226,7 @@ export function UsersPage() {
               ))}
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>Hủy</Button>
             <Button type="submit" loading={submitting}>Tạo tài khoản</Button>
           </div>

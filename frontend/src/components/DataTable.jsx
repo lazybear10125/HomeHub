@@ -11,13 +11,13 @@ export function SearchFilterBar({
     <div className="flex flex-wrap items-center gap-3 mb-4">
       {onSearchChange && (
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ocean-text/45" />
           <input
             type="text"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full rounded-lg border border-ocean-border/25 bg-white pl-9 pr-3 py-2 text-sm text-ocean-text placeholder:text-ocean-text/45 transition-colors duration-fast focus:border-ocean-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary/25"
           />
         </div>
       )}
@@ -29,9 +29,9 @@ export function SearchFilterBar({
 export function Pagination({ page, totalPages, totalElements, onPageChange }) {
   if (totalPages <= 1) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 mt-4 text-sm text-slate-600">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ocean-border/10 pt-4 mt-4 text-sm text-ocean-text/75">
       <span>
-        Trang <strong>{page + 1}</strong> / {totalPages} ({totalElements} bản ghi)
+        Trang <strong className="text-ocean-text">{page + 1}</strong> / {totalPages} ({totalElements} bản ghi)
       </span>
       <div className="flex items-center gap-2">
         <Button
@@ -75,13 +75,13 @@ export function DataTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-slate-200 text-sm">
-        <thead className="bg-slate-50">
+      <table className="min-w-full divide-y divide-ocean-border/15 text-sm">
+        <thead className="bg-ocean-surface">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
-                className={`px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 ${
+                className={`px-4 py-3 text-left text-xs font-semibold uppercase text-ocean-primary-strong ${
                   col.className || ''
                 }`}
               >
@@ -90,11 +90,11 @@ export function DataTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody className="divide-y divide-ocean-border/10 bg-white">
           {data.map((row, idx) => (
-            <tr key={row[rowKey] ?? idx} className="hover:bg-slate-50/70 transition-colors">
+            <tr key={row[rowKey] ?? idx} className="hover:bg-ocean-surface/60 transition-colors duration-fast">
               {columns.map((col) => (
-                <td key={col.key} className={`px-4 py-3 text-slate-700 align-middle ${col.tdClassName || ''}`}>
+                <td key={col.key} className={`px-4 py-3 text-ocean-text align-middle ${col.tdClassName || ''}`}>
                   {col.render ? col.render(row) : row[col.key] ?? '—'}
                 </td>
               ))}

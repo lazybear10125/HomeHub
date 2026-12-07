@@ -88,8 +88,8 @@ export function FloorsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Quản lý tầng</h1>
-          <p className="text-sm text-slate-500 mt-1">Danh sách các tầng trong tòa nhà và căn hộ trực thuộc</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Quản lý tầng</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Danh sách các tầng trong tòa nhà và căn hộ trực thuộc</p>
         </div>
         <Button onClick={openCreate}>
           <Plus className="h-4 w-4" /> Thêm tầng
@@ -139,7 +139,7 @@ export function FloorsPage() {
             <option value="INACTIVE">Ngừng hoạt động</option>
           </Select>
           <Textarea label="Mô tả" {...register('description')} />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button type="submit" loading={isSubmitting}>Lưu</Button>
           </div>

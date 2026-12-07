@@ -57,9 +57,9 @@ export function FileUpload({ files = [], onChange, maxFiles = 5, stage = 'REPORT
 
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-medium text-slate-700">{label}</label>
-      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm text-slate-600 hover:border-blue-400 hover:bg-blue-50/40 transition-colors">
-        <Upload className="h-4 w-4 text-blue-600" />
+      <label className="block text-sm font-medium text-ocean-text">{label}</label>
+      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-ocean-border/25 bg-ocean-surface px-4 py-4 text-sm text-ocean-primary-strong hover:border-ocean-primary hover:bg-ocean-surface-muted/60 transition-colors duration-fast">
+        <Upload className="h-4 w-4 text-ocean-primary" />
         <span>{uploading ? 'Đang tải lên...' : 'Chọn ảnh JPG, PNG, WEBP (tối đa 5MB/ảnh)'}</span>
         <input
           type="file"
@@ -74,22 +74,24 @@ export function FileUpload({ files = [], onChange, maxFiles = 5, stage = 'REPORT
       {files.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
           {files.map((item, idx) => (
-            <div key={idx} className="group relative rounded-lg border border-slate-200 overflow-hidden bg-slate-100">
+            <div key={idx} className="group relative rounded-lg border border-ocean-border/15 overflow-hidden bg-ocean-surface">
               <img src={item.fileUrl} alt={item.fileName} className="h-24 w-full object-cover" />
-              <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+              <div className="absolute top-1.5 right-1.5 flex items-center gap-1.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity duration-fast">
                 <button
                   type="button"
                   onClick={() => setPreviewUrl(item.fileUrl)}
-                  className="rounded-full bg-white p-1.5 text-slate-700 hover:bg-slate-100"
+                  aria-label="Xem ảnh"
+                  className="rounded-full border border-ocean-border/20 bg-white p-1.5 text-ocean-text hover:bg-ocean-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
                 >
-                  <Eye className="h-4 w-4" />
+                  <Eye className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={() => removeAt(idx)}
-                  className="rounded-full bg-rose-600 p-1.5 text-white hover:bg-rose-700"
+                  aria-label="Xóa ảnh"
+                  className="rounded-full bg-semantic-danger p-1.5 text-white hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>

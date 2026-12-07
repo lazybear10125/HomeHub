@@ -93,8 +93,8 @@ export function FeesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Danh mục phí & Đơn giá</h1>
-          <p className="text-sm text-slate-500 mt-1">Thiết lập biểu phí dịch vụ (hóa đơn cũ vẫn giữ nguyên đơn giá tại thời điểm lập)</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Danh mục phí & Đơn giá</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Thiết lập biểu phí dịch vụ (hóa đơn cũ vẫn giữ nguyên đơn giá tại thời điểm lập)</p>
         </div>
         <Button onClick={openCreate}>
           <Plus className="h-4 w-4" /> Thêm loại phí
@@ -162,7 +162,7 @@ export function FeesPage() {
             onChange={(e) => setValue('active', e.target.checked)}
           />
           <Textarea label="Mô tả" {...register('description')} />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button type="submit" loading={isSubmitting}>Lưu</Button>
           </div>

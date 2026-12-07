@@ -133,8 +133,8 @@ export function ApartmentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Quản lý căn hộ</h1>
-          <p className="text-sm text-slate-500 mt-1">Theo dõi diện tích, trạng thái sử dụng và cư dân trong từng căn hộ</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Quản lý căn hộ</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Theo dõi diện tích, trạng thái sử dụng và cư dân trong từng căn hộ</p>
         </div>
         <Button onClick={openCreate}>
           <Plus className="h-4 w-4" /> Thêm căn hộ
@@ -188,7 +188,7 @@ export function ApartmentsPage() {
                     <Edit2 className="h-4 w-4" />
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(a)} title="Xóa">
-                    <Trash2 className="h-4 w-4 text-rose-600" />
+                    <Trash2 className="h-4 w-4 text-semantic-danger" />
                   </Button>
                 </div>
               ),
@@ -217,7 +217,7 @@ export function ApartmentsPage() {
             <option value="MAINTENANCE">Đang bảo trì</option>
           </Select>
           <Textarea label="Ghi chú" {...register('note')} />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button type="submit" loading={isSubmitting}>Lưu</Button>
           </div>
@@ -227,12 +227,12 @@ export function ApartmentsPage() {
       <Modal open={Boolean(detailApt)} onClose={() => setDetailApt(null)} title={`Chi tiết căn hộ ${detailApt?.apartmentCode || ''}`} maxWidth="max-w-2xl">
         {detailApt && (
           <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-lg">
-              <div><span className="text-slate-500">Tầng:</span> <strong>{detailApt.floorName}</strong></div>
-              <div><span className="text-slate-500">Diện tích:</span> <strong>{detailApt.area} m²</strong></div>
-              <div><span className="text-slate-500">Số phòng:</span> <strong>{detailApt.roomCount}</strong></div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-ocean-surface p-3 rounded-lg">
+              <div><span className="text-ocean-text/65">Tầng:</span> <strong>{detailApt.floorName}</strong></div>
+              <div><span className="text-ocean-text/65">Diện tích:</span> <strong>{detailApt.area} m²</strong></div>
+              <div><span className="text-ocean-text/65">Số phòng:</span> <strong>{detailApt.roomCount}</strong></div>
             </div>
-            <h4 className="font-semibold text-slate-800">Lịch sử & Danh sách cư trú</h4>
+            <h4 className="font-semibold text-ocean-text">Lịch sử & Danh sách cư trú</h4>
             <DataTable
               data={detailApt.activeResidents || []}
               emptyTitle="Chưa có lịch sử cư trú"

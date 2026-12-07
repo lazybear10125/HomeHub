@@ -33,8 +33,8 @@ export function AccountantDashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Dashboard Kế Toán</h1>
-        <p className="text-sm text-slate-500 mt-1">Theo dõi doanh thu, công nợ, hóa đơn quá hạn và giao dịch chờ đối soát</p>
+        <h1 className="text-2xl font-semibold text-ocean-text">Dashboard Kế Toán</h1>
+        <p className="text-sm text-ocean-text/65 mt-1">Theo dõi doanh thu, công nợ, hóa đơn quá hạn và giao dịch chờ đối soát</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -51,18 +51,18 @@ export function AccountantDashboardPage() {
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.monthlyRevenue}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#d4f3f8" />
                 <XAxis dataKey="period" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip formatter={(v) => formatCurrency(v)} />
                 <Legend />
-                <Bar dataKey="billedAmount" name="Cần thu" fill="#93c5fd" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="collectedAmount" name="Đã thu" fill="#10b981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="billedAmount" name="Cần thu" fill="#0891b2" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="collectedAmount" name="Đã thu" fill="#16A34A" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="text-sm text-slate-500 py-8 text-center">Chưa có dữ liệu doanh thu</p>
+          <p className="text-sm text-ocean-text/65 py-8 text-center">Chưa có dữ liệu doanh thu</p>
         )}
       </Card>
     </div>

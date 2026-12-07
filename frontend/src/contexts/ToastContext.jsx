@@ -28,27 +28,28 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+      <div className="fixed bottom-4 right-4 z-[10000] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
         {toasts.map((t) => {
           const styles =
             t.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-semantic-success/35 bg-green-50 text-green-900'
               : t.type === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-900'
-              : 'border-slate-200 bg-white text-slate-900';
+              ? 'border-semantic-danger/35 bg-red-50 text-red-900'
+              : 'border-ocean-primary/30 bg-white text-ocean-text';
           const Icon =
             t.type === 'success' ? CheckCircle2 : t.type === 'error' ? AlertCircle : Info;
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border px-4 py-3 shadow-lg text-sm ${styles}`}
+              className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${styles}`}
             >
               <Icon className="h-4 w-4 mt-0.5 shrink-0" />
               <span className="flex-1 font-medium">{t.message}</span>
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="Đóng thông báo"
+                className="text-ocean-text/60 hover:text-ocean-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary rounded"
               >
                 <X className="h-4 w-4" />
               </button>

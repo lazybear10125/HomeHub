@@ -108,8 +108,8 @@ export function PaymentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Quản lý thanh toán & Đối soát</h1>
-          <p className="text-sm text-slate-500 mt-1">Kiểm tra giao dịch chuyển khoản, ghi nhận tiền mặt và xác nhận công nợ</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Quản lý thanh toán & Đối soát</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Kiểm tra giao dịch chuyển khoản, ghi nhận tiền mặt và xác nhận công nợ</p>
         </div>
         {canConfirm && (
           <Button variant="secondary" onClick={() => setBankModal(true)}>
@@ -184,7 +184,7 @@ export function PaymentsPage() {
       <Modal open={Boolean(rejectTarget)} onClose={() => setRejectTarget(null)} title="Từ chối thanh toán">
         <form onSubmit={handleReject} className="space-y-4">
           <Textarea label="Lý do từ chối" required value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setRejectTarget(null)}>Hủy</Button>
             <Button type="submit" variant="danger">Từ chối</Button>
           </div>
@@ -200,7 +200,7 @@ export function PaymentsPage() {
           <Input label="Số tài khoản" required value={bankForm.accountNumber} onChange={(e) => setBankForm({ ...bankForm, accountNumber: e.target.value })} />
           <Input label="Chủ tài khoản" required value={bankForm.accountHolder} onChange={(e) => setBankForm({ ...bankForm, accountHolder: e.target.value })} />
           <Input label="Link QR mẫu (tùy chọn)" value={bankForm.qrTemplateUrl || ''} onChange={(e) => setBankForm({ ...bankForm, qrTemplateUrl: e.target.value })} />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setBankModal(false)}>Hủy</Button>
             <Button type="submit">Lưu cấu hình</Button>
           </div>

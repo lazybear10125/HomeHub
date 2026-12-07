@@ -58,17 +58,17 @@ export function SettingsLogsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Cấu hình hệ thống & Nhật ký</h1>
-        <p className="text-sm text-slate-500 mt-1">Thiết lập tham số vận hành và kiểm tra nhật ký hoạt động</p>
+        <h1 className="text-2xl font-semibold text-ocean-text">Cấu hình hệ thống & Nhật ký</h1>
+        <p className="text-sm text-ocean-text/65 mt-1">Thiết lập tham số vận hành và kiểm tra nhật ký hoạt động</p>
       </div>
 
       <Card title="Cấu hình chung">
         <div className="space-y-3">
           {settings.map((s) => (
-            <div key={s.settingKey} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center border-b border-slate-100 pb-3 last:border-0">
+            <div key={s.settingKey} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center border-b border-ocean-border/10 pb-3 last:border-0">
               <div className="md:col-span-4">
-                <div className="text-sm font-semibold text-slate-800">{s.settingKey}</div>
-                <div className="text-xs text-slate-500">{s.description}</div>
+                <div className="text-sm font-semibold text-ocean-text">{s.settingKey}</div>
+                <div className="text-xs text-ocean-text/65">{s.description}</div>
               </div>
               <div className="md:col-span-6">
                 <Input

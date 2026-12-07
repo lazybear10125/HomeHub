@@ -24,6 +24,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { communicationApi } from '../services/endpoints';
 import { ROLE_LABELS } from '../utils/formatters';
+import { HomeHubLogo } from '../components/HomeHubLogo';
 
 function getMenuItems(roles = []) {
   if (roles.includes('ADMIN') || roles.includes('MANAGER')) {
@@ -108,33 +109,26 @@ export function PortalLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-ocean-surface text-ocean-text flex">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm lg:hidden transition-opacity duration-normal"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-100 flex flex-col transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-ocean-border/15 text-ocean-text flex flex-col transition-transform duration-normal lg:static lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white">
-              BC
-            </div>
-            <div>
-              <div className="text-sm font-bold tracking-tight">BuildingCare</div>
-              <div className="text-[11px] text-slate-400">Quản lý chung cư</div>
-            </div>
-          </div>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-ocean-border/10">
+          <HomeHubLogo size={36} showText subtitle="BuildingCare" />
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden text-slate-400 hover:text-white"
+            aria-label="Đóng thanh điều hướng"
+            className="lg:hidden rounded p-1.5 text-ocean-text/60 hover:bg-ocean-surface hover:text-ocean-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
           >
             <X className="h-5 w-5" />
           </button>
@@ -149,10 +143,10 @@ export function PortalLayout() {
                 to={item.to}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  `flex items-center gap-3 rounded-lg border px-3 py-2.5 min-h-[40px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
                     isActive
-                      ? 'bg-blue-600 text-white'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-ocean-surface-muted text-ocean-primary-strong border-ocean-primary/30 font-semibold'
+                      : 'border-transparent text-ocean-text/80 hover:bg-ocean-surface hover:text-ocean-primary-strong'
                   }`
                 }
               >
@@ -163,11 +157,11 @@ export function PortalLayout() {
           })}
         </nav>
 
-        <div className="border-t border-slate-800 p-4">
+        <div className="border-t border-ocean-border/10 p-4">
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 min-h-[40px] text-sm font-medium text-ocean-text/80 hover:bg-ocean-surface hover:text-semantic-danger transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
           >
             <LogOut className="h-4 w-4" />
             <span>Đăng xuất</span>
@@ -176,16 +170,17 @@ export function PortalLayout() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 bg-white border-b border-ocean-border/15 px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+              aria-label="Mở thanh điều hướng"
+              className="lg:hidden rounded-lg p-2 text-ocean-text/75 hover:bg-ocean-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="text-sm font-medium text-slate-500 hidden sm:inline">
+            <span className="text-sm font-medium text-ocean-text/70 hidden sm:inline">
               Hệ thống quản lý vận hành & tiếp nhận phản ánh cư dân
             </span>
           </div>
@@ -194,12 +189,12 @@ export function PortalLayout() {
             {notificationsPath && (
               <Link
                 to={notificationsPath}
-                className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+                className="relative rounded-lg p-2 text-ocean-text/75 hover:bg-ocean-surface hover:text-ocean-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary transition-colors duration-fast"
                 title="Thông báo"
               >
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-semantic-danger px-1 text-[10px] font-semibold text-white">
                     {unreadCount}
                   </span>
                 )}
@@ -207,8 +202,8 @@ export function PortalLayout() {
             )}
 
             <div className="text-right">
-              <div className="text-sm font-semibold text-slate-900">{user?.fullName}</div>
-              <div className="text-xs text-slate-500">
+              <div className="text-sm font-semibold text-ocean-text">{user?.fullName}</div>
+              <div className="text-xs text-ocean-text/65">
                 {(user?.roles || []).map((r) => ROLE_LABELS[r] || r).join(', ')}
               </div>
             </div>

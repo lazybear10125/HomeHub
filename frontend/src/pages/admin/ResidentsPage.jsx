@@ -178,8 +178,8 @@ export function ResidentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Quản lý cư dân</h1>
-          <p className="text-sm text-slate-500 mt-1">Hồ sơ cư dân, liên kết căn hộ và lịch sử thay đổi cư trú</p>
+          <h1 className="text-2xl font-semibold text-ocean-text">Quản lý cư dân</h1>
+          <p className="text-sm text-ocean-text/65 mt-1">Hồ sơ cư dân, liên kết căn hộ và lịch sử thay đổi cư trú</p>
         </div>
         <Button onClick={openCreate}>
           <Plus className="h-4 w-4" /> Thêm cư dân
@@ -203,7 +203,7 @@ export function ResidentsPage() {
               title: 'Căn hộ hiện tại',
               render: (r) => {
                 const active = (r.residencies || []).filter((x) => x.active);
-                if (!active.length) return <span className="text-slate-400">Chưa gắn căn hộ</span>;
+                if (!active.length) return <span className="text-ocean-text/55">Chưa gắn căn hộ</span>;
                 return (
                   <div className="flex flex-wrap gap-1">
                     {active.map((x) => (
@@ -264,7 +264,7 @@ export function ResidentsPage() {
             <Input label="Ngày sinh" type="date" {...register('dateOfBirth')} />
             <Input label="Quê quán" {...register('hometown')} />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button type="submit" loading={isSubmitting}>Lưu</Button>
           </div>
@@ -290,7 +290,7 @@ export function ResidentsPage() {
             checked={assignForm.primaryResident}
             onChange={(e) => setAssignForm({ ...assignForm, primaryResident: e.target.checked })}
           />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setAssignModal(null)}>Hủy</Button>
             <Button type="submit">Xác nhận</Button>
           </div>
@@ -352,7 +352,7 @@ export function ResidentsPage() {
             <option value="TENANT">Người thuê</option>
           </Select>
           <Input label="Ngày chuyển" type="date" required value={moveForm.moveDate} onChange={(e) => setMoveForm({ ...moveForm, moveDate: e.target.value })} />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setMoveModal(null)}>Hủy</Button>
             <Button type="submit">Xác nhận chuyển</Button>
           </div>
