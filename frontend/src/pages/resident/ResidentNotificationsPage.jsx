@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react';
+import { CheckCheck } from 'lucide-react';
+import { communicationApi } from '../../services/endpoints';
+import { useToast } from '../../contexts/ToastContext';
+import { extractApiError, formatDateTime } from '../../utils/formatters';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingState } from '../../components/ui';
+
+export function ResidentNotificationsPage() {
+  const toast = useToast();
+  const [notifications, setNotifications] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [notifRes, annRes] = await Promise.all([
+        communicationApi.notifications({ page: 0, size: 30 }),
+        communicationApi.announcements({ page: 0, size: 10 }),
+      ]);
+      setNotifications(notifRes.content || []);
+      setAnnouncements(annRes.content || []);
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const handleMarkRead = async (id) => {
+    try {
+      await communicationApi.markRead(id);
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await communicationApi.markAllRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      toast.success('Đã đánh dấu tất cả thông báo là đã đọc');
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
+  if (loading) return <LoadingState />;
+  if (error) return <ErrorState message={error} onRetry={load} />;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Thông báo của tôi</h1>
+          <p className="text-sm text-slate-500 mt-1">Cập nhật hóa đơn, thanh toán, phản ánh và thông báo từ ban quản lý</p>
+        </div>
+        <Button variant="secondary" onClick={handleMarkAllRead}>
+          <CheckCheck className="h-4 w-4" /> Đánh dấu đã đọc tất cả
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card title="Thông báo cá nhân">
+          {notifications.length === 0 ? (
+            <EmptyState title="Chưa có thông báo" />
+          ) : (
+            <div className="space-y-3">
+              {notifications.map((n) => (
+                <div
+                  key={n.id}
+                  onClick={() => !n.read && handleMarkRead(n.id)}
+                  className={`rounded-lg border p-3.5 text-sm cursor-pointer transition-colors ${
+                    n.read ? 'border-slate-200 bg-white' : 'border-blue-200 bg-blue-50/70'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">{n.title}</span>
+                    {!n.read && <Badge variant="primary">Mới</Badge>}
+                  </div>
+                  <p className="text-slate-600 mt-1">{n.content}</p>
+                  <div className="text-xs text-slate-400 mt-2">{formatDateTime(n.createdAt)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card title="Thông báo chung từ Ban quản lý">
+          {announcements.length === 0 ? (
+            <EmptyState title="Chưa có thông báo chung" />
+          ) : (
+            <div className="space-y-3">
+              {announcements.map((a) => (
+                <div key={a.id} className="rounded-lg border border-slate-200 p-4 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">{a.title}</span>
+                    <Badge variant="info">{a.announcementType}</Badge>
+                  </div>
+                  <p className="text-slate-700 mt-2 whitespace-pre-line">{a.content}</p>
+                  <div className="text-xs text-slate-400 mt-2">
+                    {a.createdByName} · {formatDateTime(a.publishedAt)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,51 @@
+package com.buildingcare.repository;
+
+import com.buildingcare.entity.Vehicle;
+import com.buildingcare.entity.enums.VehicleStatus;
+import com.buildingcare.entity.enums.VehicleType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+
+public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
+    boolean existsByLicensePlateIgnoreCaseAndStatus(String licensePlate, VehicleStatus status);
+
+    boolean existsByLicensePlateIgnoreCaseAndStatusAndIdNot(String licensePlate, VehicleStatus status, Long id);
+
+    List<Vehicle> findByApartmentIdAndStatus(Long apartmentId, VehicleStatus status);
+
+    long countByApartmentIdAndVehicleTypeAndStatus(Long apartmentId, VehicleType vehicleType, VehicleStatus status);
+
+    @Query(value = """
+            SELECT v FROM Vehicle v JOIN FETCH v.apartment a JOIN FETCH v.resident r
+            WHERE (:keyword IS NULL OR LOWER(v.licensePlate) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(COALESCE(v.brand, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(r.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:apartmentId IS NULL OR a.id = :apartmentId)
+              AND (:vehicleType IS NULL OR v.vehicleType = :vehicleType)
+              AND (:status IS NULL OR v.status = :status)
+            """,
+            countQuery = """
+            SELECT COUNT(v) FROM Vehicle v JOIN v.apartment a JOIN v.resident r
+            WHERE (:keyword IS NULL OR LOWER(v.licensePlate) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(COALESCE(v.brand, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                   OR LOWER(r.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:apartmentId IS NULL OR a.id = :apartmentId)
+              AND (:vehicleType IS NULL OR v.vehicleType = :vehicleType)
+              AND (:status IS NULL OR v.status = :status)
+            """)
+    Page<Vehicle> searchVehicles(@Param("keyword") String keyword,
+                                 @Param("apartmentId") Long apartmentId,
+                                 @Param("vehicleType") VehicleType vehicleType,
+                                 @Param("status") VehicleStatus status,
+                                 Pageable pageable);
+
+    @Query("SELECT v FROM Vehicle v JOIN FETCH v.apartment a JOIN FETCH v.resident r WHERE v.apartment.id IN :apartmentIds ORDER BY v.createdAt DESC")
+    List<Vehicle> findByApartmentIds(@Param("apartmentIds") List<Long> apartmentIds);
+}

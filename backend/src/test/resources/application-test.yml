@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:buildingcare_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+app:
+  jwt:
+    secret: ${TEST_JWT_SECRET:VGVzdEp3dFNlY3JldEtleUZvckJ1aWxkaW5nQ2FyZUFwaVRlc3RzMTIzNDU2Nzg5MA==}
+    access-expiration-ms: 900000
+    refresh-expiration-ms: 604800000
+    cookie-secure: false
+  upload:
+    dir: ${java.io.tmpdir}/buildingcare-test-uploads
+  seed:
+    enabled: false

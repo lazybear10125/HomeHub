@@ -1,0 +1,186 @@
+package com.buildingcare.service;
+
+import com.buildingcare.dto.dashboard.DashboardDtos;
+import com.buildingcare.entity.Apartment;
+import com.buildingcare.entity.ComplaintAssignment;
+import com.buildingcare.entity.enums.*;
+import com.buildingcare.repository.*;
+import com.buildingcare.security.SecurityUtils;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
+public class DashboardService {
+
+    private final ApartmentRepository apartmentRepository;
+    private final ResidentRepository residentRepository;
+    private final ComplaintRepository complaintRepository;
+    private final ComplaintAssignmentRepository assignmentRepository;
+    private final InvoiceRepository invoiceRepository;
+    private final PaymentRepository paymentRepository;
+    private final NotificationRepository notificationRepository;
+    private final UserRepository userRepository;
+    private final BuildingService buildingService;
+
+    @Transactional(readOnly = true)
+    public DashboardDtos.AdminDashboardDto getAdminDashboard() {
+        long pending = complaintRepository.countByStatus(ComplaintStatus.PENDING)
+                + complaintRepository.countByStatus(ComplaintStatus.CONFIRMED);
+        long inProgress = complaintRepository.countByStatus(ComplaintStatus.ASSIGNED)
+                + complaintRepository.countByStatus(ComplaintStatus.IN_PROGRESS)
+                + complaintRepository.countByStatus(ComplaintStatus.WAITING_RESIDENT);
+        long completed = complaintRepository.countByStatus(ComplaintStatus.RESOLVED)
+                + complaintRepository.countByStatus(ComplaintStatus.CLOSED);
+
+        List<DashboardDtos.CategoryCountDto> byCategory = complaintRepository.countGroupByCategory().stream()
+                .map(row -> DashboardDtos.CategoryCountDto.builder()
+                        .categoryName((String) row[0])
+                        .count(((Number) row[1]).longValue())
+                        .build())
+                .toList();
+
+        return DashboardDtos.AdminDashboardDto.builder()
+                .totalApartments(apartmentRepository.countByDeletedAtIsNull())
+                .occupiedApartments(apartmentRepository.countByStatusAndDeletedAtIsNull(ApartmentStatus.OCCUPIED))
+                .emptyApartments(apartmentRepository.countByStatusAndDeletedAtIsNull(ApartmentStatus.EMPTY))
+                .maintenanceApartments(apartmentRepository.countByStatusAndDeletedAtIsNull(ApartmentStatus.MAINTENANCE))
+                .totalResidents(residentRepository.countByDeletedAtIsNull())
+                .pendingComplaints(pending)
+                .inProgressComplaints(inProgress)
+                .completedComplaints(completed)
+                .totalInvoices(invoiceRepository.count())
+                .totalRevenue(invoiceRepository.sumPaidAmount())
+                .totalDebt(invoiceRepository.sumRemainingAmount())
+                .complaintsByCategory(byCategory)
+                .monthlyRevenue(getMonthlyRevenue())
+                .technicianPerformance(buildTechnicianPerformance())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public DashboardDtos.AccountantDashboardDto getAccountantDashboard() {
+        return DashboardDtos.AccountantDashboardDto.builder()
+                .totalInvoices(invoiceRepository.count())
+                .totalBilled(invoiceRepository.sumTotalAmount())
+                .totalCollected(invoiceRepository.sumPaidAmount())
+                .totalDebt(invoiceRepository.sumRemainingAmount())
+                .overdueInvoices(invoiceRepository.countByStatus(InvoiceStatus.OVERDUE))
+                .pendingPayments(paymentRepository.countByStatus(PaymentStatus.PENDING))
+                .monthlyRevenue(getMonthlyRevenue())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public DashboardDtos.TechnicianDashboardDto getTechnicianDashboard() {
+        Long techId = SecurityUtils.getCurrentUserId();
+        List<ComplaintAssignment> tasks = assignmentRepository
+                .findTechnicianAssignments(techId, true, Pageable.unpaged()).getContent();
+        LocalDateTime now = LocalDateTime.now();
+
+        long assigned = 0;
+        long inProgress = 0;
+        long completed = 0;
+        long overdue = 0;
+
+        for (ComplaintAssignment a : tasks) {
+            ComplaintStatus s = a.getComplaint().getStatus();
+            if (s == ComplaintStatus.ASSIGNED) {
+                assigned++;
+            } else if (s == ComplaintStatus.IN_PROGRESS || s == ComplaintStatus.WAITING_RESIDENT) {
+                inProgress++;
+            } else if (s == ComplaintStatus.RESOLVED || s == ComplaintStatus.CLOSED) {
+                completed++;
+            }
+            if (a.getDueDate() != null && a.getDueDate().isBefore(now)
+                    && s != ComplaintStatus.RESOLVED && s != ComplaintStatus.CLOSED) {
+                overdue++;
+            }
+        }
+
+        return DashboardDtos.TechnicianDashboardDto.builder()
+                .assignedCount(assigned)
+                .inProgressCount(inProgress)
+                .completedCount(completed)
+                .overdueCount(overdue)
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public DashboardDtos.ResidentDashboardDto getResidentDashboard() {
+        Long userId = SecurityUtils.getCurrentUserId();
+        List<Long> aptIds = buildingService.getResidentActiveApartmentIds(userId);
+        List<String> aptCodes = aptIds.isEmpty()
+                ? List.of()
+                : apartmentRepository.findAllById(aptIds).stream()
+                        .map(Apartment::getApartmentCode)
+                        .toList();
+
+        long unpaidInvoices = aptIds.isEmpty() ? 0 : invoiceRepository.countUnpaidByApartmentIds(aptIds);
+        BigDecimal totalDebt = aptIds.isEmpty() ? BigDecimal.ZERO : invoiceRepository.sumRemainingByApartmentIds(aptIds);
+        long activeComplaints = aptIds.isEmpty() ? 0 : complaintRepository.countByApartmentIdsAndStatusIn(
+                aptIds, List.of(ComplaintStatus.PENDING, ComplaintStatus.CONFIRMED,
+                        ComplaintStatus.ASSIGNED, ComplaintStatus.IN_PROGRESS, ComplaintStatus.WAITING_RESIDENT));
+        long unreadNotifs = notificationRepository.countByUserIdAndReadFalse(userId);
+
+        return DashboardDtos.ResidentDashboardDto.builder()
+                .apartmentCodes(aptCodes)
+                .unpaidInvoicesCount(unpaidInvoices)
+                .totalDebt(totalDebt)
+                .activeComplaintsCount(activeComplaints)
+                .unreadNotificationsCount(unreadNotifs)
+                .build();
+    }
+
+    private List<DashboardDtos.MonthlyRevenueDto> getMonthlyRevenue() {
+        return invoiceRepository.getMonthlyRevenueStats().stream()
+                .map(row -> {
+                    int year = ((Number) row[0]).intValue();
+                    int month = ((Number) row[1]).intValue();
+                    BigDecimal billed = (BigDecimal) row[2];
+                    BigDecimal collected = (BigDecimal) row[3];
+                    return DashboardDtos.MonthlyRevenueDto.builder()
+                            .period(String.format("%02d/%d", month, year))
+                            .year(year)
+                            .month(month)
+                            .billedAmount(billed)
+                            .collectedAmount(collected)
+                            .build();
+                })
+                .toList();
+    }
+
+    private List<DashboardDtos.TechnicianPerformanceDto> buildTechnicianPerformance() {
+        Map<Long, DashboardDtos.TechnicianPerformanceDto> map = new LinkedHashMap<>();
+        for (var tech : userRepository.findActiveByRole(RoleCode.TECHNICIAN)) {
+            map.put(tech.getId(), DashboardDtos.TechnicianPerformanceDto.builder()
+                    .technicianId(tech.getId())
+                    .technicianName(tech.getFullName())
+                    .assignedCount(0)
+                    .inProgressCount(0)
+                    .resolvedOrClosedCount(0)
+                    .build());
+        }
+
+        for (ComplaintAssignment ca : assignmentRepository.findAllCurrentAssignments()) {
+            DashboardDtos.TechnicianPerformanceDto dto = map.get(ca.getTechnician().getId());
+            if (dto == null) {
+                continue;
+            }
+            dto.setAssignedCount(dto.getAssignedCount() + 1);
+            ComplaintStatus s = ca.getComplaint().getStatus();
+            if (s == ComplaintStatus.IN_PROGRESS || s == ComplaintStatus.WAITING_RESIDENT) {
+                dto.setInProgressCount(dto.getInProgressCount() + 1);
+            } else if (s == ComplaintStatus.RESOLVED || s == ComplaintStatus.CLOSED) {
+                dto.setResolvedOrClosedCount(dto.getResolvedOrClosedCount() + 1);
+            }
+        }
+        return new ArrayList<>(map.values());
+    }
+}

@@ -1,0 +1,60 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: buildingcare-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: buildingcare
+      MYSQL_USER: buildingcare
+      MYSQL_PASSWORD: ${DB_PASSWORD:-BuildingCareDb@2026}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-RootDb@2026}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/apartment_management.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: buildingcare-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      DB_URL: jdbc:mysql://mysql:3306/buildingcare?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
+      DB_USERNAME: buildingcare
+      DB_PASSWORD: ${DB_PASSWORD:-BuildingCareDb@2026}
+      JPA_DDL_AUTO: validate
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:-ReplaceThisWithAStrongRandomBase64SecretKeyForDockerDemoOnly123456}
+      APP_SEED_ENABLED: ${APP_SEED_ENABLED:-true}
+      APP_SEED_PASSWORD: ${APP_SEED_PASSWORD:-DemoPass@123}
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads_data:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: buildingcare-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  mysql_data:
+  uploads_data:

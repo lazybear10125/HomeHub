@@ -1,0 +1,245 @@
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Ban, Edit2, Plus } from 'lucide-react';
+import { buildingApi, vehiclesApi } from '../../services/endpoints';
+import { vehicleSchema } from '../../schemas/forms';
+import { useToast } from '../../contexts/ToastContext';
+import { useDebounce } from '../../hooks/useDebounce';
+import { extractApiError, formatDate, VEHICLE_TYPE_LABELS } from '../../utils/formatters';
+import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
+import { DataTable, Pagination, SearchFilterBar } from '../../components/DataTable';
+import { ConfirmDialog, Modal } from '../../components/Modal';
+
+export function VehiclesPage({ residentMode = false }) {
+  const toast = useToast();
+  const [vehicles, setVehicles] = useState([]);
+  const [apartments, setApartments] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+  const [keyword, setKeyword] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [deactivateTarget, setDeactivateTarget] = useState(null);
+
+  const debouncedKeyword = useDebounce(keyword);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(vehicleSchema) });
+
+  const load = async (targetPage = page) => {
+    setLoading(true);
+    setError('');
+    try {
+      if (residentMode) {
+        const [myVehs, myApts] = await Promise.all([vehiclesApi.myVehicles(), buildingApi.myApartments()]);
+        setVehicles(myVehs || []);
+        setApartments(myApts || []);
+        setTotalPages(1);
+        setTotalElements(myVehs?.length || 0);
+      } else {
+        const [vehRes, aptRes] = await Promise.all([
+          vehiclesApi.list({
+            keyword: debouncedKeyword || undefined,
+            vehicleType: typeFilter || undefined,
+            status: statusFilter || undefined,
+            page: targetPage,
+            size: 10,
+          }),
+          buildingApi.apartments({ page: 0, size: 200 }),
+        ]);
+        setVehicles(vehRes.content || []);
+        setPage(vehRes.page);
+        setTotalPages(vehRes.totalPages);
+        setTotalElements(vehRes.totalElements);
+        setApartments(aptRes.content || []);
+      }
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load(0);
+  }, [debouncedKeyword, typeFilter, statusFilter, residentMode]);
+
+  const openCreate = () => {
+    setEditing(null);
+    reset({
+      apartmentId: apartments[0]?.id || '',
+      vehicleType: 'MOTORBIKE',
+      licensePlate: '',
+      brand: '',
+      model: '',
+      color: '',
+      note: '',
+    });
+    setModalOpen(true);
+  };
+
+  const openEdit = (v) => {
+    setEditing(v);
+    reset({
+      apartmentId: v.apartmentId,
+      vehicleType: v.vehicleType,
+      licensePlate: v.licensePlate,
+      brand: v.brand || '',
+      model: v.model || '',
+      color: v.color || '',
+      note: v.note || '',
+    });
+    setModalOpen(true);
+  };
+
+  const onSubmit = async (values) => {
+    try {
+      if (editing) {
+        await vehiclesApi.update(editing.id, values);
+        toast.success('Cập nhật phương tiện thành công');
+      } else {
+        await vehiclesApi.register(values);
+        toast.success('Đăng ký phương tiện thành công');
+      }
+      setModalOpen(false);
+      load(page);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
+  const handleDeactivate = async () => {
+    try {
+      await vehiclesApi.deactivate(deactivateTarget.id);
+      toast.success('Đã ngừng đăng ký phương tiện');
+      setDeactivateTarget(null);
+      load(page);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">
+            {residentMode ? 'Phương tiện của tôi' : 'Quản lý phương tiện'}
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">Đăng ký, tra cứu biển số và theo dõi trạng thái gửi xe</p>
+        </div>
+        <Button onClick={openCreate}>
+          <Plus className="h-4 w-4" /> Đăng ký phương tiện
+        </Button>
+      </div>
+
+      <Card>
+        {!residentMode && (
+          <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm biển số, căn hộ, chủ xe...">
+            <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-40">
+              <option value="">Tất cả loại xe</option>
+              <option value="MOTORBIKE">Xe máy</option>
+              <option value="CAR">Ô tô</option>
+              <option value="OTHER">Khác</option>
+            </Select>
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-40">
+              <option value="">Mọi trạng thái</option>
+              <option value="ACTIVE">Đang hoạt động</option>
+              <option value="INACTIVE">Ngừng đăng ký</option>
+            </Select>
+          </SearchFilterBar>
+        )}
+
+        <DataTable
+          data={vehicles}
+          loading={loading}
+          error={error}
+          onRetry={() => load(page)}
+          columns={[
+            { key: 'licensePlate', title: 'Biển số', render: (v) => <span className="font-bold text-slate-900">{v.licensePlate}</span> },
+            { key: 'vehicleType', title: 'Loại xe', render: (v) => VEHICLE_TYPE_LABELS[v.vehicleType] || v.vehicleType },
+            { key: 'brand', title: 'Hãng / Dòng xe', render: (v) => [v.brand, v.model].filter(Boolean).join(' ') || '—' },
+            { key: 'apartmentCode', title: 'Căn hộ' },
+            { key: 'residentName', title: 'Chủ phương tiện' },
+            { key: 'registeredAt', title: 'Ngày đăng ký', render: (v) => formatDate(v.registeredAt) },
+            {
+              key: 'status',
+              title: 'Trạng thái',
+              render: (v) => (
+                <Badge variant={v.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                  {v.status === 'ACTIVE' ? 'Đang hoạt động' : 'Ngừng đăng ký'}
+                </Badge>
+              ),
+            },
+            {
+              key: 'actions',
+              title: 'Thao tác',
+              render: (v) =>
+                v.status === 'ACTIVE' ? (
+                  <div className="flex items-center gap-1">
+                    <Button size="sm" variant="ghost" onClick={() => openEdit(v)} title="Sửa">
+                      <Edit2 className="h-4 w-4" />
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setDeactivateTarget(v)} title="Ngừng đăng ký">
+                      <Ban className="h-4 w-4 text-rose-600" />
+                    </Button>
+                  </div>
+                ) : null,
+            },
+          ]}
+        />
+        {!residentMode && (
+          <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
+        )}
+      </Card>
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Cập nhật phương tiện' : 'Đăng ký phương tiện'}>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <Select label="Căn hộ" error={errors.apartmentId?.message} disabled={Boolean(editing)} {...register('apartmentId')}>
+            <option value="">-- Chọn căn hộ --</option>
+            {apartments.map((a) => (
+              <option key={a.id} value={a.id}>{a.apartmentCode}</option>
+            ))}
+          </Select>
+          <div className="grid grid-cols-2 gap-3">
+            <Select label="Loại xe" error={errors.vehicleType?.message} {...register('vehicleType')}>
+              <option value="MOTORBIKE">Xe máy</option>
+              <option value="CAR">Ô tô</option>
+              <option value="OTHER">Khác</option>
+            </Select>
+            <Input label="Biển số xe" placeholder="VD: 29H1-12345" error={errors.licensePlate?.message} {...register('licensePlate')} />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <Input label="Hãng xe" {...register('brand')} />
+            <Input label="Dòng xe" {...register('model')} />
+            <Input label="Màu sắc" {...register('color')} />
+          </div>
+          <Textarea label="Ghi chú" {...register('note')} />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
+            <Button type="submit" loading={isSubmitting}>Lưu</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deactivateTarget)}
+        onClose={() => setDeactivateTarget(null)}
+        onConfirm={handleDeactivate}
+        title="Ngừng đăng ký phương tiện"
+        message={`Bạn có chắc muốn ngừng đăng ký biển số "${deactivateTarget?.licensePlate}"?`}
+      />
+    </div>
+  );
+}

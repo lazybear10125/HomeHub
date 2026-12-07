@@ -1,0 +1,99 @@
+export function formatCurrency(amount) {
+  if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
+    return '0 ₫';
+  }
+  return new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0,
+  }).format(Number(amount));
+}
+
+export function formatDate(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString('vi-VN');
+}
+
+export function formatDateTime(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function extractApiError(error, fallback = 'Đã xảy ra lỗi, vui lòng thử lại') {
+  if (!error) return fallback;
+  const data = error.response?.data;
+  if (data?.errors && typeof data.errors === 'object') {
+    const firstMsg = Object.values(data.errors)[0];
+    if (firstMsg) return String(firstMsg);
+  }
+  if (data?.message) return data.message;
+  if (error.message) return error.message;
+  return fallback;
+}
+
+export const ROLE_LABELS = {
+  ADMIN: 'Quản trị hệ thống',
+  MANAGER: 'Ban quản lý',
+  ACCOUNTANT: 'Kế toán',
+  TECHNICIAN: 'Kỹ thuật viên',
+  RESIDENT: 'Cư dân',
+};
+
+export const APARTMENT_STATUS_META = {
+  EMPTY: { label: 'Trống', variant: 'neutral' },
+  OCCUPIED: { label: 'Đang sử dụng', variant: 'success' },
+  MAINTENANCE: { label: 'Đang bảo trì', variant: 'warning' },
+};
+
+export const COMPLAINT_STATUS_META = {
+  PENDING: { label: 'Chờ tiếp nhận', variant: 'warning' },
+  CONFIRMED: { label: 'Đã xác nhận', variant: 'info' },
+  ASSIGNED: { label: 'Đã phân công', variant: 'info' },
+  IN_PROGRESS: { label: 'Đang xử lý', variant: 'primary' },
+  WAITING_RESIDENT: { label: 'Chờ cư dân', variant: 'warning' },
+  RESOLVED: { label: 'Đã xử lý', variant: 'success' },
+  CLOSED: { label: 'Đã đóng', variant: 'neutral' },
+  REJECTED: { label: 'Từ chối', variant: 'danger' },
+};
+
+export const PRIORITY_META = {
+  LOW: { label: 'Thấp', variant: 'neutral' },
+  MEDIUM: { label: 'Trung bình', variant: 'info' },
+  HIGH: { label: 'Cao', variant: 'warning' },
+  URGENT: { label: 'Khẩn cấp', variant: 'danger' },
+};
+
+export const INVOICE_STATUS_META = {
+  UNPAID: { label: 'Chưa thanh toán', variant: 'warning' },
+  PARTIALLY_PAID: { label: 'Thanh toán một phần', variant: 'info' },
+  PAID: { label: 'Đã thanh toán', variant: 'success' },
+  OVERDUE: { label: 'Quá hạn', variant: 'danger' },
+};
+
+export const PAYMENT_STATUS_META = {
+  PENDING: { label: 'Chờ xác nhận', variant: 'warning' },
+  CONFIRMED: { label: 'Đã xác nhận', variant: 'success' },
+  REJECTED: { label: 'Bị từ chối', variant: 'danger' },
+};
+
+export const VEHICLE_TYPE_LABELS = {
+  MOTORBIKE: 'Xe máy',
+  CAR: 'Ô tô',
+  OTHER: 'Phương tiện khác',
+};
+
+export const RELATIONSHIP_LABELS = {
+  OWNER: 'Chủ hộ',
+  MEMBER: 'Thành viên',
+  TENANT: 'Người thuê',
+};
