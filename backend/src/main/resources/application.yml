@@ -29,10 +29,33 @@ spring:
       max-file-size: 5MB
       max-request-size: 20MB
 
+  # Mail / SMTP (optional until configured)
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:true}
+
 # Application configuration
 app:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+
+  mail:
+    from: ${MAIL_FROM:no-reply@buildingcare.local}
+
+  password-reset:
+    expiration-minutes: ${PASSWORD_RESET_EXPIRATION_MINUTES:15}
+    rate-limit-max-requests: ${PASSWORD_RESET_RATE_LIMIT_MAX:3}
+    rate-limit-window-seconds: ${PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS:300}
 
   # JWT Authentication
   jwt:
@@ -45,6 +68,9 @@ app:
   upload:
     dir: ${UPLOAD_DIR:./uploads}
     max-size-bytes: 5242880
+
+  private-upload:
+    dir: ${PRIVATE_UPLOAD_DIR:./private-uploads}
 
   # Cloudinary
   cloudinary:

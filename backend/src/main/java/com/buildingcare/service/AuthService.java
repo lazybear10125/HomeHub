@@ -2,20 +2,36 @@ package com.buildingcare.service;
 
 import com.buildingcare.dto.auth.AuthResponse;
 import com.buildingcare.dto.auth.ChangePasswordRequest;
+import com.buildingcare.dto.auth.ForgotPasswordRequest;
 import com.buildingcare.dto.auth.LoginRequest;
+import com.buildingcare.dto.auth.RegisterRequest;
+import com.buildingcare.dto.auth.ResetPasswordRequest;
+import com.buildingcare.entity.PasswordResetToken;
 import com.buildingcare.entity.RefreshToken;
 import com.buildingcare.entity.Resident;
+import com.buildingcare.entity.ResidentInvitation;
+import com.buildingcare.entity.Role;
 import com.buildingcare.entity.User;
+import com.buildingcare.entity.UserRole;
+import com.buildingcare.entity.enums.InvitationStatus;
+import com.buildingcare.entity.enums.RoleCode;
 import com.buildingcare.entity.enums.UserStatus;
 import com.buildingcare.exception.BusinessException;
+import com.buildingcare.exception.ConflictException;
+import com.buildingcare.exception.ResourceNotFoundException;
 import com.buildingcare.exception.UnauthorizedException;
+import com.buildingcare.repository.PasswordResetTokenRepository;
 import com.buildingcare.repository.RefreshTokenRepository;
+import com.buildingcare.repository.ResidentInvitationRepository;
 import com.buildingcare.repository.ResidentRepository;
+import com.buildingcare.repository.RoleRepository;
 import com.buildingcare.repository.UserRepository;
 import com.buildingcare.security.CustomUserDetails;
 import com.buildingcare.security.JwtService;
+import com.buildingcare.security.PasswordResetRateLimiter;
 import com.buildingcare.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -25,18 +41,32 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final Pattern VN_PHONE_PATTERN = Pattern.compile("^(0|\\+84)[0-9]{8,10}$");
+
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final ResidentRepository residentRepository;
+    private final ResidentInvitationRepository residentInvitationRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
     private final ActivityLogService activityLogService;
+    private final EmailService emailService;
+    private final PasswordResetRateLimiter passwordResetRateLimiter;
+
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
+
+    @Value("${app.password-reset.expiration-minutes:15}")
+    private long passwordResetExpirationMinutes;
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
@@ -60,6 +90,175 @@ public class AuthService {
         activityLogService.log(user.getId(), user.getUsername(), "LOGIN", "USER", user.getId(), "Đăng nhập hệ thống");
 
         return buildAuthResponse(user, accessToken, rawRefreshToken);
+    }
+
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        if (!request.getPassword().equals(request.getConfirmPassword())) {
+            throw new BusinessException("Mật khẩu xác nhận không khớp");
+        }
+
+        String email = request.getEmail().trim().toLowerCase();
+        if (userRepository.existsByEmailAndDeletedAtIsNull(email)) {
+            throw new ConflictException("Email đã được sử dụng");
+        }
+
+        String phone = request.getPhone().trim().replaceAll("[\\s.-]", "");
+        if (!VN_PHONE_PATTERN.matcher(phone).matches()) {
+            throw new BusinessException("Số điện thoại không hợp lệ (VD: 0901234567)");
+        }
+        if (userRepository.existsByPhoneAndDeletedAtIsNull(phone)) {
+            throw new ConflictException("Số điện thoại đã được sử dụng");
+        }
+
+        String rawUsername = request.getUsername();
+        String username;
+        if (rawUsername != null && !rawUsername.isBlank()) {
+            username = rawUsername.trim();
+            if (userRepository.existsByUsernameAndDeletedAtIsNull(username)) {
+                throw new ConflictException("Tên đăng nhập đã tồn tại");
+            }
+        } else {
+            username = resolveUsernameFromEmail(email);
+        }
+
+        Role residentRole = roleRepository.findByCode(RoleCode.RESIDENT)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vai trò " + RoleCode.RESIDENT));
+
+        User user = User.builder()
+                .username(username)
+                .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .fullName(request.getFullName().trim())
+                .email(email)
+                .phone(phone)
+                .status(UserStatus.ACTIVE)
+                .lastLoginAt(LocalDateTime.now())
+                .build();
+        user.getUserRoles().add(UserRole.builder().user(user).role(residentRole).build());
+        user = userRepository.save(user);
+
+        Resident resident = residentRepository.findFirstByEmailIgnoreCaseAndUserIsNullAndDeletedAtIsNull(email)
+                .or(() -> residentRepository.findFirstByPhoneAndUserIsNullAndDeletedAtIsNull(phone))
+                .orElseGet(() -> Resident.builder().status("ACTIVE").build());
+        resident.setUser(user);
+        resident.setFullName(user.getFullName());
+        resident.setPhone(phone);
+        resident.setEmail(email);
+        if (resident.getStatus() == null || resident.getStatus().isBlank()) {
+            resident.setStatus("ACTIVE");
+        }
+        resident = residentRepository.save(resident);
+
+        List<ResidentInvitation> pendingInvitations = residentInvitationRepository.findPendingMatchingInvitee(
+                InvitationStatus.PENDING, email, phone);
+        for (ResidentInvitation inv : pendingInvitations) {
+            inv.setInviteeResident(resident);
+        }
+        if (!pendingInvitations.isEmpty()) {
+            residentInvitationRepository.saveAll(pendingInvitations);
+        }
+
+        CustomUserDetails principal = new CustomUserDetails(user);
+        String accessToken = jwtService.generateAccessToken(principal);
+        String rawRefreshToken = createRefreshToken(user);
+
+        activityLogService.log(user.getId(), user.getUsername(), "REGISTER", "USER", user.getId(),
+                "Đăng ký tài khoản cư dân");
+
+        return buildAuthResponse(user, accessToken, rawRefreshToken);
+    }
+
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequest request, String clientIp) {
+        String email = request.getEmail().trim().toLowerCase();
+        if (clientIp != null && !clientIp.isBlank()) {
+            passwordResetRateLimiter.checkAndRecord("ip:" + clientIp);
+        }
+        passwordResetRateLimiter.checkAndRecord("email:" + email);
+
+        emailService.ensureSmtpConfigured();
+
+        userRepository.findByEmailWithRoles(email)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .ifPresent(user -> {
+                    LocalDateTime now = LocalDateTime.now();
+                    passwordResetTokenRepository.invalidateActiveTokensByUserId(user.getId(), now);
+
+                    String rawToken = jwtService.generateOpaqueRefreshToken();
+                    PasswordResetToken resetToken = PasswordResetToken.builder()
+                            .user(user)
+                            .tokenHash(jwtService.hashToken(rawToken))
+                            .expiresAt(now.plusMinutes(passwordResetExpirationMinutes))
+                            .used(false)
+                            .build();
+                    passwordResetTokenRepository.save(resetToken);
+
+                    String baseFrontend = frontendUrl.replaceAll("/+$", "");
+                    String resetLink = baseFrontend + "/reset-password?token=" + rawToken;
+                    emailService.sendPasswordResetEmail(
+                            user.getEmail(),
+                            user.getFullName(),
+                            resetLink,
+                            passwordResetExpirationMinutes);
+
+                    activityLogService.log(user.getId(), user.getUsername(), "FORGOT_PASSWORD_REQUEST", "USER",
+                            user.getId(), "Yêu cầu đặt lại mật khẩu qua email");
+                });
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BusinessException("Mật khẩu xác nhận không khớp");
+        }
+
+        String tokenHash = jwtService.hashToken(request.getToken().trim());
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(tokenHash)
+                .orElseThrow(() -> new BusinessException("Token đặt lại mật khẩu không hợp lệ"));
+
+        if (resetToken.isUsed()) {
+            throw new BusinessException("Token đặt lại mật khẩu đã được sử dụng");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (resetToken.getExpiresAt().isBefore(now)) {
+            throw new BusinessException("Token đặt lại mật khẩu đã hết hạn");
+        }
+
+        User user = userRepository.findByIdWithRoles(resetToken.getUser().getId())
+                .orElseThrow(() -> new UnauthorizedException("Không tìm thấy tài khoản"));
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new BusinessException("Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        resetToken.setUsed(true);
+        resetToken.setUsedAt(now);
+        passwordResetTokenRepository.save(resetToken);
+        passwordResetTokenRepository.invalidateActiveTokensByUserId(user.getId(), now);
+        refreshTokenRepository.revokeAllByUserId(user.getId(), now);
+
+        activityLogService.log(user.getId(), user.getUsername(), "RESET_PASSWORD", "USER", user.getId(),
+                "Đặt lại mật khẩu thành công qua email");
+    }
+
+    private String resolveUsernameFromEmail(String email) {
+        if (email.length() <= 60 && !userRepository.existsByUsernameAndDeletedAtIsNull(email)) {
+            return email;
+        }
+        String localPart = email.split("@", 2)[0].replaceAll("[^a-zA-Z0-9._-]", "");
+        if (localPart.isBlank()) {
+            localPart = "resident";
+        }
+        String prefix = localPart.substring(0, Math.min(localPart.length(), 45));
+        String candidate = prefix;
+        int suffix = 1;
+        while (candidate.length() < 3 || userRepository.existsByUsernameAndDeletedAtIsNull(candidate)) {
+            candidate = prefix + "_" + suffix++;
+        }
+        return candidate;
     }
 
     @Transactional

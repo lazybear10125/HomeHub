@@ -14,6 +14,8 @@ import java.util.List;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     boolean existsByTransactionReferenceIgnoreCase(String transactionReference);
 
+    boolean existsByPaymentCode(String paymentCode);
+
     long countByStatus(PaymentStatus status);
 
     @Query("SELECT p FROM Payment p JOIN FETCH p.invoice i JOIN FETCH p.apartment a WHERE p.invoice.id = :invoiceId ORDER BY p.createdAt DESC")

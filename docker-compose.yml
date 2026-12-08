@@ -35,7 +35,13 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-BuildingCareDb@2026}
       JPA_DDL_AUTO: validate
       CORS_ALLOWED_ORIGINS: http://localhost:5173
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       JWT_SECRET: ${JWT_SECRET:-ReplaceThisWithAStrongRandomBase64SecretKeyForDockerDemoOnly123456}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@buildingcare.local}
       APP_SEED_ENABLED: ${APP_SEED_ENABLED:-true}
       APP_SEED_PASSWORD: ${APP_SEED_PASSWORD:-DemoPass@123}
       UPLOAD_DIR: /app/uploads

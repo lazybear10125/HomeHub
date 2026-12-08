@@ -23,12 +23,36 @@ public class BuildingController {
 
     private final BuildingService buildingService;
 
+    // --- Buildings ---
+
+    @GetMapping("/buildings")
+    public ApiResponse<List<BuildingDtos.BuildingResponse>> listBuildings() {
+        return ApiResponse.ok(buildingService.getAllBuildings());
+    }
+
+    @PostMapping("/buildings")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ApiResponse<BuildingDtos.BuildingResponse> createBuilding(@Valid @RequestBody BuildingDtos.BuildingRequest req) {
+        return ApiResponse.ok("Thêm tòa nhà thành công", buildingService.createBuilding(req));
+    }
+
+    @PutMapping("/buildings/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ApiResponse<BuildingDtos.BuildingResponse> updateBuilding(@PathVariable Long id,
+                                                                     @Valid @RequestBody BuildingDtos.BuildingRequest req) {
+        return ApiResponse.ok("Cập nhật tòa nhà thành công", buildingService.updateBuilding(id, req));
+    }
+
     // --- Floors ---
 
     @GetMapping("/floors")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ACCOUNTANT')")
-    public ApiResponse<List<BuildingDtos.FloorResponse>> listFloors() {
-        return ApiResponse.ok(buildingService.getAllFloors());
+    public ApiResponse<List<BuildingDtos.FloorResponse>> listFloors(
+            @RequestParam(required = false) Long buildingId) {
+        return ApiResponse.ok(buildingId == null
+                ? buildingService.getAllFloors()
+                : buildingService.getAllFloors(buildingId));
     }
 
     @PostMapping("/floors")
@@ -57,12 +81,14 @@ public class BuildingController {
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ACCOUNTANT')")
     public ApiResponse<PageResponse<BuildingDtos.ApartmentResponse>> listApartments(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long buildingId,
             @RequestParam(required = false) Long floorId,
+            @RequestParam(required = false) Integer floorNumber,
             @RequestParam(required = false) ApartmentStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "apartmentCode"));
-        return ApiResponse.ok(buildingService.searchApartments(keyword, floorId, status, pageable));
+        return ApiResponse.ok(buildingService.searchApartments(keyword, buildingId, floorId, floorNumber, status, pageable));
     }
 
     @GetMapping("/apartments/my")

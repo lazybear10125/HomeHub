@@ -12,6 +12,10 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
+    boolean existsByApartmentId(Long apartmentId);
+
+    boolean existsByCode(String code);
+
     long countByStatus(ComplaintStatus status);
 
     @Query(value = """

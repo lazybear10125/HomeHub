@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AnnouncementRepository extends JpaRepository<Announcement, Long> {
+    boolean existsByTitle(String title);
     @Query(value = """
             SELECT a FROM Announcement a LEFT JOIN FETCH a.targetApartment apt JOIN FETCH a.createdBy u
             WHERE (:keyword IS NULL OR LOWER(a.title) LIKE LOWER(CONCAT('%', :keyword, '%'))

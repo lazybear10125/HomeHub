@@ -1,9 +1,12 @@
 package com.buildingcare.service;
 
 import com.buildingcare.exception.BusinessException;
+import com.buildingcare.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
@@ -35,8 +38,19 @@ public class FileStorageService {
             ".jpg", ".jpeg", ".png", ".webp"
     );
 
+    private static final Set<String> ALLOWED_DOCUMENT_CONTENT_TYPES = Set.of(
+            "image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"
+    );
+
+    private static final Set<String> ALLOWED_DOCUMENT_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".webp", ".pdf"
+    );
+
     @Value("${app.upload.dir:./uploads}")
     private String uploadDir;
+
+    @Value("${app.private-upload.dir:./private-uploads}")
+    private String privateUploadDir;
 
     @Value("${app.upload.max-size-bytes:5242880}")
     private long maxSizeBytes;
@@ -74,6 +88,52 @@ public class FileStorageService {
         }
 
         return storeLocally(file, originalName, ext, contentType);
+    }
+
+    public StoredProtectedFile storeProtectedResidencyDocument(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException("Tài liệu tải lên không được để trống");
+        }
+        if (file.getSize() > maxSizeBytes) {
+            throw new BusinessException("Dung lượng tài liệu vượt quá 5MB");
+        }
+
+        String originalName = file.getOriginalFilename() != null
+                ? Paths.get(file.getOriginalFilename()).getFileName().toString()
+                : "document.pdf";
+        String ext = extractExtension(originalName);
+        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
+
+        if (!ALLOWED_DOCUMENT_EXTENSIONS.contains(ext) || !ALLOWED_DOCUMENT_CONTENT_TYPES.contains(contentType)) {
+            throw new BusinessException("Chỉ chấp nhận tài liệu định dạng PDF, JPG, JPEG, PNG hoặc WEBP");
+        }
+
+        try {
+            Path root = Paths.get(privateUploadDir).resolve("residency").toAbsolutePath().normalize();
+            Files.createDirectories(root);
+            String storedFilename = UUID.randomUUID() + ext;
+            Path target = root.resolve(storedFilename).normalize();
+            if (!target.startsWith(root)) {
+                throw new BusinessException("Đường dẫn tệp không hợp lệ");
+            }
+            Files.write(target, file.getBytes());
+            return new StoredProtectedFile(storedFilename, originalName, contentType, file.getSize());
+        } catch (IOException ex) {
+            log.error("Failed to save protected residency document", ex);
+            throw new BusinessException("Không thể lưu tài liệu xác minh");
+        }
+    }
+
+    public Resource loadProtectedResidencyDocument(String storedPath) {
+        if (storedPath == null || storedPath.isBlank()) {
+            throw new ResourceNotFoundException("Không tìm thấy tài liệu");
+        }
+        Path root = Paths.get(privateUploadDir).resolve("residency").toAbsolutePath().normalize();
+        Path target = root.resolve(storedPath).normalize();
+        if (!target.startsWith(root) || !Files.exists(target) || !Files.isRegularFile(target)) {
+            throw new ResourceNotFoundException("Tệp tài liệu không tồn tại hoặc đã bị xóa");
+        }
+        return new FileSystemResource(target);
     }
 
     private StoredFile storeLocally(MultipartFile file, String originalName, String ext, String contentType) {
@@ -147,4 +207,6 @@ public class FileStorageService {
     }
 
     public record StoredFile(String url, String fileName, String contentType, long size) {}
+
+    public record StoredProtectedFile(String storedPath, String fileName, String contentType, long size) {}
 }

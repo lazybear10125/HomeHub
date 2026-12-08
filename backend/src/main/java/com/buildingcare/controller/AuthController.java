@@ -3,7 +3,10 @@ package com.buildingcare.controller;
 import com.buildingcare.common.ApiResponse;
 import com.buildingcare.dto.auth.AuthResponse;
 import com.buildingcare.dto.auth.ChangePasswordRequest;
+import com.buildingcare.dto.auth.ForgotPasswordRequest;
 import com.buildingcare.dto.auth.LoginRequest;
+import com.buildingcare.dto.auth.RegisterRequest;
+import com.buildingcare.dto.auth.ResetPasswordRequest;
 import com.buildingcare.service.AuthService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,10 +42,32 @@ public class AuthController {
         return ApiResponse.ok("Đăng nhập thành công", auth);
     }
 
+    @PostMapping("/register")
+    public ApiResponse<AuthResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletResponse response) {
+        AuthResponse auth = authService.register(request);
+        setRefreshCookie(response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
+        return ApiResponse.ok("Đăng ký tài khoản thành công", auth);
+    }
+
+    @PostMapping("/forgot-password")
+    public ApiResponse<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
+            HttpServletRequest httpRequest) {
+        authService.forgotPassword(request, extractClientIp(httpRequest));
+        return ApiResponse.ok(
+                "Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi tới hộp thư của bạn",
+                null);
+    }
+
+    @PostMapping("/reset-password")
+    public ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ApiResponse.ok("Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại", null);
+    }
+
     @PostMapping("/refresh")
     public ApiResponse<AuthResponse> refresh(HttpServletRequest request,
-                                             HttpServletResponse response,
-                                             @RequestBody(required = false) Map<String, String> body) {
+            HttpServletResponse response,
+            @RequestBody(required = false) Map<String, String> body) {
         String rawToken = extractRefreshToken(request, body);
         AuthResponse auth = authService.refresh(rawToken);
         setRefreshCookie(response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
@@ -51,8 +76,8 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ApiResponse<Void> logout(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    @RequestBody(required = false) Map<String, String> body) {
+            HttpServletResponse response,
+            @RequestBody(required = false) Map<String, String> body) {
         String rawToken = extractRefreshToken(request, body);
         authService.logout(rawToken);
         setRefreshCookie(response, "", 0);
@@ -61,7 +86,7 @@ public class AuthController {
 
     @PostMapping("/change-password")
     public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request,
-                                            HttpServletResponse response) {
+            HttpServletResponse response) {
         authService.changePassword(request);
         setRefreshCookie(response, "", 0);
         return ApiResponse.ok("Đổi mật khẩu thành công. Vui lòng đăng nhập lại", null);
@@ -70,6 +95,14 @@ public class AuthController {
     @GetMapping("/me")
     public ApiResponse<AuthResponse.UserProfileDto> me() {
         return ApiResponse.ok(authService.getCurrentProfile());
+    }
+
+    private String extractClientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     private String extractRefreshToken(HttpServletRequest request, Map<String, String> body) {

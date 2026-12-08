@@ -1,0 +1,195 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  AuthProvider,
+  getHomePathForUser,
+  useAuth,
+} from "./contexts/auth-context";
+import { ToastProvider } from "./contexts/toast-context";
+import { PortalLayout } from "./layouts/portal-layout";
+import { ProtectedRoute } from "./routes/protected-route";
+
+import { LoginPage } from "./pages/auth/login-page";
+import { RegisterPage } from "./pages/auth/register-page";
+import { ForgotPasswordPage } from "./pages/auth/forgot-password-page";
+import { ResetPasswordPage } from "./pages/auth/reset-password-page";
+import { ProfilePage } from "./pages/shared/profile-page";
+import { ComplaintDetailPage } from "./pages/shared/complaint-detail-page";
+
+import { AdminDashboardPage } from "./pages/admin/admin-dashboard-page";
+import { UsersPage } from "./pages/admin/users-page";
+import { FloorsPage } from "./pages/admin/floors-page";
+import { ApartmentsPage } from "./pages/admin/apartments-page";
+import { ResidentsPage } from "./pages/admin/residents-page";
+import { ResidencyRequestsPage } from "./pages/admin/residency-requests-page";
+import { VehiclesPage } from "./pages/admin/vehicles-page";
+import { TechniciansPage } from "./pages/admin/technicians-page";
+import { ComplaintsListPage } from "./pages/admin/complaints-list-page";
+import { AnnouncementsPage } from "./pages/admin/announcements-page";
+import { SettingsLogsPage } from "./pages/admin/settings-logs-page";
+
+import { AccountantDashboardPage } from "./pages/accountant/accountant-dashboard-page";
+import { FeesPage } from "./pages/accountant/fees-page";
+import { InvoicesPage } from "./pages/accountant/invoices-page";
+import { PaymentsPage } from "./pages/accountant/payments-page";
+import { ReportsPage } from "./pages/accountant/reports-page";
+
+import { TechnicianDashboardPage } from "./pages/technician/technician-dashboard-page";
+import { TechnicianTasksPage } from "./pages/technician/technician-tasks-page";
+
+import { ResidentDashboardPage } from "./pages/resident/resident-dashboard-page";
+import { ResidentApartmentPage } from "./pages/resident/resident-apartment-page";
+import { CreateComplaintPage } from "./pages/resident/create-complaint-page";
+import { ResidentNotificationsPage } from "./pages/resident/resident-notifications-page";
+
+function RootRedirect() {
+  const { user, loading, isAuthenticated } = useAuth();
+  if (loading) return null;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  return <Navigate to={getHomePathForUser(user)} replace />;
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/" element={<RootRedirect />} />
+
+            {/* ADMIN & MANAGER */}
+            <Route
+              element={<ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]} />}
+            >
+              <Route element={<PortalLayout />}>
+                <Route
+                  path="/admin/dashboard"
+                  element={<AdminDashboardPage />}
+                />
+                <Route path="/admin/floors" element={<FloorsPage />} />
+                <Route path="/admin/apartments" element={<ApartmentsPage />} />
+                <Route path="/admin/residents" element={<ResidentsPage />} />
+                <Route
+                  path="/admin/residency-requests"
+                  element={<ResidencyRequestsPage />}
+                />
+                <Route path="/admin/vehicles" element={<VehiclesPage />} />
+                <Route
+                  path="/admin/complaints"
+                  element={<ComplaintsListPage />}
+                />
+                <Route
+                  path="/admin/complaints/:id"
+                  element={<ComplaintDetailPage />}
+                />
+                <Route
+                  path="/admin/technicians"
+                  element={<TechniciansPage />}
+                />
+                <Route path="/admin/fees" element={<FeesPage />} />
+                <Route path="/admin/invoices" element={<InvoicesPage />} />
+                <Route path="/admin/payments" element={<PaymentsPage />} />
+                <Route
+                  path="/admin/announcements"
+                  element={<AnnouncementsPage />}
+                />
+                <Route path="/admin/reports" element={<ReportsPage />} />
+                <Route path="/admin/profile" element={<ProfilePage />} />
+              </Route>
+            </Route>
+
+            {/* ADMIN ONLY */}
+            <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+              <Route element={<PortalLayout />}>
+                <Route path="/admin/users" element={<UsersPage />} />
+                <Route path="/admin/settings" element={<SettingsLogsPage />} />
+              </Route>
+            </Route>
+
+            {/* ACCOUNTANT */}
+            <Route
+              element={
+                <ProtectedRoute allowedRoles={["ACCOUNTANT", "ADMIN"]} />
+              }
+            >
+              <Route element={<PortalLayout />}>
+                <Route
+                  path="/accountant/dashboard"
+                  element={<AccountantDashboardPage />}
+                />
+                <Route path="/accountant/fees" element={<FeesPage />} />
+                <Route path="/accountant/invoices" element={<InvoicesPage />} />
+                <Route path="/accountant/payments" element={<PaymentsPage />} />
+                <Route path="/accountant/reports" element={<ReportsPage />} />
+                <Route path="/accountant/profile" element={<ProfilePage />} />
+              </Route>
+            </Route>
+
+            {/* TECHNICIAN */}
+            <Route element={<ProtectedRoute allowedRoles={["TECHNICIAN"]} />}>
+              <Route element={<PortalLayout />}>
+                <Route
+                  path="/technician/dashboard"
+                  element={<TechnicianDashboardPage />}
+                />
+                <Route
+                  path="/technician/tasks"
+                  element={<TechnicianTasksPage />}
+                />
+                <Route
+                  path="/technician/tasks/:id"
+                  element={<ComplaintDetailPage />}
+                />
+                <Route path="/technician/profile" element={<ProfilePage />} />
+              </Route>
+            </Route>
+
+            {/* RESIDENT */}
+            <Route element={<ProtectedRoute allowedRoles={["RESIDENT"]} />}>
+              <Route element={<PortalLayout />}>
+                <Route
+                  path="/resident/dashboard"
+                  element={<ResidentDashboardPage />}
+                />
+                <Route
+                  path="/resident/apartment"
+                  element={<ResidentApartmentPage />}
+                />
+                <Route
+                  path="/resident/vehicles"
+                  element={<VehiclesPage residentMode />}
+                />
+                <Route
+                  path="/resident/invoices"
+                  element={<InvoicesPage residentMode />}
+                />
+                <Route
+                  path="/resident/complaints"
+                  element={<ComplaintsListPage residentMode />}
+                />
+                <Route
+                  path="/resident/complaints/create"
+                  element={<CreateComplaintPage />}
+                />
+                <Route
+                  path="/resident/complaints/:id"
+                  element={<ComplaintDetailPage />}
+                />
+                <Route
+                  path="/resident/notifications"
+                  element={<ResidentNotificationsPage />}
+                />
+                <Route path="/resident/profile" element={<ProfilePage />} />
+              </Route>
+            </Route>
+
+            <Route path="*" element={<RootRedirect />} />
+          </Routes>
+        </AuthProvider>
+      </ToastProvider>
+    </BrowserRouter>
+  );
+}

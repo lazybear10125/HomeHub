@@ -16,12 +16,20 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.userRoles ur LEFT JOIN FETCH ur.role WHERE u.username = :username AND u.deletedAt IS NULL")
     Optional<User> findByUsernameWithRoles(@Param("username") String username);
 
+    @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.userRoles ur LEFT JOIN FETCH ur.role WHERE LOWER(u.email) = LOWER(:email) AND u.deletedAt IS NULL")
+    Optional<User> findByEmailWithRoles(@Param("email") String email);
+
+    @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.userRoles ur LEFT JOIN FETCH ur.role WHERE u.phone = :phone AND u.deletedAt IS NULL")
+    Optional<User> findByPhoneWithRoles(@Param("phone") String phone);
+
     @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.userRoles ur LEFT JOIN FETCH ur.role WHERE u.id = :id AND u.deletedAt IS NULL")
     Optional<User> findByIdWithRoles(@Param("id") Long id);
 
     boolean existsByUsernameAndDeletedAtIsNull(String username);
 
     boolean existsByEmailAndDeletedAtIsNull(String email);
+
+    boolean existsByPhoneAndDeletedAtIsNull(String phone);
 
     @Query("""
             SELECT DISTINCT u FROM User u

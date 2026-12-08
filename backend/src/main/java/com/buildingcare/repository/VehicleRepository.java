@@ -46,6 +46,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
                                  @Param("status") VehicleStatus status,
                                  Pageable pageable);
 
+    boolean existsByApartmentId(Long apartmentId);
+
     @Query("SELECT v FROM Vehicle v JOIN FETCH v.apartment a JOIN FETCH v.resident r WHERE v.apartment.id IN :apartmentIds ORDER BY v.createdAt DESC")
     List<Vehicle> findByApartmentIds(@Param("apartmentIds") List<Long> apartmentIds);
 }

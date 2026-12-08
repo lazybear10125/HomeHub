@@ -10,8 +10,18 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
+  mail:
+    host: smtp.test.local
+    port: 587
 
 app:
+  frontend-url: http://localhost:5173
+  mail:
+    from: no-reply@buildingcare.test
+  password-reset:
+    expiration-minutes: 15
+    rate-limit-max-requests: 3
+    rate-limit-window-seconds: 300
   jwt:
     secret: ${TEST_JWT_SECRET:VGVzdEp3dFNlY3JldEtleUZvckJ1aWxkaW5nQ2FyZUFwaVRlc3RzMTIzNDU2Nzg5MA==}
     access-expiration-ms: 900000
@@ -19,5 +29,7 @@ app:
     cookie-secure: false
   upload:
     dir: ${java.io.tmpdir}/buildingcare-test-uploads
+  private-upload:
+    dir: ${java.io.tmpdir}/buildingcare-test-private-uploads
   seed:
     enabled: false

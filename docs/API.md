@@ -17,7 +17,10 @@ Tất cả response sử dụng định dạng thống nhất `ApiResponse<T>`:
 ## 1. Xác thực (`/api/auth`)
 | Method | Endpoint | Quyền | Mô tả |
 |---|---|---|---|
-| POST | `/api/auth/login` | Public | Đăng nhập, trả Access Token + set HttpOnly cookie `bc_refresh_token` |
+| POST | `/api/auth/login` | Public | Đăng nhập bằng username hoặc email, trả Access Token + set HttpOnly cookie `bc_refresh_token` |
+| POST | `/api/auth/register` | Public | Đăng ký tài khoản cư dân (`RESIDENT`), trả Access Token + set HttpOnly cookie `bc_refresh_token` |
+| POST | `/api/auth/forgot-password` | Public | Yêu cầu đặt lại mật khẩu qua email (rate-limited, trả thông báo trung lập) |
+| POST | `/api/auth/reset-password` | Public | Đặt lại mật khẩu mới bằng token hợp lệ, vô hiệu hóa token & thu hồi phiên cũ |
 | POST | `/api/auth/refresh` | Public | Làm mới Access Token bằng Refresh Token (rotation) |
 | POST | `/api/auth/logout` | Public | Đăng xuất & thu hồi Refresh Token trong DB |
 | POST | `/api/auth/change-password` | Authenticated | Đổi mật khẩu & thu hồi toàn bộ phiên |
@@ -39,10 +42,22 @@ Tất cả response sử dụng định dạng thống nhất `ApiResponse<T>`:
 ## 3. Tòa nhà, Cư dân & Phương tiện (`/api/floors`, `/api/apartments`, `/api/residents`, `/api/vehicles`)
 | Method | Endpoint | Quyền | Mô tả |
 |---|---|---|---|
-| GET / POST / PUT | `/api/floors`, `/api/floors/{id}` | ADMIN, MANAGER (GET: +ACCOUNTANT) | Quản lý tầng |
+| GET / POST / PUT | `/api/buildings`, `/api/buildings/{id}` | ADMIN, MANAGER (GET: Authenticated) | Quản lý danh mục tòa nhà (`code`, `name`) |
+| GET / POST / PUT | `/api/floors`, `/api/floors/{id}` | ADMIN, MANAGER (GET: +ACCOUNTANT) | Quản lý tầng theo tòa nhà (`?buildingId=`) |
 | GET | `/api/floors/{id}/apartments` | ADMIN, MANAGER, ACCOUNTANT | Căn hộ thuộc tầng |
-| GET / POST / PUT / DELETE | `/api/apartments` | ADMIN, MANAGER (GET: +ACCOUNTANT) | CRUD & tìm kiếm/lọc căn hộ |
-| GET | `/api/apartments/my` | RESIDENT | Danh sách căn hộ của cư dân hiện tại |
+| GET / POST / PUT / DELETE | `/api/apartments` | ADMIN, MANAGER (GET: +ACCOUNTANT) | CRUD & tìm kiếm/lọc (`keyword`, `buildingId`, `floorId`, `floorNumber`, `status`); tự sinh `apartmentCode` và khóa đổi vị trí khi đã có dữ liệu liên kết |
+| GET | `/api/apartments/directory` | Authenticated | Danh mục mã căn hộ gọn |
+| GET | `/api/apartments/lookup?code=...&floorNumber=...` | Authenticated | Kiểm tra tồn tại & đối chiếu `apartmentCode + floorNumber` trước khi gửi yêu cầu (không lộ thông tin chủ sở hữu) |
+| GET | `/api/apartments/lookup-by-location?buildingId=...&floorNumber=...&apartmentNumber=...` | Authenticated | Hỗ trợ tra cứu khi cư dân quên mã căn hộ (không lộ thông tin chủ sở hữu) |
+| GET | `/api/apartments/my` | RESIDENT | Danh sách căn hộ mà cư dân có quan hệ sở hữu hoặc cư trú đã xác minh |
+| GET | `/api/residents/me/apartments` | RESIDENT | Tổng quan căn hộ đã xác minh (tách rõ quyền sở hữu `myOwnerships` + `%` và cư trú `myResidencies`) |
+| POST / GET | `/api/residency-requests`, `/api/residency-requests/my`, `/{id}` | RESIDENT (chi tiết: +ADMIN, MANAGER) | Gửi và theo dõi yêu cầu xác minh (`OWNERSHIP` kèm `%`, `TENANCY`, `FAMILY_MEMBER` kèm `sponsorName`) |
+| PUT / POST | `/api/residency-requests/{id}/resubmit`, `/{id}/cancel` | RESIDENT (chính chủ) | Bổ sung và gửi lại hồ sơ từ `REJECTED`/`NEED_MORE_INFO` hoặc hủy yêu cầu `PENDING`/`NEED_MORE_INFO` |
+| POST / GET | `/api/residency-requests/{id}/documents`, `/api/residency-documents/{docId}/download` | RESIDENT (chính chủ), ADMIN, MANAGER | Upload và tải tài liệu xác minh được bảo vệ (không public) |
+| POST / GET | `/api/residents/me/invitations`, `/{id}/accept`, `/{id}/cancel` | RESIDENT, ADMIN, MANAGER | Chủ sở hữu/chủ hộ/Manager mời thành viên gia đình (`MEMBER` không có quyền mời) |
+| POST | `/api/manager/residency-requests/offline` | ADMIN, MANAGER | Ban quản lý tiếp nhận hồ sơ trực tiếp tại văn phòng (`channel=OFFLINE`, vẫn phải qua hàng chờ `PENDING` để duyệt) |
+| GET / POST | `/api/manager/residency-requests`, `/{id}/approve`, `/{id}/request-more-info`, `/{id}/reject` | ADMIN, MANAGER | Danh sách, lọc, phê duyệt, yêu cầu bổ sung (`NEED_MORE_INFO`) hoặc từ chối kèm lý do bắt buộc |
+| POST | `/api/manager/tenancies/expire-overdue`, `/tenancies/{id}/renew`, `/ownerships/{id}/end` | ADMIN, MANAGER | Đánh dấu hợp đồng thuê hết hạn (giữ lịch sử & không mất quyền sở hữu), gia hạn thuê, kết thúc sở hữu |
 | GET | `/api/apartments/{id}` | ADMIN, MANAGER, ACCOUNTANT, RESIDENT (chỉ căn của mình) | Chi tiết căn hộ & cư trú |
 | GET / POST / PUT | `/api/residents` | ADMIN, MANAGER | Quản lý hồ sơ cư dân |
 | GET | `/api/residents/me` | RESIDENT | Hồ sơ & lịch sử cư trú cá nhân |

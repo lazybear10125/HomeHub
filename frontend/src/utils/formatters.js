@@ -97,3 +97,49 @@ export const RELATIONSHIP_LABELS = {
   MEMBER: 'Thành viên',
   TENANT: 'Người thuê',
 };
+
+export const OWNERSHIP_TYPE_LABELS = {
+  SOLE: 'Chủ sở hữu duy nhất',
+  CO_OWNER: 'Đồng sở hữu',
+};
+
+export const RESIDENCY_REQUEST_TYPE_LABELS = {
+  OWNERSHIP: 'Đăng ký quyền sở hữu',
+  TENANCY: 'Đăng ký thuê căn hộ',
+  FAMILY_MEMBER: 'Thành viên gia đình',
+};
+
+export const RESIDENCY_REQUEST_STATUS_META = {
+  PENDING: { label: 'Chờ xác minh', variant: 'warning' },
+  NEED_MORE_INFO: { label: 'Cần bổ sung', variant: 'info' },
+  APPROVED: { label: 'Đã phê duyệt', variant: 'success' },
+  REJECTED: { label: 'Bị từ chối', variant: 'danger' },
+  CANCELLED: { label: 'Đã hủy', variant: 'neutral' },
+};
+
+export const REGISTRATION_CHANNEL_LABELS = {
+  ONLINE: 'Trực tuyến',
+  OFFLINE: 'Trực tiếp tại BQL',
+};
+
+export const DOCUMENT_TYPE_LABELS = {
+  PURCHASE_CONTRACT: 'Hợp đồng mua bán căn hộ',
+  RENTAL_CONTRACT: 'Hợp đồng thuê căn hộ',
+  OWNERSHIP_CERTIFICATE: 'Giấy chứng nhận quyền sở hữu',
+  HANDOVER_DOCUMENT: 'Biên bản bàn giao căn hộ',
+  FAMILY_CONFIRMATION: 'Xác nhận chủ hộ / nhân thân',
+  OTHER: 'Giấy tờ hợp lệ khác',
+};
+
+export const RESIDENCY_STATUS_META = {
+  ACTIVE: { label: 'Đang cư trú', variant: 'success' },
+  EXPIRED: { label: 'Hết hạn thuê', variant: 'warning' },
+  ENDED: { label: 'Đã kết thúc', variant: 'neutral' },
+};
+
+export const INVITATION_STATUS_META = {
+  PENDING: { label: 'Chờ xác nhận', variant: 'warning' },
+  ACCEPTED: { label: 'Đã xác nhận', variant: 'success' },
+  EXPIRED: { label: 'Hết hạn', variant: 'neutral' },
+  CANCELLED: { label: 'Đã hủy', variant: 'danger' },
+};

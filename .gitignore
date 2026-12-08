@@ -3,6 +3,7 @@ backend/.env
 frontend/.env
 backend/target/
 backend/uploads/
+backend/private-uploads/
 frontend/dist/
 frontend/node_modules/
 *.log

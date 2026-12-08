@@ -1,6 +1,7 @@
 package com.buildingcare.entity;
 
 import com.buildingcare.entity.enums.RelationshipType;
+import com.buildingcare.entity.enums.ResidencyStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -45,6 +46,27 @@ public class ApartmentResident {
     @Builder.Default
     private boolean active = true;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private ResidencyStatus status = ResidencyStatus.ACTIVE;
+
+    @Column(name = "landlord_name", length = 120)
+    private String landlordName;
+
+    @Column(name = "landlord_phone", length = 20)
+    private String landlordPhone;
+
+    @Column(name = "source_request_id")
+    private Long sourceRequestId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "approved_by")
+    private User approvedBy;
+
+    @Column(name = "approved_at")
+    private LocalDateTime approvedAt;
+
     @Column(length = 255)
     private String note;
 
@@ -59,6 +81,9 @@ public class ApartmentResident {
         LocalDateTime now = LocalDateTime.now();
         this.createdAt = now;
         this.updatedAt = now;
+        if (this.status == null) {
+            this.status = this.active ? ResidencyStatus.ACTIVE : ResidencyStatus.ENDED;
+        }
     }
 
     @PreUpdate

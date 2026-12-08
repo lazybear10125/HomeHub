@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -69,8 +70,11 @@ public class ComplaintService {
         Long residentIdFilter = null;
 
         if (isResidentOnly()) {
-            Resident resident = buildingService.getResidentByUserIdOrThrow(SecurityUtils.getCurrentUserId());
-            residentIdFilter = resident.getId();
+            Optional<Resident> residentOpt = buildingService.findResidentByUserId(SecurityUtils.getCurrentUserId());
+            if (residentOpt.isEmpty()) {
+                return PageResponse.from(Page.<Complaint>empty(pageable), c -> toDto(c, false));
+            }
+            residentIdFilter = residentOpt.get().getId();
             if (apartmentId != null) {
                 buildingService.requireResidentApartmentAccess(SecurityUtils.getCurrentUserId(), apartmentId);
             }

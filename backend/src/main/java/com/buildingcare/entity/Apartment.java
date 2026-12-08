@@ -8,7 +8,12 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "apartments")
+@Table(
+    name = "apartments",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_apartments_building_floor_num", columnNames = {"building_id", "floor_number", "apartment_number"})
+    }
+)
 @Getter
 @Setter
 @Builder
@@ -20,8 +25,18 @@ public class Apartment {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "building_id", nullable = false)
+    private Building building;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "floor_id", nullable = false)
     private Floor floor;
+
+    @Column(name = "floor_number", nullable = false)
+    private Integer floorNumber;
+
+    @Column(name = "apartment_number", nullable = false, length = 10)
+    private String apartmentNumber;
 
     @Column(name = "apartment_code", nullable = false, unique = true, length = 30)
     private String apartmentCode;

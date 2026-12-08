@@ -8,6 +8,9 @@ import java.util.Optional;
 
 public interface FloorRepository extends JpaRepository<Floor, Long> {
     boolean existsByFloorNumber(Integer floorNumber);
+    boolean existsByBuildingIdAndFloorNumber(Long buildingId, Integer floorNumber);
     Optional<Floor> findByFloorNumber(Integer floorNumber);
+    Optional<Floor> findByBuildingIdAndFloorNumber(Long buildingId, Integer floorNumber);
     List<Floor> findAllByOrderByFloorNumberAsc();
+    List<Floor> findByBuildingIdOrderByFloorNumberAsc(Long buildingId);
 }

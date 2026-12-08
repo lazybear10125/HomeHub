@@ -2,8 +2,11 @@ package com.buildingcare.service;
 
 import com.buildingcare.common.PageResponse;
 import com.buildingcare.dto.building.BuildingDtos;
+import com.buildingcare.dto.residency.ResidencyDtos;
 import com.buildingcare.entity.*;
 import com.buildingcare.entity.enums.ApartmentStatus;
+import com.buildingcare.entity.enums.ResidencyRequestStatus;
+import com.buildingcare.entity.enums.ResidencyStatus;
 import com.buildingcare.entity.enums.RoleCode;
 import com.buildingcare.exception.BusinessException;
 import com.buildingcare.exception.ConflictException;
@@ -19,34 +22,105 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class BuildingService {
 
+    private final BuildingRepository buildingRepository;
     private final FloorRepository floorRepository;
     private final ApartmentRepository apartmentRepository;
     private final ResidentRepository residentRepository;
     private final ApartmentResidentRepository apartmentResidentRepository;
+    private final ApartmentOwnerRepository apartmentOwnerRepository;
+    private final ResidencyRequestRepository residencyRequestRepository;
+    private final ResidencyRelationshipLogRepository residencyRelationshipLogRepository;
+    private final VehicleRepository vehicleRepository;
+    private final InvoiceRepository invoiceRepository;
+    private final ComplaintRepository complaintRepository;
     private final UserRepository userRepository;
     private final ActivityLogService activityLogService;
+
+    // --- Buildings ---
+
+    @Transactional(readOnly = true)
+    public List<BuildingDtos.BuildingResponse> getAllBuildings() {
+        return buildingRepository.findAllByOrderByCodeAsc().stream()
+                .map(this::toBuildingDto)
+                .toList();
+    }
+
+    @Transactional
+    public BuildingDtos.BuildingResponse createBuilding(BuildingDtos.BuildingRequest req) {
+        String code = req.getCode().trim().toUpperCase();
+        if (buildingRepository.existsByCodeIgnoreCase(code)) {
+            throw new ConflictException("Mã tòa nhà " + code + " đã tồn tại");
+        }
+        Building building = Building.builder()
+                .code(code)
+                .name(req.getName().trim())
+                .address(req.getAddress())
+                .description(req.getDescription())
+                .status(req.getStatus() != null && !req.getStatus().isBlank() ? req.getStatus().trim() : "ACTIVE")
+                .build();
+        building = buildingRepository.save(building);
+        activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
+                "CREATE_BUILDING", "BUILDING", building.getId(), "Tạo tòa nhà " + code);
+        return toBuildingDto(building);
+    }
+
+    @Transactional
+    public BuildingDtos.BuildingResponse updateBuilding(Long id, BuildingDtos.BuildingRequest req) {
+        Building building = buildingRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tòa nhà"));
+        String code = req.getCode().trim().toUpperCase();
+        if (!building.getCode().equalsIgnoreCase(code)) {
+            if (buildingRepository.existsByCodeIgnoreCase(code)) {
+                throw new ConflictException("Mã tòa nhà " + code + " đã tồn tại");
+            }
+            if (!floorRepository.findByBuildingIdOrderByFloorNumberAsc(id).isEmpty()) {
+                throw new BusinessException("Không thể đổi mã tòa nhà khi đã có tầng hoặc căn hộ trực thuộc");
+            }
+            building.setCode(code);
+        }
+        building.setName(req.getName().trim());
+        building.setAddress(req.getAddress());
+        building.setDescription(req.getDescription());
+        if (req.getStatus() != null && !req.getStatus().isBlank()) {
+            building.setStatus(req.getStatus().trim());
+        }
+        return toBuildingDto(buildingRepository.save(building));
+    }
 
     // --- Floors ---
 
     @Transactional(readOnly = true)
     public List<BuildingDtos.FloorResponse> getAllFloors() {
-        return floorRepository.findAllByOrderByFloorNumberAsc().stream()
+        return getAllFloors(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BuildingDtos.FloorResponse> getAllFloors(Long buildingId) {
+        List<Floor> floors = buildingId != null
+                ? floorRepository.findByBuildingIdOrderByFloorNumberAsc(buildingId)
+                : floorRepository.findAllByOrderByFloorNumberAsc();
+        return floors.stream()
                 .map(this::toFloorDto)
                 .toList();
     }
 
     @Transactional
     public BuildingDtos.FloorResponse createFloor(BuildingDtos.FloorRequest req) {
-        if (floorRepository.existsByFloorNumber(req.getFloorNumber())) {
-            throw new ConflictException("Số tầng " + req.getFloorNumber() + " đã tồn tại");
+        Building building = resolveBuilding(req.getBuildingId());
+        if (floorRepository.existsByBuildingIdAndFloorNumber(building.getId(), req.getFloorNumber())) {
+            throw new ConflictException("Tầng " + req.getFloorNumber() + " đã tồn tại trong " + building.getName());
         }
         Floor floor = Floor.builder()
+                .building(building)
                 .floorNumber(req.getFloorNumber())
                 .name(req.getName().trim())
                 .description(req.getDescription())
@@ -60,10 +134,19 @@ public class BuildingService {
     public BuildingDtos.FloorResponse updateFloor(Long id, BuildingDtos.FloorRequest req) {
         Floor floor = floorRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tầng"));
-        if (!floor.getFloorNumber().equals(req.getFloorNumber())
-                && floorRepository.existsByFloorNumber(req.getFloorNumber())) {
-            throw new ConflictException("Số tầng " + req.getFloorNumber() + " đã tồn tại");
+        Building building = req.getBuildingId() != null
+                ? resolveBuilding(req.getBuildingId())
+                : (floor.getBuilding() != null ? floor.getBuilding() : ensureDefaultBuilding());
+        boolean changedLocation = !floor.getFloorNumber().equals(req.getFloorNumber())
+                || floor.getBuilding() == null
+                || !floor.getBuilding().getId().equals(building.getId());
+        if (changedLocation && floorRepository.existsByBuildingIdAndFloorNumber(building.getId(), req.getFloorNumber())) {
+            throw new ConflictException("Tầng " + req.getFloorNumber() + " đã tồn tại trong " + building.getName());
         }
+        if (changedLocation && apartmentRepository.countByFloorIdAndDeletedAtIsNull(id) > 0) {
+            throw new BusinessException("Không thể thay đổi tòa nhà hoặc số tầng khi tầng đã có căn hộ");
+        }
+        floor.setBuilding(building);
         floor.setFloorNumber(req.getFloorNumber());
         floor.setName(req.getName().trim());
         floor.setDescription(req.getDescription());
@@ -87,11 +170,13 @@ public class BuildingService {
 
     @Transactional(readOnly = true)
     public PageResponse<BuildingDtos.ApartmentResponse> searchApartments(String keyword,
+                                                                       Long buildingId,
                                                                        Long floorId,
+                                                                       Integer floorNumber,
                                                                        ApartmentStatus status,
                                                                        Pageable pageable) {
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        Page<Apartment> page = apartmentRepository.searchApartments(kw, floorId, status, pageable);
+        Page<Apartment> page = apartmentRepository.searchApartments(kw, buildingId, floorId, floorNumber, status, pageable);
         return PageResponse.from(page, a -> toApartmentDto(a, false));
     }
 
@@ -107,15 +192,21 @@ public class BuildingService {
 
     @Transactional
     public BuildingDtos.ApartmentResponse createApartment(BuildingDtos.ApartmentRequest req) {
-        String code = req.getApartmentCode().trim().toUpperCase();
-        if (apartmentRepository.existsByApartmentCodeAndDeletedAtIsNull(code)) {
-            throw new ConflictException("Mã căn hộ " + code + " đã tồn tại");
+        ResolvedApartmentLocation loc = resolveApartmentLocation(req);
+        if (apartmentRepository.existsByBuildingIdAndFloorNumberAndApartmentNumber(
+                loc.building().getId(), loc.floorNumber(), loc.apartmentNumber())) {
+            throw new ConflictException("Căn hộ số " + loc.apartmentNumber() + " tại tầng "
+                    + loc.floorNumber() + " (" + loc.building().getName() + ") đã tồn tại");
         }
-        Floor floor = floorRepository.findById(req.getFloorId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tầng"));
+        if (apartmentRepository.existsByApartmentCode(loc.apartmentCode())) {
+            throw new ConflictException("Mã căn hộ " + loc.apartmentCode() + " đã tồn tại");
+        }
         Apartment apartment = Apartment.builder()
-                .floor(floor)
-                .apartmentCode(code)
+                .building(loc.building())
+                .floor(loc.floor())
+                .floorNumber(loc.floorNumber())
+                .apartmentNumber(loc.apartmentNumber())
+                .apartmentCode(loc.apartmentCode())
                 .area(req.getArea())
                 .roomCount(req.getRoomCount())
                 .status(req.getStatus() != null ? req.getStatus() : ApartmentStatus.EMPTY)
@@ -123,7 +214,7 @@ public class BuildingService {
                 .build();
         apartment = apartmentRepository.save(apartment);
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
-                "CREATE_APARTMENT", "APARTMENT", apartment.getId(), "Tạo căn hộ " + code);
+                "CREATE_APARTMENT", "APARTMENT", apartment.getId(), "Tạo căn hộ " + loc.apartmentCode());
         return toApartmentDto(apartment, false);
     }
 
@@ -131,15 +222,37 @@ public class BuildingService {
     public BuildingDtos.ApartmentResponse updateApartment(Long id, BuildingDtos.ApartmentRequest req) {
         Apartment apartment = apartmentRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy căn hộ"));
-        String code = req.getApartmentCode().trim().toUpperCase();
-        if (!apartment.getApartmentCode().equalsIgnoreCase(code)
-                && apartmentRepository.existsByApartmentCodeAndDeletedAtIsNull(code)) {
-            throw new ConflictException("Mã căn hộ " + code + " đã tồn tại");
+        String previousCode = apartment.getApartmentCode();
+        ResolvedApartmentLocation loc = resolveApartmentLocation(req);
+
+        boolean locationChanged = !apartment.getBuilding().getId().equals(loc.building().getId())
+                || !apartment.getFloorNumber().equals(loc.floorNumber())
+                || !apartment.getApartmentNumber().equalsIgnoreCase(loc.apartmentNumber())
+                || !previousCode.equalsIgnoreCase(loc.apartmentCode());
+
+        if (locationChanged && hasApartmentUsageHistory(id)) {
+            throw new BusinessException("Căn hộ " + previousCode
+                    + " đã có dữ liệu liên kết (cư dân, chủ sở hữu, yêu cầu, phương tiện, hóa đơn hoặc phản ánh), "
+                    + "không được phép thay đổi Tòa nhà / Tầng / Số căn hộ / Mã căn hộ");
         }
-        Floor floor = floorRepository.findById(req.getFloorId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tầng"));
-        apartment.setFloor(floor);
-        apartment.setApartmentCode(code);
+
+        if (locationChanged) {
+            if (apartmentRepository.existsByBuildingIdAndFloorNumberAndApartmentNumberAndIdNot(
+                    loc.building().getId(), loc.floorNumber(), loc.apartmentNumber(), id)) {
+                throw new ConflictException("Căn hộ số " + loc.apartmentNumber() + " tại tầng "
+                        + loc.floorNumber() + " (" + loc.building().getName() + ") đã tồn tại");
+            }
+            if (!previousCode.equalsIgnoreCase(loc.apartmentCode())
+                    && apartmentRepository.existsByApartmentCode(loc.apartmentCode())) {
+                throw new ConflictException("Mã căn hộ " + loc.apartmentCode() + " đã tồn tại");
+            }
+            apartment.setBuilding(loc.building());
+            apartment.setFloor(loc.floor());
+            apartment.setFloorNumber(loc.floorNumber());
+            apartment.setApartmentNumber(loc.apartmentNumber());
+            apartment.setApartmentCode(loc.apartmentCode());
+        }
+
         apartment.setArea(req.getArea());
         apartment.setRoomCount(req.getRoomCount());
         if (req.getStatus() != null) {
@@ -147,6 +260,9 @@ public class BuildingService {
         }
         apartment.setNote(req.getNote());
         apartment = apartmentRepository.save(apartment);
+        activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
+                "UPDATE_APARTMENT", "APARTMENT", apartment.getId(),
+                "Cập nhật căn hộ " + previousCode + " -> " + apartment.getApartmentCode());
         return toApartmentDto(apartment, false);
     }
 
@@ -156,6 +272,18 @@ public class BuildingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy căn hộ"));
         if (apartmentResidentRepository.existsByApartmentIdAndActiveTrue(id)) {
             throw new BusinessException("Không thể xóa căn hộ đang có cư dân sinh sống");
+        }
+        if (apartmentOwnerRepository.existsByApartmentIdAndActiveTrue(id)) {
+            throw new BusinessException("Không thể xóa căn hộ đang có chủ sở hữu được xác minh");
+        }
+        if (residencyRequestRepository.existsByApartmentIdAndStatus(id, ResidencyRequestStatus.PENDING)
+                || residencyRequestRepository.existsByApartmentIdAndStatus(id, ResidencyRequestStatus.NEED_MORE_INFO)) {
+            throw new BusinessException("Không thể xóa căn hộ đang có yêu cầu liên kết chờ xử lý");
+        }
+        if (vehicleRepository.existsByApartmentId(id)
+                || invoiceRepository.existsByApartmentId(id)
+                || complaintRepository.existsByApartmentId(id)) {
+            throw new BusinessException("Không thể xóa căn hộ đã phát sinh dữ liệu phương tiện, hóa đơn hoặc phản ánh");
         }
         apartment.setDeletedAt(LocalDateTime.now());
         apartmentRepository.save(apartment);
@@ -276,6 +404,7 @@ public class BuildingService {
             throw new BusinessException("Ngày kết thúc không thể trước ngày bắt đầu cư trú");
         }
         link.setActive(false);
+        link.setStatus(ResidencyStatus.ENDED);
         link.setEndDate(req.getEndDate());
         if (req.getNote() != null && !req.getNote().isBlank()) {
             link.setNote(req.getNote());
@@ -304,6 +433,7 @@ public class BuildingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy căn hộ mới"));
 
         currentLink.setActive(false);
+        currentLink.setStatus(ResidencyStatus.ENDED);
         currentLink.setEndDate(req.getMoveDate());
         currentLink.setNote("Chuyển sang căn hộ " + newApartment.getApartmentCode());
         apartmentResidentRepository.save(currentLink);
@@ -330,6 +460,11 @@ public class BuildingService {
     // --- Resident Access Helpers (Shared across services) ---
 
     @Transactional(readOnly = true)
+    public Optional<Resident> findResidentByUserId(Long userId) {
+        return residentRepository.findByUserIdAndDeletedAtIsNull(userId);
+    }
+
+    @Transactional(readOnly = true)
     public Resident getResidentByUserIdOrThrow(Long userId) {
         return residentRepository.findByUserIdAndDeletedAtIsNull(userId)
                 .orElseThrow(() -> new ForbiddenException("Tài khoản chưa được liên kết với hồ sơ cư dân"));
@@ -337,36 +472,53 @@ public class BuildingService {
 
     @Transactional(readOnly = true)
     public List<Long> getResidentActiveApartmentIds(Long userId) {
-        Resident resident = getResidentByUserIdOrThrow(userId);
-        return apartmentResidentRepository.findByResidentIdAndActiveTrue(resident.getId()).stream()
-                .map(ar -> ar.getApartment().getId())
-                .distinct()
-                .toList();
+        return findResidentByUserId(userId)
+                .map(resident -> {
+                    Set<Long> ids = new LinkedHashSet<>();
+                    apartmentOwnerRepository.findByResidentIdAndActiveTrue(resident.getId())
+                            .forEach(ao -> ids.add(ao.getApartment().getId()));
+                    apartmentResidentRepository.findByResidentIdAndActiveTrue(resident.getId())
+                            .forEach(ar -> ids.add(ar.getApartment().getId()));
+                    return List.copyOf(ids);
+                })
+                .orElse(List.of());
     }
 
     @Transactional(readOnly = true)
     public void requireResidentApartmentAccess(Long userId, Long apartmentId) {
         Resident resident = getResidentByUserIdOrThrow(userId);
-        boolean hasAccess = apartmentResidentRepository
+        boolean hasResidency = apartmentResidentRepository
                 .existsByApartmentIdAndResidentIdAndActiveTrue(apartmentId, resident.getId());
-        if (!hasAccess) {
+        boolean hasOwnership = apartmentOwnerRepository
+                .existsByApartmentIdAndResidentIdAndActiveTrue(apartmentId, resident.getId());
+        if (!hasResidency && !hasOwnership) {
             throw new ForbiddenException("Bạn không có quyền truy cập dữ liệu của căn hộ khác");
         }
     }
 
     @Transactional(readOnly = true)
     public List<BuildingDtos.ApartmentResponse> getMyApartments() {
-        Resident resident = getResidentByUserIdOrThrow(SecurityUtils.getCurrentUserId());
-        return apartmentResidentRepository.findHistoryByResidentId(resident.getId()).stream()
-                .filter(ApartmentResident::isActive)
-                .map(ar -> toApartmentDto(ar.getApartment(), true))
-                .toList();
+        return findResidentByUserId(SecurityUtils.getCurrentUserId())
+                .map(resident -> {
+                    java.util.Map<Long, Apartment> map = new java.util.LinkedHashMap<>();
+                    apartmentOwnerRepository.findHistoryByResidentId(resident.getId()).stream()
+                            .filter(ApartmentOwner::isActive)
+                            .forEach(ao -> map.putIfAbsent(ao.getApartment().getId(), ao.getApartment()));
+                    apartmentResidentRepository.findHistoryByResidentId(resident.getId()).stream()
+                            .filter(ApartmentResident::isActive)
+                            .forEach(ar -> map.putIfAbsent(ar.getApartment().getId(), ar.getApartment()));
+                    return map.values().stream()
+                            .map(apt -> toApartmentDto(apt, true))
+                            .toList();
+                })
+                .orElse(List.of());
     }
 
     @Transactional(readOnly = true)
     public BuildingDtos.ResidentResponse getMyResidentProfile() {
-        Resident resident = getResidentByUserIdOrThrow(SecurityUtils.getCurrentUserId());
-        return toResidentDto(resident, true);
+        return findResidentByUserId(SecurityUtils.getCurrentUserId())
+                .map(resident -> toResidentDto(resident, true))
+                .orElse(null);
     }
 
     private void refreshApartmentOccupancy(Apartment apartment) {
@@ -392,9 +544,126 @@ public class BuildingService {
         return user;
     }
 
+    private Building resolveBuilding(Long buildingId) {
+        if (buildingId != null) {
+            return buildingRepository.findById(buildingId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tòa nhà"));
+        }
+        return ensureDefaultBuilding();
+    }
+
+    private Building ensureDefaultBuilding() {
+        return buildingRepository.findByCodeIgnoreCase("A")
+                .orElseGet(() -> buildingRepository.findAllByOrderByCodeAsc().stream().findFirst()
+                        .orElseGet(() -> buildingRepository.save(Building.builder()
+                                .code("A")
+                                .name("Tòa A")
+                                .description("Tòa nhà mặc định")
+                                .status("ACTIVE")
+                                .build())));
+    }
+
+    private ResolvedApartmentLocation resolveApartmentLocation(BuildingDtos.ApartmentRequest req) {
+        Floor floor = null;
+        Building building;
+        Integer floorNumber;
+
+        if (req.getFloorId() != null) {
+            floor = floorRepository.findById(req.getFloorId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tầng"));
+            if (req.getBuildingId() != null) {
+                building = resolveBuilding(req.getBuildingId());
+                if (floor.getBuilding() != null && !floor.getBuilding().getId().equals(building.getId())) {
+                    throw new BusinessException("Tầng đã chọn không thuộc tòa nhà " + building.getName());
+                }
+            } else {
+                building = floor.getBuilding() != null ? floor.getBuilding() : ensureDefaultBuilding();
+            }
+            if (req.getFloorNumber() != null && !req.getFloorNumber().equals(floor.getFloorNumber())) {
+                throw new BusinessException("Số tầng không khớp với tầng đã chọn");
+            }
+            floorNumber = floor.getFloorNumber();
+        } else {
+            building = resolveBuilding(req.getBuildingId());
+            if (req.getFloorNumber() == null) {
+                throw new BusinessException("Vui lòng chọn tầng hoặc nhập số tầng");
+            }
+            floorNumber = req.getFloorNumber();
+            floor = floorRepository.findByBuildingIdAndFloorNumber(building.getId(), floorNumber)
+                    .orElseGet(() -> floorRepository.save(Floor.builder()
+                            .building(building)
+                            .floorNumber(floorNumber)
+                            .name("Tầng " + floorNumber)
+                            .status("ACTIVE")
+                            .build()));
+        }
+
+        String normalizedNumber = normalizeApartmentNumber(req.getApartmentNumber());
+        String generatedCode = generateApartmentCode(building.getCode(), floorNumber, normalizedNumber);
+        return new ResolvedApartmentLocation(building, floor, floorNumber, normalizedNumber, generatedCode);
+    }
+
+    public static String normalizeApartmentNumber(String rawNumber) {
+        if (rawNumber == null || rawNumber.isBlank()) {
+            throw new BusinessException("Số căn hộ không được để trống");
+        }
+        String trimmed = rawNumber.trim().toUpperCase();
+        if (trimmed.matches("^\\d+$")) {
+            int parsed = Integer.parseInt(trimmed);
+            if (parsed <= 0) {
+                throw new BusinessException("Số căn hộ phải lớn hơn 0");
+            }
+            return parsed < 10 ? "0" + parsed : String.valueOf(parsed);
+        }
+        return trimmed;
+    }
+
+    public static String generateApartmentCode(String buildingCode, int floorNumber, String normalizedApartmentNumber) {
+        String bCode = buildingCode.trim().toUpperCase();
+        String floorPart = floorNumber < 10 ? "0" + floorNumber : String.valueOf(floorNumber);
+        return bCode + floorPart + normalizedApartmentNumber;
+    }
+
+    private boolean hasApartmentUsageHistory(Long apartmentId) {
+        return apartmentOwnerRepository.existsByApartmentId(apartmentId)
+                || apartmentResidentRepository.existsByApartmentId(apartmentId)
+                || residencyRequestRepository.existsByApartmentId(apartmentId)
+                || vehicleRepository.existsByApartmentId(apartmentId)
+                || invoiceRepository.existsByApartmentId(apartmentId)
+                || complaintRepository.existsByApartmentId(apartmentId);
+    }
+
+    private record ResolvedApartmentLocation(
+            Building building,
+            Floor floor,
+            Integer floorNumber,
+            String apartmentNumber,
+            String apartmentCode) {}
+
+    private BuildingDtos.BuildingResponse toBuildingDto(Building b) {
+        List<Floor> floors = floorRepository.findByBuildingIdOrderByFloorNumberAsc(b.getId());
+        long aptCount = floors.stream()
+                .mapToLong(f -> apartmentRepository.countByFloorIdAndDeletedAtIsNull(f.getId()))
+                .sum();
+        return BuildingDtos.BuildingResponse.builder()
+                .id(b.getId())
+                .code(b.getCode())
+                .name(b.getName())
+                .address(b.getAddress())
+                .description(b.getDescription())
+                .status(b.getStatus())
+                .floorCount(floors.size())
+                .apartmentCount(aptCount)
+                .build();
+    }
+
     private BuildingDtos.FloorResponse toFloorDto(Floor floor) {
+        Building b = floor.getBuilding();
         return BuildingDtos.FloorResponse.builder()
                 .id(floor.getId())
+                .buildingId(b != null ? b.getId() : null)
+                .buildingCode(b != null ? b.getCode() : null)
+                .buildingName(b != null ? b.getName() : null)
                 .floorNumber(floor.getFloorNumber())
                 .name(floor.getName())
                 .description(floor.getDescription())
@@ -403,26 +672,111 @@ public class BuildingService {
                 .build();
     }
 
-    private BuildingDtos.ApartmentResponse toApartmentDto(Apartment a, boolean includeResidents) {
+    private BuildingDtos.ApartmentResponse toApartmentDto(Apartment a, boolean includeDetails) {
         List<ApartmentResident> activeLinks = apartmentResidentRepository.findHistoryByApartmentId(a.getId());
         List<BuildingDtos.ResidencyItemDto> activeOnly = activeLinks.stream()
                 .filter(ApartmentResident::isActive)
                 .map(this::toResidencyDto)
                 .toList();
+        List<ApartmentOwner> ownerLinks = apartmentOwnerRepository.findHistoryByApartmentId(a.getId());
+        List<ResidencyDtos.ApartmentOwnerDto> activeOwners = ownerLinks.stream()
+                .filter(ApartmentOwner::isActive)
+                .map(this::toOwnerDto)
+                .toList();
+        Building b = a.getBuilding() != null ? a.getBuilding() : a.getFloor().getBuilding();
+        List<ResidencyDtos.ResidencyRequestResponse> pendingRequests = includeDetails
+                ? residencyRequestRepository.findByApartmentIdAndStatusInWithDetails(
+                                a.getId(),
+                                List.of(ResidencyRequestStatus.PENDING, ResidencyRequestStatus.NEED_MORE_INFO))
+                        .stream()
+                        .map(rr -> ResidencyDtos.ResidencyRequestResponse.builder()
+                                .id(rr.getId())
+                                .residentId(rr.getResident().getId())
+                                .residentName(rr.getResident().getFullName())
+                                .residentPhone(rr.getResident().getPhone())
+                                .apartmentId(a.getId())
+                                .apartmentCode(a.getApartmentCode())
+                                .buildingName(b != null ? b.getName() : null)
+                                .floorNumber(a.getFloorNumber())
+                                .floorName(a.getFloor().getName())
+                                .requestType(rr.getRequestType())
+                                .relationshipType(rr.getRelationshipType())
+                                .status(rr.getStatus())
+                                .channel(rr.getChannel())
+                                .ownershipType(rr.getOwnershipType())
+                                .ownershipPercentage(rr.getOwnershipPercentage())
+                                .sponsorName(rr.getSponsorName())
+                                .submittedAt(rr.getSubmittedAt())
+                                .note(rr.getNote())
+                                .build())
+                        .toList()
+                : List.of();
+        List<ResidencyDtos.ResidencyRelationshipLogDto> logs = includeDetails
+                ? residencyRelationshipLogRepository.findByApartmentIdWithDetails(a.getId()).stream()
+                        .map(l -> ResidencyDtos.ResidencyRelationshipLogDto.builder()
+                                .id(l.getId())
+                                .apartmentId(a.getId())
+                                .apartmentCode(a.getApartmentCode())
+                                .residentId(l.getResident().getId())
+                                .residentName(l.getResident().getFullName())
+                                .requestId(l.getRequestId())
+                                .relationCategory(l.getRelationCategory())
+                                .action(l.getAction())
+                                .fromStatus(l.getFromStatus())
+                                .toStatus(l.getToStatus())
+                                .reason(l.getReason())
+                                .actorName(l.getActorUser() != null ? l.getActorUser().getFullName() : "Hệ thống")
+                                .details(l.getDetails())
+                                .createdAt(l.getCreatedAt())
+                                .build())
+                        .toList()
+                : List.of();
 
         return BuildingDtos.ApartmentResponse.builder()
                 .id(a.getId())
+                .buildingId(b != null ? b.getId() : null)
+                .buildingCode(b != null ? b.getCode() : null)
+                .buildingName(b != null ? b.getName() : null)
                 .floorId(a.getFloor().getId())
-                .floorNumber(a.getFloor().getFloorNumber())
+                .floorNumber(a.getFloorNumber())
                 .floorName(a.getFloor().getName())
+                .apartmentNumber(a.getApartmentNumber())
                 .apartmentCode(a.getApartmentCode())
                 .area(a.getArea())
                 .roomCount(a.getRoomCount())
                 .status(a.getStatus())
                 .note(a.getNote())
+                .codeLocked(hasApartmentUsageHistory(a.getId()))
                 .activeResidentCount(activeOnly.size())
-                .activeResidents(includeResidents ? activeLinks.stream().map(this::toResidencyDto).toList() : activeOnly)
+                .activeOwnerCount(activeOwners.size())
+                .activeResidents(includeDetails ? activeLinks.stream().map(this::toResidencyDto).toList() : activeOnly)
+                .owners(includeDetails ? ownerLinks.stream().map(this::toOwnerDto).toList() : activeOwners)
+                .pendingRequests(pendingRequests)
+                .relationshipLogs(logs)
                 .createdAt(a.getCreatedAt())
+                .build();
+    }
+
+    private ResidencyDtos.ApartmentOwnerDto toOwnerDto(ApartmentOwner ao) {
+        Building b = ao.getApartment().getBuilding();
+        return ResidencyDtos.ApartmentOwnerDto.builder()
+                .id(ao.getId())
+                .apartmentId(ao.getApartment().getId())
+                .apartmentCode(ao.getApartment().getApartmentCode())
+                .buildingName(b != null ? b.getName() : null)
+                .floorNumber(ao.getApartment().getFloorNumber())
+                .floorName(ao.getApartment().getFloor().getName())
+                .residentId(ao.getResident().getId())
+                .residentName(ao.getResident().getFullName())
+                .residentPhone(ao.getResident().getPhone())
+                .ownershipType(ao.getOwnershipType())
+                .ownershipPercentage(ao.getOwnershipPercentage())
+                .ownershipCertificateNo(ao.getOwnershipCertificateNo())
+                .startDate(ao.getStartDate())
+                .endDate(ao.getEndDate())
+                .verificationStatus(ao.getVerificationStatus())
+                .active(ao.isActive())
+                .note(ao.getNote())
                 .build();
     }
 
@@ -450,10 +804,13 @@ public class BuildingService {
     }
 
     private BuildingDtos.ResidencyItemDto toResidencyDto(ApartmentResident ar) {
+        Building b = ar.getApartment().getBuilding();
         return BuildingDtos.ResidencyItemDto.builder()
                 .id(ar.getId())
                 .apartmentId(ar.getApartment().getId())
                 .apartmentCode(ar.getApartment().getApartmentCode())
+                .buildingName(b != null ? b.getName() : null)
+                .floorNumber(ar.getApartment().getFloorNumber())
                 .floorName(ar.getApartment().getFloor().getName())
                 .residentId(ar.getResident().getId())
                 .residentName(ar.getResident().getFullName())
@@ -463,6 +820,9 @@ public class BuildingService {
                 .endDate(ar.getEndDate())
                 .primaryResident(ar.isPrimaryResident())
                 .active(ar.isActive())
+                .status(ar.getStatus())
+                .landlordName(ar.getLandlordName())
+                .landlordPhone(ar.getLandlordPhone())
                 .note(ar.getNote())
                 .build();
     }

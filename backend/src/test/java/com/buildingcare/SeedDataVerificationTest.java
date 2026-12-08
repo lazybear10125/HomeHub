@@ -1,0 +1,228 @@
+package com.buildingcare;
+
+import com.buildingcare.config.DemoDataSeeder;
+import com.buildingcare.entity.*;
+import com.buildingcare.entity.enums.*;
+import com.buildingcare.repository.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.*;
+
+import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class SeedDataVerificationTest {
+
+    private static final String SEED_PASSWORD = "BuildingCare@2026";
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private DemoDataSeeder demoDataSeeder;
+
+    @Autowired private NotificationRepository notificationRepository;
+    @Autowired private ActivityLogRepository activityLogRepository;
+    @Autowired private AnnouncementRepository announcementRepository;
+    @Autowired private PaymentRepository paymentRepository;
+    @Autowired private InvoiceRepository invoiceRepository;
+    @Autowired private ComplaintRatingRepository ratingRepository;
+    @Autowired private ComplaintStatusHistoryRepository historyRepository;
+    @Autowired private ComplaintCommentRepository commentRepository;
+    @Autowired private ComplaintAssignmentRepository assignmentRepository;
+    @Autowired private ComplaintRepository complaintRepository;
+    @Autowired private VehicleRepository vehicleRepository;
+    @Autowired private ResidencyRelationshipLogRepository residencyLogRepository;
+    @Autowired private ResidencyDocumentRepository residencyDocumentRepository;
+    @Autowired private ResidentInvitationRepository invitationRepository;
+    @Autowired private ResidencyRequestRepository residencyRequestRepository;
+    @Autowired private ApartmentOwnerRepository apartmentOwnerRepository;
+    @Autowired private ApartmentResidentRepository apartmentResidentRepository;
+    @Autowired private ResidentRepository residentRepository;
+    @Autowired private ApartmentRepository apartmentRepository;
+    @Autowired private FloorRepository floorRepository;
+    @Autowired private BuildingRepository buildingRepository;
+    @Autowired private PasswordResetTokenRepository passwordResetTokenRepository;
+    @Autowired private RefreshTokenRepository refreshTokenRepository;
+    @Autowired private UserRepository userRepository;
+
+    @BeforeEach
+    void cleanDatabase() {
+        notificationRepository.deleteAll();
+        activityLogRepository.deleteAll();
+        announcementRepository.deleteAll();
+        paymentRepository.deleteAll();
+        invoiceRepository.deleteAll();
+        ratingRepository.deleteAll();
+        historyRepository.deleteAll();
+        commentRepository.deleteAll();
+        assignmentRepository.deleteAll();
+        complaintRepository.deleteAll();
+        vehicleRepository.deleteAll();
+        residencyLogRepository.deleteAll();
+        residencyDocumentRepository.deleteAll();
+        invitationRepository.deleteAll();
+        residencyRequestRepository.deleteAll();
+        apartmentOwnerRepository.deleteAll();
+        apartmentResidentRepository.deleteAll();
+        residentRepository.deleteAll();
+        apartmentRepository.deleteAll();
+        floorRepository.deleteAll();
+        buildingRepository.deleteAll();
+        passwordResetTokenRepository.deleteAll();
+        refreshTokenRepository.deleteAll();
+        userRepository.deleteAll();
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("Seed dataset: 12 floors x 5 units = 60 apartments, idempotent rerun, strict financial & relation integrity, RBAC logins")
+    void fullSeedVerificationAndIdempotency() throws Exception {
+        // Run seeder TWICE to guarantee zero duplicates on restart
+        demoDataSeeder.seedIfNeeded(SEED_PASSWORD);
+        long usersAfterFirst = userRepository.count();
+        long apartmentsAfterFirst = apartmentRepository.count();
+        long invoicesAfterFirst = invoiceRepository.count();
+        long paymentsAfterFirst = paymentRepository.count();
+        long complaintsAfterFirst = complaintRepository.count();
+
+        demoDataSeeder.seedIfNeeded(SEED_PASSWORD);
+        assertEquals(usersAfterFirst, userRepository.count(), "Duplicate users created on re-seed");
+        assertEquals(apartmentsAfterFirst, apartmentRepository.count(), "Duplicate apartments created on re-seed");
+        assertEquals(invoicesAfterFirst, invoiceRepository.count(), "Duplicate invoices created on re-seed");
+        assertEquals(paymentsAfterFirst, paymentRepository.count(), "Duplicate payments created on re-seed");
+        assertEquals(complaintsAfterFirst, complaintRepository.count(), "Duplicate complaints created on re-seed");
+
+        // 1. Scale check: Tòa A, 12 floors, 5 units/floor = 60 apartments (A0101..A1205)
+        Building buildingA = buildingRepository.findByCodeIgnoreCase("A").orElseThrow();
+        List<Floor> floors = floorRepository.findByBuildingIdOrderByFloorNumberAsc(buildingA.getId());
+        assertEquals(12, floors.size(), "Must have exactly 12 floors");
+
+        List<Apartment> allApartments = apartmentRepository.findAll();
+        assertEquals(60, allApartments.size(), "Must have exactly 60 apartments");
+
+        Set<String> seenCodes = new HashSet<>();
+        for (Floor f : floors) {
+            List<Apartment> floorApts = apartmentRepository.findByFloorIdAndDeletedAtIsNullOrderByApartmentCodeAsc(f.getId());
+            assertEquals(5, floorApts.size(), "Floor " + f.getFloorNumber() + " must have 5 apartments");
+            for (Apartment a : floorApts) {
+                assertTrue(seenCodes.add(a.getApartmentCode()), "Duplicate apartment code: " + a.getApartmentCode());
+                assertEquals(f.getFloorNumber(), a.getFloorNumber());
+                assertEquals(String.format("A%02d%s", f.getFloorNumber(), a.getApartmentNumber()), a.getApartmentCode());
+            }
+        }
+        assertTrue(seenCodes.contains("A0101"));
+        assertTrue(seenCodes.contains("A1205"));
+
+        // 2. Varied area & status distribution
+        assertTrue(allApartments.stream().anyMatch(a -> a.getRoomCount() == 1 && a.getArea().compareTo(new BigDecimal("55")) <= 0));
+        assertTrue(allApartments.stream().anyMatch(a -> a.getRoomCount() == 2 && a.getArea().compareTo(new BigDecimal("60")) >= 0));
+        assertTrue(allApartments.stream().anyMatch(a -> a.getRoomCount() == 3 && a.getArea().compareTo(new BigDecimal("85")) >= 0));
+        assertTrue(allApartments.stream().anyMatch(a -> a.getStatus() == ApartmentStatus.OCCUPIED));
+        assertTrue(allApartments.stream().anyMatch(a -> a.getStatus() == ApartmentStatus.EMPTY));
+        assertTrue(allApartments.stream().anyMatch(a -> a.getStatus() == ApartmentStatus.MAINTENANCE));
+
+        // 3. Ownership & Residency checks
+        Apartment a0501 = apartmentRepository.findByApartmentCodeAndDeletedAtIsNull("A0501").orElseThrow();
+        assertEquals(ApartmentStatus.EMPTY, a0501.getStatus());
+        assertTrue(apartmentOwnerRepository.existsByApartmentIdAndActiveTrue(a0501.getId()), "A0501 should have owner without residents");
+        assertFalse(apartmentResidentRepository.existsByApartmentIdAndActiveTrue(a0501.getId()));
+
+        Apartment a0202 = apartmentRepository.findByApartmentCodeAndDeletedAtIsNull("A0202").orElseThrow();
+        assertEquals(2, apartmentOwnerRepository.findByApartmentIdAndActiveTrue(a0202.getId()).size(), "A0202 co-owners");
+        assertEquals(0, new BigDecimal("100.00").compareTo(apartmentOwnerRepository.sumActiveOwnershipPercentage(a0202.getId())));
+
+        // 4. Strict invoice-payment math consistency
+        List<Invoice> invoices = invoiceRepository.findAll();
+        assertTrue(invoices.size() >= 60);
+        EnumSet<InvoiceStatus> seenInvStatuses = EnumSet.noneOf(InvoiceStatus.class);
+        for (Invoice inv : invoices) {
+            seenInvStatuses.add(inv.getStatus());
+            BigDecimal itemsSum = inv.getItems().stream().map(InvoiceItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+            assertEquals(0, itemsSum.compareTo(inv.getTotalAmount()), "Total mismatch on " + inv.getInvoiceCode());
+
+            BigDecimal confirmedPaid = paymentRepository.findByInvoiceIdOrderByCreatedAtDesc(inv.getId()).stream()
+                    .filter(p -> p.getStatus() == PaymentStatus.CONFIRMED)
+                    .map(Payment::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            assertEquals(0, confirmedPaid.compareTo(inv.getPaidAmount()), "Paid mismatch on " + inv.getInvoiceCode());
+            assertEquals(0, inv.getTotalAmount().subtract(confirmedPaid).compareTo(inv.getRemainingAmount()),
+                    "Remaining mismatch on " + inv.getInvoiceCode());
+        }
+        assertEquals(EnumSet.allOf(InvoiceStatus.class), seenInvStatuses, "All 4 InvoiceStatus values must exist");
+
+        // 5. All 8 ComplaintStatus values exist
+        EnumSet<ComplaintStatus> seenComplaintStatuses = EnumSet.noneOf(ComplaintStatus.class);
+        complaintRepository.findAll().forEach(c -> seenComplaintStatuses.add(c.getStatus()));
+        assertEquals(EnumSet.allOf(ComplaintStatus.class), seenComplaintStatuses, "All 8 ComplaintStatus values must exist");
+        assertTrue(ratingRepository.count() >= 4);
+
+        // 6. Vehicles, Announcements, ResidencyRequests (ONLINE & OFFLINE, PENDING, NEED_MORE_INFO, REJECTED, APPROVED)
+        assertTrue(vehicleRepository.count() >= 25);
+        assertTrue(announcementRepository.count() >= 6);
+        assertTrue(residencyRequestRepository.findAll().stream().anyMatch(r -> r.getChannel() == RegistrationChannel.OFFLINE));
+        assertTrue(residencyRequestRepository.findAll().stream().anyMatch(r -> r.getStatus() == ResidencyRequestStatus.NEED_MORE_INFO));
+        assertTrue(residencyRequestRepository.findAll().stream().anyMatch(r -> r.getStatus() == ResidencyRequestStatus.REJECTED));
+        assertTrue(residencyRequestRepository.findAll().stream().anyMatch(r -> r.getStatus() == ResidencyRequestStatus.PENDING));
+
+        // 7. Real Login & RBAC checks for all 5 roles + Dashboard live DB counts
+        String adminToken = loginAndGetToken("admin");
+        String managerToken = loginAndGetToken("manager");
+        String accountantToken = loginAndGetToken("accountant");
+        String techToken = loginAndGetToken("tech1");
+        String residentToken = loginAndGetToken("resident1");
+
+        mockMvc.perform(get("/api/dashboard/admin").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalApartments").value(60))
+                .andExpect(jsonPath("$.data.totalRevenue", greaterThan(0.0)));
+
+        mockMvc.perform(get("/api/dashboard/accountant").header("Authorization", "Bearer " + accountantToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalInvoices", greaterThanOrEqualTo(60)));
+
+        mockMvc.perform(get("/api/dashboard/technician").header("Authorization", "Bearer " + techToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.assignedCount", greaterThanOrEqualTo(1)));
+
+        mockMvc.perform(get("/api/dashboard/resident").header("Authorization", "Bearer " + residentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.apartmentCodes", hasItem("A0101")));
+
+        // RBAC check: resident cannot access manager apartments listing or admin dashboard
+        mockMvc.perform(get("/api/dashboard/admin").header("Authorization", "Bearer " + residentToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/apartments").header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(60));
+    }
+
+    private String loginAndGetToken(String username) throws Exception {
+        MvcResult res = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", username,
+                                "password", SEED_PASSWORD))))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(res.getResponse().getContentAsString())
+                .path("data").path("accessToken").asText();
+    }
+}

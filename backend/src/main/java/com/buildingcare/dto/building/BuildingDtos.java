@@ -1,7 +1,9 @@
 package com.buildingcare.dto.building;
 
+import com.buildingcare.dto.residency.ResidencyDtos;
 import com.buildingcare.entity.enums.ApartmentStatus;
 import com.buildingcare.entity.enums.RelationshipType;
+import com.buildingcare.entity.enums.ResidencyStatus;
 import com.buildingcare.entity.enums.VehicleStatus;
 import com.buildingcare.entity.enums.VehicleType;
 import jakarta.validation.constraints.*;
@@ -19,8 +21,46 @@ public final class BuildingDtos {
     private BuildingDtos() {}
 
     @Data
+    public static class BuildingRequest {
+        @NotBlank(message = "Mã tòa nhà không được để trống")
+        @Size(min = 1, max = 10, message = "Mã tòa nhà từ 1 đến 10 ký tự")
+        @Pattern(regexp = "^[A-Za-z0-9_-]{1,10}$", message = "Mã tòa nhà chỉ gồm chữ cái, số, '-' hoặc '_'")
+        private String code;
+
+        @NotBlank(message = "Tên tòa nhà không được để trống")
+        @Size(max = 100)
+        private String name;
+
+        @Size(max = 255)
+        private String address;
+
+        @Size(max = 255)
+        private String description;
+
+        private String status;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class BuildingResponse {
+        private Long id;
+        private String code;
+        private String name;
+        private String address;
+        private String description;
+        private String status;
+        private long floorCount;
+        private long apartmentCount;
+    }
+
+    @Data
     public static class FloorRequest {
+        private Long buildingId;
+
         @NotNull(message = "Số tầng không được để trống")
+        @Min(value = 1, message = "Số tầng phải lớn hơn hoặc bằng 1")
         private Integer floorNumber;
 
         @NotBlank(message = "Tên tầng không được để trống")
@@ -39,6 +79,9 @@ public final class BuildingDtos {
     @AllArgsConstructor
     public static class FloorResponse {
         private Long id;
+        private Long buildingId;
+        private String buildingCode;
+        private String buildingName;
         private Integer floorNumber;
         private String name;
         private String description;
@@ -48,11 +91,20 @@ public final class BuildingDtos {
 
     @Data
     public static class ApartmentRequest {
-        @NotNull(message = "Tầng không được để trống")
+        private Long buildingId;
+
         private Long floorId;
 
-        @NotBlank(message = "Mã căn hộ không được để trống")
-        @Size(max = 30)
+        @Min(value = 1, message = "Số tầng phải lớn hơn hoặc bằng 1")
+        private Integer floorNumber;
+
+        @NotBlank(message = "Số căn hộ không được để trống")
+        @Size(min = 1, max = 10, message = "Số căn hộ từ 1 đến 10 ký tự")
+        @Pattern(regexp = "^[A-Za-z0-9-]{1,10}$", message = "Số căn hộ chỉ gồm chữ cái, số hoặc '-'")
+        private String apartmentNumber;
+
+        @Size(min = 2, max = 30, message = "Mã căn hộ từ 2 đến 30 ký tự")
+        @Pattern(regexp = "^[A-Za-z0-9_-]{2,30}$", message = "Mã căn hộ chỉ gồm chữ cái, số, dấu '-' hoặc '_'")
         private String apartmentCode;
 
         @NotNull(message = "Diện tích không được để trống")
@@ -75,16 +127,25 @@ public final class BuildingDtos {
     @AllArgsConstructor
     public static class ApartmentResponse {
         private Long id;
+        private Long buildingId;
+        private String buildingCode;
+        private String buildingName;
         private Long floorId;
         private Integer floorNumber;
         private String floorName;
+        private String apartmentNumber;
         private String apartmentCode;
         private BigDecimal area;
         private Integer roomCount;
         private ApartmentStatus status;
         private String note;
+        private boolean codeLocked;
         private int activeResidentCount;
+        private int activeOwnerCount;
         private List<ResidencyItemDto> activeResidents;
+        private List<ResidencyDtos.ApartmentOwnerDto> owners;
+        private List<ResidencyDtos.ResidencyRequestResponse> pendingRequests;
+        private List<ResidencyDtos.ResidencyRelationshipLogDto> relationshipLogs;
         private LocalDateTime createdAt;
     }
 
@@ -180,6 +241,8 @@ public final class BuildingDtos {
         private Long id;
         private Long apartmentId;
         private String apartmentCode;
+        private String buildingName;
+        private Integer floorNumber;
         private String floorName;
         private Long residentId;
         private String residentName;
@@ -189,6 +252,9 @@ public final class BuildingDtos {
         private LocalDate endDate;
         private boolean primaryResident;
         private boolean active;
+        private ResidencyStatus status;
+        private String landlordName;
+        private String landlordPhone;
         private String note;
     }
 

@@ -13,7 +13,13 @@ import java.util.List;
 import java.util.Optional;
 
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
+    boolean existsByApartmentId(Long apartmentId);
+
     boolean existsByApartmentIdAndBillingYearAndBillingMonth(Long apartmentId, Integer billingYear, Integer billingMonth);
+
+    Optional<Invoice> findByApartmentIdAndBillingYearAndBillingMonth(Long apartmentId, Integer billingYear, Integer billingMonth);
+
+    boolean existsByInvoiceCode(String invoiceCode);
 
     @Query("SELECT DISTINCT i FROM Invoice i JOIN FETCH i.apartment a LEFT JOIN FETCH i.items it WHERE i.id = :id")
     Optional<Invoice> findByIdWithDetails(@Param("id") Long id);

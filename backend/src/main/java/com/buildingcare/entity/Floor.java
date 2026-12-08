@@ -6,7 +6,12 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "floors")
+@Table(
+    name = "floors",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_floors_building_number", columnNames = {"building_id", "floor_number"})
+    }
+)
 @Getter
 @Setter
 @Builder
@@ -17,7 +22,11 @@ public class Floor {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "floor_number", nullable = false, unique = true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "building_id")
+    private Building building;
+
+    @Column(name = "floor_number", nullable = false)
     private Integer floorNumber;
 
     @Column(nullable = false, length = 80)

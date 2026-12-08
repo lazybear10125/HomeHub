@@ -1,10 +1,12 @@
 package com.buildingcare.repository;
 
 import com.buildingcare.entity.ApartmentResident;
+import com.buildingcare.entity.enums.RelationshipType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +27,11 @@ public interface ApartmentResidentRepository extends JpaRepository<ApartmentResi
 
     boolean existsByApartmentIdAndActiveTrue(Long apartmentId);
 
+    boolean existsByApartmentId(Long apartmentId);
+
     @Query("SELECT ar FROM ApartmentResident ar JOIN FETCH ar.resident r WHERE ar.apartment.id = :apartmentId AND ar.active = true AND r.user IS NOT NULL")
     List<ApartmentResident> findActiveWithUserByApartmentId(@Param("apartmentId") Long apartmentId);
+
+    @Query("SELECT ar FROM ApartmentResident ar JOIN FETCH ar.apartment a JOIN FETCH ar.resident r WHERE ar.active = true AND ar.relationshipType = :type AND ar.endDate IS NOT NULL AND ar.endDate < :today")
+    List<ApartmentResident> findExpiredActiveTenancies(@Param("type") RelationshipType type, @Param("today") LocalDate today);
 }

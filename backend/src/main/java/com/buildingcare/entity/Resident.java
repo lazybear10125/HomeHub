@@ -25,7 +25,7 @@ public class Resident {
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;
 
-    @Column(name = "id_card_number", nullable = false, unique = true, length = 30)
+    @Column(name = "id_card_number", unique = true, length = 30)
     private String idCardNumber;
 
     @Column(name = "date_of_birth")

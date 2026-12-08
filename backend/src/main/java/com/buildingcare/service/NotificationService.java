@@ -31,6 +31,7 @@ public class NotificationService {
     private final AnnouncementRepository announcementRepository;
     private final ApartmentRepository apartmentRepository;
     private final ApartmentResidentRepository apartmentResidentRepository;
+    private final ApartmentOwnerRepository apartmentOwnerRepository;
     private final UserRepository userRepository;
     private final ActivityLogService activityLogService;
 
@@ -58,6 +59,13 @@ public class NotificationService {
         Set<Long> notifiedUserIds = new HashSet<>();
         for (ApartmentResident link : links) {
             User user = link.getResident().getUser();
+            if (user != null && notifiedUserIds.add(user.getId())) {
+                notifyUser(user, title, content, type, refType, refId);
+            }
+        }
+        List<ApartmentOwner> ownerLinks = apartmentOwnerRepository.findActiveWithUserByApartmentId(apartmentId);
+        for (ApartmentOwner ownerLink : ownerLinks) {
+            User user = ownerLink.getResident().getUser();
             if (user != null && notifiedUserIds.add(user.getId())) {
                 notifyUser(user, title, content, type, refType, refId);
             }

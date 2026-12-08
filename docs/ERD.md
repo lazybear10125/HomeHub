@@ -9,13 +9,24 @@ erDiagram
     users ||--o{ user_roles : has
     roles ||--o{ user_roles : assigned_to
     users ||--o{ refresh_tokens : owns
+    users ||--o{ password_reset_tokens : resets
     users ||--o| residents : linked_account
     users ||--o{ notifications : receives
     users ||--o{ activity_logs : generates
 
+    buildings ||--o{ floors : contains
+    buildings ||--o{ apartments : hosts
     floors ||--o{ apartments : contains
+    apartments ||--o{ apartment_owners : owned_by
+    residents ||--o{ apartment_owners : owns_apartments
     apartments ||--o{ apartment_residents : residency_history
     residents ||--o{ apartment_residents : resides_in
+    apartments ||--o{ residency_requests : receives_requests
+    residents ||--o{ residency_requests : submits_requests
+    users ||--o{ residency_requests : creates_offline_or_online
+    residency_requests ||--o{ residency_documents : attaches_docs
+    apartments ||--o{ resident_invitations : invites_to
+    apartments ||--o{ residency_relationship_logs : audit_history
 
     apartments ||--o{ vehicles : hosts
     residents ||--o{ vehicles : owns
@@ -44,7 +55,11 @@ erDiagram
 | `users` — `roles` (qua `user_roles`) | N - N | Một người dùng có thể có một hoặc nhiều vai trò. |
 | `users` — `refresh_tokens` | 1 - N | Một người dùng có thể có nhiều phiên refresh token, hỗ trợ thu hồi khi logout. |
 | `floors` — `apartments` | 1 - N | Một tầng gồm nhiều căn hộ. |
-| `apartments` — `residents` (qua `apartment_residents`) | N - N | Lưu lịch sử cư trú theo thời gian (`start_date`, `end_date`, `active`, `relationship_type`). |
+| `apartments` — `residents` (qua `apartment_owners`) | N - N | Quản lý quyền **sở hữu** độc lập với cư trú; hỗ trợ 1 người sở hữu nhiều căn hộ (có thể không sinh sống) và nhiều đồng sở hữu. |
+| `apartments` — `residents` (qua `apartment_residents`) | N - N | Lưu lịch sử **cư trú** theo thời gian (`start_date`, `end_date`, `status`: `ACTIVE`/`EXPIRED`/`ENDED`, `active`, `relationship_type`). |
+| `residency_requests` — `residency_documents` | 1 - N | Quy trình gửi yêu cầu & tài liệu xác minh chờ Manager phê duyệt (`PENDING`/`APPROVED`/`REJECTED`/`CANCELLED`). |
+| `apartments` — `resident_invitations` | 1 - N | Lời mời thành viên gia đình tham gia căn hộ; khi xác nhận tạo `residency_requests` chờ Manager duyệt cuối. |
+| `apartments` — `residency_relationship_logs` | 1 - N | Nhật ký bất biến toàn bộ thay đổi quan hệ sở hữu, cư trú, thuê và xác minh. |
 | `apartments` / `residents` — `vehicles` | 1 - N | Phương tiện gắn với căn hộ và cư dân chủ sở hữu/đăng ký. |
 | `complaints` — `complaint_assignments` | 1 - N | Lưu toàn bộ lịch sử phân công kỹ thuật viên (`is_current` đánh dấu người đang phụ trách). |
 | `complaints` — `complaint_status_history` | 1 - N | Lưu mọi chuyển đổi trạng thái phản ánh, không ghi đè lịch sử cũ. |

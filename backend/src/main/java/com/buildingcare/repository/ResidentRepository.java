@@ -12,6 +12,11 @@ import java.util.Optional;
 public interface ResidentRepository extends JpaRepository<Resident, Long> {
     Optional<Resident> findByIdAndDeletedAtIsNull(Long id);
     Optional<Resident> findByUserIdAndDeletedAtIsNull(Long userId);
+    Optional<Resident> findFirstByPhoneAndUserIsNullAndDeletedAtIsNull(String phone);
+    Optional<Resident> findFirstByEmailIgnoreCaseAndUserIsNullAndDeletedAtIsNull(String email);
+    Optional<Resident> findFirstByPhoneAndDeletedAtIsNull(String phone);
+    Optional<Resident> findFirstByEmailIgnoreCaseAndDeletedAtIsNull(String email);
+    Optional<Resident> findFirstByIdCardNumberAndDeletedAtIsNull(String idCardNumber);
     boolean existsByIdCardNumberAndDeletedAtIsNull(String idCardNumber);
     long countByDeletedAtIsNull();
 
