@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
@@ -24,10 +25,21 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     @Query("SELECT DISTINCT i FROM Invoice i JOIN FETCH i.apartment a LEFT JOIN FETCH i.items it WHERE i.id = :id")
     Optional<Invoice> findByIdWithDetails(@Param("id") Long id);
 
+    default Page<Invoice> searchInvoices(String keyword,
+                                         Long apartmentId,
+                                         Integer billingMonth,
+                                         Integer billingYear,
+                                         InvoiceStatus status,
+                                         Pageable pageable) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String pattern = hasKeyword ? "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%" : "%";
+        return searchInvoicesByPattern(hasKeyword, pattern, apartmentId, billingMonth, billingYear, status, pageable);
+    }
+
     @Query(value = """
             SELECT i FROM Invoice i JOIN FETCH i.apartment a
-            WHERE (:keyword IS NULL OR LOWER(i.invoiceCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            WHERE (:hasKeyword = false OR LOWER(i.invoiceCode) LIKE :pattern
+                   OR LOWER(a.apartmentCode) LIKE :pattern)
               AND (:apartmentId IS NULL OR a.id = :apartmentId)
               AND (:billingMonth IS NULL OR i.billingMonth = :billingMonth)
               AND (:billingYear IS NULL OR i.billingYear = :billingYear)
@@ -35,19 +47,20 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
             """,
             countQuery = """
             SELECT COUNT(i) FROM Invoice i JOIN i.apartment a
-            WHERE (:keyword IS NULL OR LOWER(i.invoiceCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            WHERE (:hasKeyword = false OR LOWER(i.invoiceCode) LIKE :pattern
+                   OR LOWER(a.apartmentCode) LIKE :pattern)
               AND (:apartmentId IS NULL OR a.id = :apartmentId)
               AND (:billingMonth IS NULL OR i.billingMonth = :billingMonth)
               AND (:billingYear IS NULL OR i.billingYear = :billingYear)
               AND (:status IS NULL OR i.status = :status)
             """)
-    Page<Invoice> searchInvoices(@Param("keyword") String keyword,
-                                 @Param("apartmentId") Long apartmentId,
-                                 @Param("billingMonth") Integer billingMonth,
-                                 @Param("billingYear") Integer billingYear,
-                                 @Param("status") InvoiceStatus status,
-                                 Pageable pageable);
+    Page<Invoice> searchInvoicesByPattern(@Param("hasKeyword") boolean hasKeyword,
+                                          @Param("pattern") String pattern,
+                                          @Param("apartmentId") Long apartmentId,
+                                          @Param("billingMonth") Integer billingMonth,
+                                          @Param("billingYear") Integer billingYear,
+                                          @Param("status") InvoiceStatus status,
+                                          Pageable pageable);
 
     @Query("SELECT COALESCE(SUM(i.totalAmount), 0) FROM Invoice i")
     BigDecimal sumTotalAmount();

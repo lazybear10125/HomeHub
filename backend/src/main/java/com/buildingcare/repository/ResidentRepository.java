@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Locale;
 import java.util.Optional;
 
 public interface ResidentRepository extends JpaRepository<Resident, Long> {
@@ -20,16 +21,24 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
     boolean existsByIdCardNumberAndDeletedAtIsNull(String idCardNumber);
     long countByDeletedAtIsNull();
 
+    default Page<Resident> searchResidents(String keyword, String status, Pageable pageable) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String pattern = hasKeyword ? "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%" : "%";
+        String normalizedStatus = (status == null || status.isBlank()) ? null : status.trim();
+        return searchResidentsByPattern(hasKeyword, pattern, normalizedStatus, pageable);
+    }
+
     @Query("""
             SELECT r FROM Resident r
             WHERE r.deletedAt IS NULL
-              AND (:keyword IS NULL OR LOWER(r.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(r.idCardNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(r.phone) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(COALESCE(r.email, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:hasKeyword = false OR LOWER(r.fullName) LIKE :pattern
+                   OR LOWER(COALESCE(r.idCardNumber, '')) LIKE :pattern
+                   OR LOWER(r.phone) LIKE :pattern
+                   OR LOWER(COALESCE(r.email, '')) LIKE :pattern)
               AND (:status IS NULL OR r.status = :status)
             """)
-    Page<Resident> searchResidents(@Param("keyword") String keyword,
-                                   @Param("status") String status,
-                                   Pageable pageable);
+    Page<Resident> searchResidentsByPattern(@Param("hasKeyword") boolean hasKeyword,
+                                            @Param("pattern") String pattern,
+                                            @Param("status") String status,
+                                            Pageable pageable);
 }

@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 public interface ResidencyRequestRepository extends JpaRepository<ResidencyRequest, Long> {
@@ -60,6 +61,15 @@ public interface ResidencyRequestRepository extends JpaRepository<ResidencyReque
 
     boolean existsByApartmentId(Long apartmentId);
 
+    default Page<ResidencyRequest> searchRequests(String keyword,
+                                                  ResidencyRequestType requestType,
+                                                  ResidencyRequestStatus status,
+                                                  Pageable pageable) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String pattern = hasKeyword ? "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%" : "%";
+        return searchRequestsByPattern(hasKeyword, pattern, requestType, status, pageable);
+    }
+
     @Query(value = """
             SELECT rr FROM ResidencyRequest rr
             JOIN FETCH rr.resident r
@@ -68,11 +78,11 @@ public interface ResidencyRequestRepository extends JpaRepository<ResidencyReque
             JOIN FETCH a.floor f
             LEFT JOIN FETCH rr.createdBy
             LEFT JOIN FETCH rr.reviewedBy
-            WHERE (:keyword IS NULL OR LOWER(r.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(COALESCE(r.email, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(r.phone) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentNumber) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            WHERE (:hasKeyword = false OR LOWER(r.fullName) LIKE :pattern
+                   OR LOWER(COALESCE(r.email, '')) LIKE :pattern
+                   OR LOWER(r.phone) LIKE :pattern
+                   OR LOWER(a.apartmentCode) LIKE :pattern
+                   OR LOWER(a.apartmentNumber) LIKE :pattern)
               AND (:requestType IS NULL OR rr.requestType = :requestType)
               AND (:status IS NULL OR rr.status = :status)
             """,
@@ -80,16 +90,17 @@ public interface ResidencyRequestRepository extends JpaRepository<ResidencyReque
             SELECT COUNT(rr) FROM ResidencyRequest rr
             JOIN rr.resident r
             JOIN rr.apartment a
-            WHERE (:keyword IS NULL OR LOWER(r.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(COALESCE(r.email, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(r.phone) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentNumber) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            WHERE (:hasKeyword = false OR LOWER(r.fullName) LIKE :pattern
+                   OR LOWER(COALESCE(r.email, '')) LIKE :pattern
+                   OR LOWER(r.phone) LIKE :pattern
+                   OR LOWER(a.apartmentCode) LIKE :pattern
+                   OR LOWER(a.apartmentNumber) LIKE :pattern)
               AND (:requestType IS NULL OR rr.requestType = :requestType)
               AND (:status IS NULL OR rr.status = :status)
             """)
-    Page<ResidencyRequest> searchRequests(@Param("keyword") String keyword,
-                                          @Param("requestType") ResidencyRequestType requestType,
-                                          @Param("status") ResidencyRequestStatus status,
-                                          Pageable pageable);
+    Page<ResidencyRequest> searchRequestsByPattern(@Param("hasKeyword") boolean hasKeyword,
+                                                   @Param("pattern") String pattern,
+                                                   @Param("requestType") ResidencyRequestType requestType,
+                                                   @Param("status") ResidencyRequestStatus status,
+                                                   Pageable pageable);
 }

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 public interface ResidentInvitationRepository extends JpaRepository<ResidentInvitation, Long> {
@@ -20,6 +21,17 @@ public interface ResidentInvitationRepository extends JpaRepository<ResidentInvi
             """)
     Optional<ResidentInvitation> findByIdWithDetails(@Param("id") Long id);
 
+    default List<ResidentInvitation> findMyInvitations(Long userId,
+                                                       Long residentId,
+                                                       String email,
+                                                       String phone) {
+        boolean hasEmail = email != null && !email.isBlank();
+        String normalizedEmail = hasEmail ? email.trim().toLowerCase(Locale.ROOT) : "";
+        boolean hasPhone = phone != null && !phone.isBlank();
+        String normalizedPhone = hasPhone ? phone.trim() : "";
+        return findMyInvitationsNormalized(userId, residentId, hasEmail, normalizedEmail, hasPhone, normalizedPhone);
+    }
+
     @Query("""
             SELECT ri FROM ResidentInvitation ri
             JOIN FETCH ri.apartment a
@@ -28,24 +40,38 @@ public interface ResidentInvitationRepository extends JpaRepository<ResidentInvi
             LEFT JOIN FETCH ri.inviteeResident
             WHERE ri.invitedByUser.id = :userId
                OR (ri.inviteeResident IS NOT NULL AND ri.inviteeResident.id = :residentId)
-               OR (:email IS NOT NULL AND LOWER(ri.inviteeEmail) = LOWER(:email))
-               OR (:phone IS NOT NULL AND ri.inviteePhone = :phone)
+               OR (:hasEmail = true AND LOWER(ri.inviteeEmail) = :normalizedEmail)
+               OR (:hasPhone = true AND ri.inviteePhone = :normalizedPhone)
             ORDER BY ri.createdAt DESC
             """)
-    List<ResidentInvitation> findMyInvitations(@Param("userId") Long userId,
-                                               @Param("residentId") Long residentId,
-                                               @Param("email") String email,
-                                               @Param("phone") String phone);
+    List<ResidentInvitation> findMyInvitationsNormalized(@Param("userId") Long userId,
+                                                         @Param("residentId") Long residentId,
+                                                         @Param("hasEmail") boolean hasEmail,
+                                                         @Param("normalizedEmail") String normalizedEmail,
+                                                         @Param("hasPhone") boolean hasPhone,
+                                                         @Param("normalizedPhone") String normalizedPhone);
+
+    default List<ResidentInvitation> findPendingMatchingInvitee(InvitationStatus status,
+                                                                String email,
+                                                                String phone) {
+        boolean hasEmail = email != null && !email.isBlank();
+        String normalizedEmail = hasEmail ? email.trim().toLowerCase(Locale.ROOT) : "";
+        boolean hasPhone = phone != null && !phone.isBlank();
+        String normalizedPhone = hasPhone ? phone.trim() : "";
+        return findPendingMatchingInviteeNormalized(status, hasEmail, normalizedEmail, hasPhone, normalizedPhone);
+    }
 
     @Query("""
             SELECT ri FROM ResidentInvitation ri
             WHERE ri.status = :status
-              AND ((:email IS NOT NULL AND LOWER(ri.inviteeEmail) = LOWER(:email))
-                   OR (:phone IS NOT NULL AND ri.inviteePhone = :phone))
+              AND ((:hasEmail = true AND LOWER(ri.inviteeEmail) = :normalizedEmail)
+                   OR (:hasPhone = true AND ri.inviteePhone = :normalizedPhone))
             """)
-    List<ResidentInvitation> findPendingMatchingInvitee(@Param("status") InvitationStatus status,
-                                                        @Param("email") String email,
-                                                        @Param("phone") String phone);
+    List<ResidentInvitation> findPendingMatchingInviteeNormalized(@Param("status") InvitationStatus status,
+                                                                  @Param("hasEmail") boolean hasEmail,
+                                                                  @Param("normalizedEmail") String normalizedEmail,
+                                                                  @Param("hasPhone") boolean hasPhone,
+                                                                  @Param("normalizedPhone") String normalizedPhone);
 
     boolean existsByApartmentIdAndInviteePhoneAndStatus(Long apartmentId, String inviteePhone, InvitationStatus status);
 

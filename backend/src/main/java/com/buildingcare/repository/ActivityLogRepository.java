@@ -7,15 +7,25 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Locale;
+
 public interface ActivityLogRepository extends JpaRepository<ActivityLog, Long> {
+    default Page<ActivityLog> searchLogs(String keyword, String entityType, Pageable pageable) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String pattern = hasKeyword ? "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%" : "%";
+        String normalizedEntityType = (entityType == null || entityType.isBlank()) ? null : entityType.trim();
+        return searchLogsByPattern(hasKeyword, pattern, normalizedEntityType, pageable);
+    }
+
     @Query("""
             SELECT al FROM ActivityLog al
-            WHERE (:keyword IS NULL OR LOWER(COALESCE(al.username, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(al.action) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(COALESCE(al.details, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            WHERE (:hasKeyword = false OR LOWER(COALESCE(al.username, '')) LIKE :pattern
+                   OR LOWER(al.action) LIKE :pattern
+                   OR LOWER(COALESCE(al.details, '')) LIKE :pattern)
               AND (:entityType IS NULL OR al.entityType = :entityType)
             """)
-    Page<ActivityLog> searchLogs(@Param("keyword") String keyword,
-                                 @Param("entityType") String entityType,
-                                 Pageable pageable);
+    Page<ActivityLog> searchLogsByPattern(@Param("hasKeyword") boolean hasKeyword,
+                                          @Param("pattern") String pattern,
+                                          @Param("entityType") String entityType,
+                                          Pageable pageable);
 }

@@ -218,6 +218,61 @@ class SeedDataVerificationTest {
         mockMvc.perform(get("/api/apartments").header("Authorization", "Bearer " + managerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(60));
+
+        // Search & filter checks on GET /api/apartments (all 10 scenarios)
+        Long buildingAId = buildingRepository.findByCodeIgnoreCase("A").orElseThrow().getId();
+        Long floor1Id = floorRepository.findByBuildingIdAndFloorNumber(buildingAId, 1).orElseThrow().getId();
+
+        mockMvc.perform(get("/api/apartments").param("keyword", "A0101")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].apartmentCode").value("A0101"));
+
+        mockMvc.perform(get("/api/apartments").param("keyword", "05")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements", greaterThanOrEqualTo(12)));
+
+        mockMvc.perform(get("/api/apartments").param("keyword", "A")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(60));
+
+        mockMvc.perform(get("/api/apartments").param("keyword", "Tòa A")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(60));
+
+        mockMvc.perform(get("/api/apartments").param("keyword", "Ban công thoáng")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(12));
+
+        mockMvc.perform(get("/api/apartments")
+                        .param("buildingId", String.valueOf(buildingAId))
+                        .param("floorId", String.valueOf(floor1Id))
+                        .param("floorNumber", "1")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(5));
+
+        mockMvc.perform(get("/api/apartments").param("status", "MAINTENANCE")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3));
+
+        mockMvc.perform(get("/api/apartments")
+                        .param("keyword", "A01")
+                        .param("buildingId", String.valueOf(buildingAId))
+                        .param("floorNumber", "1")
+                        .param("status", "OCCUPIED")
+                        .param("page", "0")
+                        .param("size", "2")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.size").value(2))
+                .andExpect(jsonPath("$.data.content", not(empty())));
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Locale;
 
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     boolean existsByLicensePlateIgnoreCaseAndStatus(String licensePlate, VehicleStatus status);
@@ -20,31 +21,42 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     long countByApartmentIdAndVehicleTypeAndStatus(Long apartmentId, VehicleType vehicleType, VehicleStatus status);
 
+    default Page<Vehicle> searchVehicles(String keyword,
+                                         Long apartmentId,
+                                         VehicleType vehicleType,
+                                         VehicleStatus status,
+                                         Pageable pageable) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String pattern = hasKeyword ? "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%" : "%";
+        return searchVehiclesByPattern(hasKeyword, pattern, apartmentId, vehicleType, status, pageable);
+    }
+
     @Query(value = """
             SELECT v FROM Vehicle v JOIN FETCH v.apartment a JOIN FETCH v.resident r
-            WHERE (:keyword IS NULL OR LOWER(v.licensePlate) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(COALESCE(v.brand, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(r.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            WHERE (:hasKeyword = false OR LOWER(v.licensePlate) LIKE :pattern
+                   OR LOWER(COALESCE(v.brand, '')) LIKE :pattern
+                   OR LOWER(a.apartmentCode) LIKE :pattern
+                   OR LOWER(r.fullName) LIKE :pattern)
               AND (:apartmentId IS NULL OR a.id = :apartmentId)
               AND (:vehicleType IS NULL OR v.vehicleType = :vehicleType)
               AND (:status IS NULL OR v.status = :status)
             """,
             countQuery = """
             SELECT COUNT(v) FROM Vehicle v JOIN v.apartment a JOIN v.resident r
-            WHERE (:keyword IS NULL OR LOWER(v.licensePlate) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(COALESCE(v.brand, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(r.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            WHERE (:hasKeyword = false OR LOWER(v.licensePlate) LIKE :pattern
+                   OR LOWER(COALESCE(v.brand, '')) LIKE :pattern
+                   OR LOWER(a.apartmentCode) LIKE :pattern
+                   OR LOWER(r.fullName) LIKE :pattern)
               AND (:apartmentId IS NULL OR a.id = :apartmentId)
               AND (:vehicleType IS NULL OR v.vehicleType = :vehicleType)
               AND (:status IS NULL OR v.status = :status)
             """)
-    Page<Vehicle> searchVehicles(@Param("keyword") String keyword,
-                                 @Param("apartmentId") Long apartmentId,
-                                 @Param("vehicleType") VehicleType vehicleType,
-                                 @Param("status") VehicleStatus status,
-                                 Pageable pageable);
+    Page<Vehicle> searchVehiclesByPattern(@Param("hasKeyword") boolean hasKeyword,
+                                          @Param("pattern") String pattern,
+                                          @Param("apartmentId") Long apartmentId,
+                                          @Param("vehicleType") VehicleType vehicleType,
+                                          @Param("status") VehicleStatus status,
+                                          Pageable pageable);
 
     boolean existsByApartmentId(Long apartmentId);
 

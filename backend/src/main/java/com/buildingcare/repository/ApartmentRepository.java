@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
@@ -25,14 +26,25 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
     long countByStatusAndDeletedAtIsNull(ApartmentStatus status);
     long countByFloorIdAndDeletedAtIsNull(Long floorId);
 
+    default Page<Apartment> searchApartments(String keyword,
+                                             Long buildingId,
+                                             Long floorId,
+                                             Integer floorNumber,
+                                             ApartmentStatus status,
+                                             Pageable pageable) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String pattern = hasKeyword ? "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%" : "%";
+        return searchApartmentsByPattern(hasKeyword, pattern, buildingId, floorId, floorNumber, status, pageable);
+    }
+
     @Query(value = """
             SELECT a FROM Apartment a JOIN FETCH a.building b JOIN FETCH a.floor f
             WHERE a.deletedAt IS NULL
-              AND (:keyword IS NULL OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(b.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(b.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(COALESCE(a.note, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:hasKeyword = false OR LOWER(a.apartmentCode) LIKE :pattern
+                   OR LOWER(a.apartmentNumber) LIKE :pattern
+                   OR LOWER(b.code) LIKE :pattern
+                   OR LOWER(b.name) LIKE :pattern
+                   OR LOWER(COALESCE(a.note, '')) LIKE :pattern)
               AND (:buildingId IS NULL OR b.id = :buildingId)
               AND (:floorId IS NULL OR f.id = :floorId)
               AND (:floorNumber IS NULL OR a.floorNumber = :floorNumber)
@@ -41,20 +53,21 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
             countQuery = """
             SELECT COUNT(a) FROM Apartment a JOIN a.building b
             WHERE a.deletedAt IS NULL
-              AND (:keyword IS NULL OR LOWER(a.apartmentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(a.apartmentNumber) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(b.code) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(b.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(COALESCE(a.note, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:hasKeyword = false OR LOWER(a.apartmentCode) LIKE :pattern
+                   OR LOWER(a.apartmentNumber) LIKE :pattern
+                   OR LOWER(b.code) LIKE :pattern
+                   OR LOWER(b.name) LIKE :pattern
+                   OR LOWER(COALESCE(a.note, '')) LIKE :pattern)
               AND (:buildingId IS NULL OR b.id = :buildingId)
               AND (:floorId IS NULL OR a.floor.id = :floorId)
               AND (:floorNumber IS NULL OR a.floorNumber = :floorNumber)
               AND (:status IS NULL OR a.status = :status)
             """)
-    Page<Apartment> searchApartments(@Param("keyword") String keyword,
-                                     @Param("buildingId") Long buildingId,
-                                     @Param("floorId") Long floorId,
-                                     @Param("floorNumber") Integer floorNumber,
-                                     @Param("status") ApartmentStatus status,
-                                     Pageable pageable);
+    Page<Apartment> searchApartmentsByPattern(@Param("hasKeyword") boolean hasKeyword,
+                                              @Param("pattern") String pattern,
+                                              @Param("buildingId") Long buildingId,
+                                              @Param("floorId") Long floorId,
+                                              @Param("floorNumber") Integer floorNumber,
+                                              @Param("status") ApartmentStatus status,
+                                              Pageable pageable);
 }
