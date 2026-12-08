@@ -83,6 +83,11 @@ app:
     enabled: ${APP_SEED_ENABLED:false}
     default-password: ${APP_SEED_PASSWORD:}
 
+  bootstrap-admin:
+    username: ${APP_BOOTSTRAP_ADMIN_USERNAME:}
+    password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
+    email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@buildingcare.local}
+
 # Springdoc / Swagger
 springdoc:
   api-docs:

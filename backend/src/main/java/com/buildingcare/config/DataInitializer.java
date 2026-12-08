@@ -9,6 +9,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.env.Environment;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,10 +22,12 @@ import java.util.Arrays;
 public class DataInitializer implements CommandLineRunner {
 
     private final RoleRepository roleRepository;
+    private final UserRepository userRepository;
     private final ComplaintCategoryRepository categoryRepository;
     private final FeeTypeRepository feeTypeRepository;
     private final SystemSettingRepository settingRepository;
     private final PaymentAccountRepository paymentAccountRepository;
+    private final PasswordEncoder passwordEncoder;
     private final ObjectProvider<DemoDataSeeder> demoDataSeederProvider;
     private final Environment environment;
 
@@ -34,10 +37,20 @@ public class DataInitializer implements CommandLineRunner {
     @Value("${app.seed.default-password:}")
     private String seedDefaultPassword;
 
+    @Value("${app.bootstrap-admin.username:}")
+    private String bootstrapAdminUsername;
+
+    @Value("${app.bootstrap-admin.password:}")
+    private String bootstrapAdminPassword;
+
+    @Value("${app.bootstrap-admin.email:admin@buildingcare.local}")
+    private String bootstrapAdminEmail;
+
     @Override
     @Transactional
     public void run(String... args) {
         seedReferenceData();
+        bootstrapAdminIfConfigured();
         boolean isProd = Arrays.stream(environment.getActiveProfiles())
                 .anyMatch(p -> "prod".equalsIgnoreCase(p) || "production".equalsIgnoreCase(p));
         if (isProd) {
@@ -50,6 +63,31 @@ public class DataInitializer implements CommandLineRunner {
                 seeder.seedIfNeeded(seedDefaultPassword);
             }
         }
+    }
+
+    private void bootstrapAdminIfConfigured() {
+        if (bootstrapAdminUsername == null || bootstrapAdminUsername.isBlank()
+                || bootstrapAdminPassword == null || bootstrapAdminPassword.isBlank()) {
+            return;
+        }
+        String username = bootstrapAdminUsername.trim();
+        if (userRepository.findByUsernameWithRoles(username).isPresent()) {
+            return;
+        }
+        Role adminRole = roleRepository.findByCode(RoleCode.ADMIN)
+                .orElseThrow(() -> new IllegalStateException("ADMIN role missing"));
+        User admin = User.builder()
+                .username(username)
+                .passwordHash(passwordEncoder.encode(bootstrapAdminPassword))
+                .fullName("Quản trị viên hệ thống")
+                .email(bootstrapAdminEmail != null && !bootstrapAdminEmail.isBlank()
+                        ? bootstrapAdminEmail.trim().toLowerCase()
+                        : null)
+                .status(UserStatus.ACTIVE)
+                .build();
+        admin.getUserRoles().add(UserRole.builder().user(admin).role(adminRole).build());
+        userRepository.save(admin);
+        log.info("Bootstrapped initial ADMIN account '{}' from environment variables.", username);
     }
 
     public void seedReferenceData() {

@@ -39,16 +39,20 @@ public class AuthController {
     private long refreshExpirationMs;
 
     @PostMapping("/login")
-    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
+    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse response) {
         AuthResponse auth = authService.login(request);
-        setRefreshCookie(response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
+        setRefreshCookie(httpRequest, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
         return ApiResponse.ok("Đăng nhập thành công", auth);
     }
 
     @PostMapping("/register")
-    public ApiResponse<AuthResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletResponse response) {
+    public ApiResponse<AuthResponse> register(@Valid @RequestBody RegisterRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse response) {
         AuthResponse auth = authService.register(request);
-        setRefreshCookie(response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
+        setRefreshCookie(httpRequest, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
         return ApiResponse.ok("Đăng ký tài khoản thành công", auth);
     }
 
@@ -73,7 +77,7 @@ public class AuthController {
             @RequestBody(required = false) Map<String, String> body) {
         String rawToken = extractRefreshToken(request, body);
         AuthResponse auth = authService.refresh(rawToken);
-        setRefreshCookie(response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
+        setRefreshCookie(request, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
         return ApiResponse.ok("Làm mới phiên đăng nhập thành công", auth);
     }
 
@@ -83,15 +87,16 @@ public class AuthController {
             @RequestBody(required = false) Map<String, String> body) {
         String rawToken = extractRefreshToken(request, body);
         authService.logout(rawToken);
-        setRefreshCookie(response, "", 0);
+        setRefreshCookie(request, response, "", 0);
         return ApiResponse.ok("Đăng xuất thành công", null);
     }
 
     @PostMapping("/change-password")
     public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest httpRequest,
             HttpServletResponse response) {
         authService.changePassword(request);
-        setRefreshCookie(response, "", 0);
+        setRefreshCookie(httpRequest, response, "", 0);
         return ApiResponse.ok("Đổi mật khẩu thành công. Vui lòng đăng nhập lại", null);
     }
 
@@ -119,13 +124,23 @@ public class AuthController {
         return body != null ? body.get("refreshToken") : null;
     }
 
-    private void setRefreshCookie(HttpServletResponse response, String value, long maxAgeSeconds) {
+    private void setRefreshCookie(HttpServletRequest request,
+            HttpServletResponse response,
+            String value,
+            long maxAgeSeconds) {
+        boolean isHttps = cookieSecure
+                || (request != null && (request.isSecure()
+                        || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"))));
+        String sameSite = (cookieSameSite == null || cookieSameSite.isBlank()) ? "Lax" : cookieSameSite.trim();
+        if ("None".equalsIgnoreCase(sameSite) && !isHttps) {
+            isHttps = true;
+        }
         ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE_NAME, value)
                 .httpOnly(true)
-                .secure(cookieSecure)
+                .secure(isHttps)
                 .path("/api/auth")
                 .maxAge(maxAgeSeconds)
-                .sameSite(cookieSameSite)
+                .sameSite(sameSite)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }

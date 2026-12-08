@@ -3,6 +3,21 @@ import { authApi } from '../services/endpoints';
 import { registerUnauthorizedHandler, setAccessToken } from '../services/api';
 
 const AuthContext = createContext(null);
+const SESSION_HINT_KEY = 'bc_has_session';
+
+function setSessionHint(active) {
+  if (typeof window === 'undefined') return;
+  if (active) {
+    window.localStorage.setItem(SESSION_HINT_KEY, '1');
+  } else {
+    window.localStorage.removeItem(SESSION_HINT_KEY);
+  }
+}
+
+function hasSessionHint() {
+  if (typeof window === 'undefined') return false;
+  return window.localStorage.getItem(SESSION_HINT_KEY) === '1';
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -11,6 +26,7 @@ export function AuthProvider({ children }) {
   const clearSession = useCallback(() => {
     setAccessToken(null);
     setUser(null);
+    setSessionHint(false);
   }, []);
 
   useEffect(() => {
@@ -18,11 +34,18 @@ export function AuthProvider({ children }) {
     let mounted = true;
 
     async function bootstrapSession() {
+      if (!hasSessionHint()) {
+        if (mounted) setLoading(false);
+        return;
+      }
       try {
         const data = await authApi.refresh();
         if (mounted && data?.accessToken) {
           setAccessToken(data.accessToken);
           setUser(data.user);
+          setSessionHint(true);
+        } else if (mounted) {
+          clearSession();
         }
       } catch {
         if (mounted) clearSession();
@@ -41,6 +64,7 @@ export function AuthProvider({ children }) {
     const data = await authApi.login(credentials);
     setAccessToken(data.accessToken);
     setUser(data.user);
+    setSessionHint(true);
     return data.user;
   };
 
@@ -48,6 +72,7 @@ export function AuthProvider({ children }) {
     const data = await authApi.register(payload);
     setAccessToken(data.accessToken);
     setUser(data.user);
+    setSessionHint(true);
     return data.user;
   };
 

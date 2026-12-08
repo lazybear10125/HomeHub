@@ -38,3 +38,18 @@ Nếu tự tạo Web Service trên Render:
    - `VITE_APP_NAME=BuildingCare`
 2. Trong **Settings → Deployment Protection**, tắt **Vercel Authentication** nếu muốn người dùng công khai vào trực tiếp không cần đăng nhập Vercel.
 3. Vào **Deployments → Redeploy** để Vite đóng gói lại với `VITE_API_BASE_URL` mới.
+
+## 3. Kiểm tra Production MySQL & Authentication
+
+- **Tạo tài khoản `ADMIN` đầu tiên trên Production (khi `SPRING_PROFILES_ACTIVE=prod`):**
+  Cấu hình tạm 3 biến môi trường trên Render rồi khởi động (sau đó có thể giữ hoặc gỡ `APP_BOOTSTRAP_ADMIN_PASSWORD` sau khi đã tạo xong):
+  - `APP_BOOTSTRAP_ADMIN_USERNAME=admin`
+  - `APP_BOOTSTRAP_ADMIN_PASSWORD=<mat-khau-manh>`
+  - `APP_BOOTSTRAP_ADMIN_EMAIL=admin@ten-mien-cua-ban.vn`
+- **Kiểm tra dữ liệu MySQL Production nếu tự import DB:**
+  - `users.status = 'ACTIVE'`, `users.deleted_at IS NULL`
+  - `users.password_hash` phải là chuỗi BCrypt bắt đầu bằng `$2a$` / `$2b$` / `$2y$` (không lưu plain text).
+  - `user_roles` phải có bản ghi nối tới `roles` (`code = 'ADMIN'`).
+- **Kiểm tra Cookie & CORS cross-domain (Vercel ↔ Render):**
+  - `JWT_COOKIE_SECURE=true` và `JWT_COOKIE_SAME_SITE=None`
+  - `CORS_ALLOWED_ORIGINS` phải chứa đúng origin Vercel (VD: `https://frontend-tiktok-ui.vercel.app,https://*.vercel.app`).

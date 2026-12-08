@@ -556,6 +556,49 @@ class BuildingCareIntegrationTest {
                 mockMvc.perform(get("/api/auth/me")
                                 .header("Authorization", "Bearer " + expiredJwt))
                                 .andExpect(status().isUnauthorized());
+
+                // 5. Case-insensitive username login & stale invalid Bearer token ignored on public auth endpoints
+                MvcResult loginWithStaleBearer = mockMvc.perform(post("/api/auth/login")
+                                .header("Authorization", "Bearer invalid.stale.token")
+                                .header("X-Forwarded-Proto", "https")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(
+                                                Map.of("username", "Admin", "password", "Secret@123"))))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                                .andExpect(cookie().exists("bc_refresh_token"))
+                                .andReturn();
+                jakarta.servlet.http.Cookie refreshCookie = loginWithStaleBearer.getResponse().getCookie("bc_refresh_token");
+                assertNotNull(refreshCookie);
+
+                // 6. Refresh without cookie/token -> 401
+                mockMvc.perform(post("/api/auth/refresh"))
+                                .andExpect(status().isUnauthorized());
+
+                // 7. Refresh with valid cookie -> 200 OK & rotated token
+                MvcResult refreshRes = mockMvc.perform(post("/api/auth/refresh")
+                                .cookie(refreshCookie))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                                .andExpect(cookie().exists("bc_refresh_token"))
+                                .andReturn();
+                jakarta.servlet.http.Cookie rotatedCookie = refreshRes.getResponse().getCookie("bc_refresh_token");
+                assertNotNull(rotatedCookie);
+
+                // Old refresh token is revoked -> 401
+                mockMvc.perform(post("/api/auth/refresh")
+                                .cookie(refreshCookie))
+                                .andExpect(status().isUnauthorized());
+
+                // 8. Logout revokes rotated refresh token & clears cookie -> reuse returns 401
+                mockMvc.perform(post("/api/auth/logout")
+                                .cookie(rotatedCookie))
+                                .andExpect(status().isOk())
+                                .andExpect(cookie().maxAge("bc_refresh_token", 0));
+
+                mockMvc.perform(post("/api/auth/refresh")
+                                .cookie(rotatedCookie))
+                                .andExpect(status().isUnauthorized());
         }
 
         @Test
