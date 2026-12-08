@@ -1,16 +1,15 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
 
 spring:
   application:
     name: buildingcare-backend
 
-  # Database - MariaDB
+  # Database - Auto-detects MariaDB / MySQL / PostgreSQL from DB_URL
   datasource:
     url: ${DB_URL:jdbc:mariadb://localhost:3306/buildingcare}
     username: ${DB_USERNAME:buildingcare}
     password: ${DB_PASSWORD:BuildingCare@2026}
-    driver-class-name: ${DB_DRIVER:org.mariadb.jdbc.Driver}
 
   # JPA / Hibernate
   jpa:

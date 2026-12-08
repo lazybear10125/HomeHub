@@ -21,7 +21,7 @@ export function registerUnauthorizedHandler(cb) {
 const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
-  timeout: 15000,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -74,7 +74,7 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 8000 });
+        const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 10000 });
         const newToken = res.data?.data?.accessToken;
         if (!newToken) {
           throw new Error('Refresh failed');
