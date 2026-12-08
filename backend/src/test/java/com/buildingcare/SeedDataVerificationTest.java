@@ -1,5 +1,6 @@
 package com.buildingcare;
 
+import com.buildingcare.config.DataInitializer;
 import com.buildingcare.config.DemoDataSeeder;
 import com.buildingcare.entity.*;
 import com.buildingcare.entity.enums.*;
@@ -12,7 +13,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +27,7 @@ import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,6 +41,8 @@ class SeedDataVerificationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private DemoDataSeeder demoDataSeeder;
+    @Autowired private DataInitializer dataInitializer;
+    @Autowired private PasswordEncoder passwordEncoder;
 
     @Autowired private NotificationRepository notificationRepository;
     @Autowired private ActivityLogRepository activityLogRepository;
@@ -212,6 +218,60 @@ class SeedDataVerificationTest {
         mockMvc.perform(get("/api/apartments").header("Authorization", "Bearer " + managerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(60));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("Production-safe demo account initializer: creates all 5 roles with BCrypt, skips duplicates & preserves custom passwords")
+    void demoAccountInitializerIdempotentAndPreservesPasswords() throws Exception {
+        dataInitializer.seedReferenceData();
+        ReflectionTestUtils.setField(dataInitializer, "demoAccountsEnabled", true);
+        ReflectionTestUtils.setField(dataInitializer, "demoAccountsPassword", "1");
+
+        dataInitializer.ensureDemoAccountsIfConfigured();
+        long countAfterFirst = userRepository.count();
+        assertEquals(7, countAfterFirst);
+
+        // Alter admin password to simulate a customized production account; rerun MUST NOT overwrite it
+        User admin = userRepository.findByUsernameWithRoles("admin").orElseThrow();
+        String customHash = passwordEncoder.encode("CustomProdPass@99");
+        admin.setPasswordHash(customHash);
+        userRepository.saveAndFlush(admin);
+
+        dataInitializer.ensureDemoAccountsIfConfigured();
+        assertEquals(countAfterFirst, userRepository.count());
+        assertEquals(customHash, userRepository.findByUsernameWithRoles("admin").orElseThrow().getPasswordHash());
+
+        // Every non-customized demo account logs in with "1", logs out, keeps DB user intact, and can re-login
+        for (String[] pair : new String[][]{
+                {"manager", "/api/dashboard/admin"},
+                {"accountant", "/api/dashboard/accountant"},
+                {"tech1", "/api/dashboard/technician"},
+                {"resident1", "/api/dashboard/resident"}
+        }) {
+            MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("username", pair[0], "password", "1"))))
+                    .andExpect(status().isOk())
+                    .andExpect(cookie().exists("bc_refresh_token"))
+                    .andReturn();
+            String token = objectMapper.readTree(loginRes.getResponse().getContentAsString())
+                    .path("data").path("accessToken").asText();
+            jakarta.servlet.http.Cookie refreshCookie = loginRes.getResponse().getCookie("bc_refresh_token");
+
+            mockMvc.perform(get(pair[1]).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(post("/api/auth/logout").cookie(refreshCookie))
+                    .andExpect(status().isOk())
+                    .andExpect(cookie().maxAge("bc_refresh_token", 0));
+
+            assertTrue(userRepository.findByUsernameWithRoles(pair[0]).isPresent());
+            mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("username", pair[0], "password", "1"))))
+                    .andExpect(status().isOk());
+        }
     }
 
     private String loginAndGetToken(String username) throws Exception {

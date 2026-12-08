@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { authApi } from '../services/endpoints';
-import { registerUnauthorizedHandler, setAccessToken } from '../services/api';
+import { registerUnauthorizedHandler, setAccessToken, setLoggingOut } from '../services/api';
 
 const AuthContext = createContext(null);
 const SESSION_HINT_KEY = 'bc_has_session';
@@ -54,13 +54,22 @@ export function AuthProvider({ children }) {
       }
     }
 
+    const handleStorageChange = (event) => {
+      if (event.key === SESSION_HINT_KEY && event.newValue !== '1') {
+        clearSession();
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+
     bootstrapSession();
     return () => {
       mounted = false;
+      window.removeEventListener('storage', handleStorageChange);
     };
   }, [clearSession]);
 
   const login = async (credentials) => {
+    setLoggingOut(false);
     const data = await authApi.login(credentials);
     setAccessToken(data.accessToken);
     setUser(data.user);
@@ -69,6 +78,7 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (payload) => {
+    setLoggingOut(false);
     const data = await authApi.register(payload);
     setAccessToken(data.accessToken);
     setUser(data.user);
@@ -77,10 +87,14 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
+    setLoggingOut(true);
     try {
       await authApi.logout();
+    } catch {
+      // Clear local session state even if network/cookie revocation fails
     } finally {
       clearSession();
+      setLoggingOut(false);
     }
   };
 

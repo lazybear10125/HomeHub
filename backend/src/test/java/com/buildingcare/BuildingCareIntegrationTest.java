@@ -598,7 +598,49 @@ class BuildingCareIntegrationTest {
 
                 mockMvc.perform(post("/api/auth/refresh")
                                 .cookie(rotatedCookie))
-                                .andExpect(status().isUnauthorized());
+                                .andExpect(status().isUnauthorized())
+                                .andExpect(cookie().maxAge("bc_refresh_token", 0));
+
+                // 9. Logout MUST preserve user account, roles, and password in DB & allow immediate re-login
+                User persistedAdmin = userRepository.findByUsernameWithRoles("admin").orElseThrow();
+                assertEquals(UserStatus.ACTIVE, persistedAdmin.getStatus());
+                assertTrue(persistedAdmin.getUserRoles().stream().anyMatch(ur -> ur.getRole().getCode() == RoleCode.ADMIN));
+                mockMvc.perform(post("/api/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(
+                                                Map.of("username", "admin", "password", "Secret@123"))))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.accessToken").isNotEmpty());
+
+                // 10. Cross-origin HTTPS proxy (Vercel -> Render) upgrades cookie to SameSite=None; Secure on login & logout
+                MvcResult crossSiteLogin = mockMvc.perform(post("/api/auth/login")
+                                .header("X-Forwarded-Proto", "https")
+                                .header("Origin", "http://127.0.0.1:5173")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(
+                                                Map.of("username", "manager", "password", "Secret@123"))))
+                                .andExpect(status().isOk())
+                                .andReturn();
+                String setCookieLogin = crossSiteLogin.getResponse().getHeader("Set-Cookie");
+                assertNotNull(setCookieLogin);
+                assertTrue(setCookieLogin.contains("SameSite=None"));
+                assertTrue(setCookieLogin.contains("Secure"));
+                assertTrue(setCookieLogin.contains("Path=/api/auth"));
+
+                jakarta.servlet.http.Cookie managerCookie = crossSiteLogin.getResponse().getCookie("bc_refresh_token");
+                assertNotNull(managerCookie);
+                MvcResult crossSiteLogout = mockMvc.perform(post("/api/auth/logout")
+                                .header("X-Forwarded-Proto", "https")
+                                .header("Origin", "http://127.0.0.1:5173")
+                                .cookie(managerCookie))
+                                .andExpect(status().isOk())
+                                .andExpect(cookie().maxAge("bc_refresh_token", 0))
+                                .andReturn();
+                String setCookieLogout = crossSiteLogout.getResponse().getHeader("Set-Cookie");
+                assertNotNull(setCookieLogout);
+                assertTrue(setCookieLogout.contains("SameSite=None"));
+                assertTrue(setCookieLogout.contains("Secure"));
+                assertTrue(setCookieLogout.contains("Max-Age=0"));
         }
 
         @Test

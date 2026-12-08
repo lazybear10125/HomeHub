@@ -83,6 +83,10 @@ app:
     enabled: ${APP_SEED_ENABLED:false}
     default-password: ${APP_SEED_PASSWORD:}
 
+  demo-accounts:
+    enabled: ${APP_DEMO_ACCOUNTS_ENABLED:${APP_SEED_ENABLED:false}}
+    password: ${APP_DEMO_ACCOUNTS_PASSWORD:${APP_SEED_PASSWORD:}}
+
   bootstrap-admin:
     username: ${APP_BOOTSTRAP_ADMIN_USERNAME:}
     password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}

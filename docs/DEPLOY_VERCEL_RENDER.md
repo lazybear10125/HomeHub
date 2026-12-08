@@ -28,6 +28,7 @@ Nếu tự tạo Web Service trên Render:
   - `FRONTEND_URL=https://frontend-tiktok-ui.vercel.app`
   - `APP_SEED_ENABLED=true`
   - `APP_SEED_PASSWORD=1` (hoặc đổi mật khẩu mạnh hơn)
+  - *(Nếu chạy `SPRING_PROFILES_ACTIVE=prod` và vẫn muốn tạo sẵn `DEMO_ACCOUNTS` an toàn mà không seed dữ liệu tòa nhà mẫu: đặt `APP_DEMO_ACCOUNTS_ENABLED=true` và `APP_DEMO_ACCOUNTS_PASSWORD=1`)*
 
 > **Lưu ý gói Free của Render:** Render Free Web Service sẽ sleep sau 15 phút không có request; request đầu tiên sau khi ngủ mất ~30–50 giây để wake up, và ổ đĩa `/app/uploads` không giữ file vĩnh viễn khi restart (nếu cần lưu ảnh lâu dài, cấu hình thêm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`).
 

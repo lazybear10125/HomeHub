@@ -87,6 +87,7 @@ export function PortalLayout() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const menuItems = getMenuItems(user?.roles || []);
   const primaryRole = user?.roles?.[0] || 'RESIDENT';
@@ -106,8 +107,14 @@ export function PortalLayout() {
   }, []);
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login');
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+      navigate('/login', { replace: true });
+    }
   };
 
   return (
@@ -163,10 +170,11 @@ export function PortalLayout() {
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 min-h-[40px] text-sm font-medium text-ocean-text/80 hover:bg-ocean-surface hover:text-semantic-danger transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
+            disabled={loggingOut}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 min-h-[40px] text-sm font-medium text-ocean-text/80 hover:bg-ocean-surface hover:text-semantic-danger disabled:opacity-60 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
           >
             <LogOut className="h-4 w-4" />
-            <span>Đăng xuất</span>
+            <span>{loggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}</span>
           </button>
         </div>
       </aside>

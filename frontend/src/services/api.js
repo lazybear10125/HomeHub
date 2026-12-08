@@ -8,6 +8,7 @@ const API_BASE_URL =
 
 let inMemoryAccessToken = null;
 let onUnauthorizedCallback = null;
+let isLoggingOut = false;
 
 export function setAccessToken(token) {
   inMemoryAccessToken = token || null;
@@ -19,6 +20,14 @@ export function getAccessToken() {
 
 export function registerUnauthorizedHandler(cb) {
   onUnauthorizedCallback = cb;
+}
+
+export function setLoggingOut(loggingOut) {
+  isLoggingOut = Boolean(loggingOut);
+  if (isLoggingOut) {
+    processQueue(new Error('Logging out'), null);
+    isRefreshing = false;
+  }
 }
 
 const api = axios.create({
@@ -61,9 +70,11 @@ api.interceptors.response.use(
       originalRequest?.url?.includes('/auth/register') ||
       originalRequest?.url?.includes('/auth/forgot-password') ||
       originalRequest?.url?.includes('/auth/reset-password') ||
-      originalRequest?.url?.includes('/auth/refresh');
+      originalRequest?.url?.includes('/auth/refresh') ||
+      originalRequest?.url?.includes('/auth/logout') ||
+      originalRequest?.url?.includes('/auth/change-password');
 
-    if (status === 401 && !originalRequest?._retry && !isAuthEndpoint) {
+    if (status === 401 && !originalRequest?._retry && !isAuthEndpoint && !isLoggingOut) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -81,6 +92,9 @@ api.interceptors.response.use(
         const newToken = res.data?.data?.accessToken;
         if (!newToken) {
           throw new Error('Refresh failed');
+        }
+        if (isLoggingOut) {
+          throw new Error('Logged out during refresh');
         }
         setAccessToken(newToken);
         processQueue(null, newToken);

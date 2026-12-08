@@ -1,5 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { authApi } from '../../services/endpoints';
@@ -10,6 +11,7 @@ import { Badge, Button, Card, Input } from '../../components/ui';
 export function ProfilePage() {
   const { user, logout } = useAuth();
   const toast = useToast();
+  const navigate = useNavigate();
 
   const {
     register,
@@ -29,6 +31,7 @@ export function ProfilePage() {
       toast.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại');
       reset();
       await logout();
+      navigate('/login', { replace: true });
     } catch (err) {
       toast.error(extractApiError(err));
     }

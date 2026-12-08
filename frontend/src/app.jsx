@@ -7,6 +7,7 @@ import {
 import { ToastProvider } from "./contexts/toast-context";
 import { PortalLayout } from "./layouts/portal-layout";
 import { ProtectedRoute } from "./routes/protected-route";
+import { PublicOnlyRoute } from "./routes/public-only-route";
 import { LoadingState } from "./components/ui";
 
 import { LoginPage } from "./pages/auth/login-page";
@@ -61,9 +62,11 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route element={<PublicOnlyRoute />}>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            </Route>
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/" element={<RootRedirect />} />
 

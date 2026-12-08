@@ -7,6 +7,7 @@ import com.buildingcare.dto.auth.ForgotPasswordRequest;
 import com.buildingcare.dto.auth.LoginRequest;
 import com.buildingcare.dto.auth.RegisterRequest;
 import com.buildingcare.dto.auth.ResetPasswordRequest;
+import com.buildingcare.exception.UnauthorizedException;
 import com.buildingcare.service.AuthService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URI;
 import java.util.Map;
 
 @RestController
@@ -76,9 +78,14 @@ public class AuthController {
             HttpServletResponse response,
             @RequestBody(required = false) Map<String, String> body) {
         String rawToken = extractRefreshToken(request, body);
-        AuthResponse auth = authService.refresh(rawToken);
-        setRefreshCookie(request, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
-        return ApiResponse.ok("Làm mới phiên đăng nhập thành công", auth);
+        try {
+            AuthResponse auth = authService.refresh(rawToken);
+            setRefreshCookie(request, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
+            return ApiResponse.ok("Làm mới phiên đăng nhập thành công", auth);
+        } catch (UnauthorizedException ex) {
+            setRefreshCookie(request, response, "", 0);
+            throw ex;
+        }
     }
 
     @PostMapping("/logout")
@@ -132,6 +139,9 @@ public class AuthController {
                 || (request != null && (request.isSecure()
                         || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"))));
         String sameSite = (cookieSameSite == null || cookieSameSite.isBlank()) ? "Lax" : cookieSameSite.trim();
+        if (isHttps && "Lax".equalsIgnoreCase(sameSite) && isCrossSiteRequest(request)) {
+            sameSite = "None";
+        }
         if ("None".equalsIgnoreCase(sameSite) && !isHttps) {
             isHttps = true;
         }
@@ -143,5 +153,22 @@ public class AuthController {
                 .sameSite(sameSite)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private boolean isCrossSiteRequest(HttpServletRequest request) {
+        if (request == null) {
+            return false;
+        }
+        String origin = request.getHeader("Origin");
+        if (origin == null || origin.isBlank()) {
+            return false;
+        }
+        try {
+            String originHost = URI.create(origin.trim()).getHost();
+            String requestHost = request.getServerName();
+            return originHost != null && requestHost != null && !originHost.equalsIgnoreCase(requestHost);
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 }

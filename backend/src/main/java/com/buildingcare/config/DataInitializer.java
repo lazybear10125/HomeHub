@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Component
@@ -23,6 +25,7 @@ public class DataInitializer implements CommandLineRunner {
 
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;
+    private final ResidentRepository residentRepository;
     private final ComplaintCategoryRepository categoryRepository;
     private final FeeTypeRepository feeTypeRepository;
     private final SystemSettingRepository settingRepository;
@@ -36,6 +39,12 @@ public class DataInitializer implements CommandLineRunner {
 
     @Value("${app.seed.default-password:}")
     private String seedDefaultPassword;
+
+    @Value("${app.demo-accounts.enabled:false}")
+    private boolean demoAccountsEnabled;
+
+    @Value("${app.demo-accounts.password:}")
+    private String demoAccountsPassword;
 
     @Value("${app.bootstrap-admin.username:}")
     private String bootstrapAdminUsername;
@@ -51,10 +60,11 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         seedReferenceData();
         bootstrapAdminIfConfigured();
+        ensureDemoAccountsIfConfigured();
         boolean isProd = Arrays.stream(environment.getActiveProfiles())
                 .anyMatch(p -> "prod".equalsIgnoreCase(p) || "production".equalsIgnoreCase(p));
         if (isProd) {
-            log.info("Skipping demo seed data because production profile is active.");
+            log.info("Skipping full demo building dataset because production profile is active.");
             return;
         }
         if (seedEnabled && seedDefaultPassword != null && !seedDefaultPassword.isBlank()) {
@@ -64,6 +74,86 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
     }
+
+    /**
+     * Ensures canonical DEMO_ACCOUNTS exist idempotently (with BCrypt passwords and exact roles)
+     * without overwriting existing user passwords or deleting any production data.
+     */
+    public void ensureDemoAccountsIfConfigured() {
+        if (!demoAccountsEnabled || demoAccountsPassword == null || demoAccountsPassword.isBlank()) {
+            return;
+        }
+        List<DemoAccountSpec> specs = List.of(
+                new DemoAccountSpec("admin", "Nguyễn Quản Trị", "admin@buildingcare.vn", "0901000001", RoleCode.ADMIN),
+                new DemoAccountSpec("manager", "Trần Ban Quản Lý", "manager@buildingcare.vn", "0901000002", RoleCode.MANAGER),
+                new DemoAccountSpec("accountant", "Lê Kế Toán", "accountant@buildingcare.vn", "0901000003", RoleCode.ACCOUNTANT),
+                new DemoAccountSpec("tech1", "Phạm Kỹ Thuật", "tech1@buildingcare.vn", "0901000004", RoleCode.TECHNICIAN),
+                new DemoAccountSpec("tech2", "Hoàng Bảo Trì", "tech2@buildingcare.vn", "0901000005", RoleCode.TECHNICIAN),
+                new DemoAccountSpec("resident1", "Nguyễn Văn An", "resident1@buildingcare.vn", "0902000001", RoleCode.RESIDENT),
+                new DemoAccountSpec("resident2", "Trần Thị Bình", "resident2@buildingcare.vn", "0902000002", RoleCode.RESIDENT)
+        );
+        int createdCount = 0;
+        for (DemoAccountSpec spec : specs) {
+            Optional<User> existingOpt = userRepository.findByUsernameWithRoles(spec.username())
+                    .or(() -> userRepository.findByEmailWithRoles(spec.email()));
+            User account;
+            if (existingOpt.isPresent()) {
+                account = existingOpt.get();
+                if (account.getUserRoles().isEmpty()) {
+                    Role role = roleRepository.findByCode(spec.roleCode())
+                            .orElseThrow(() -> new IllegalStateException("Role missing: " + spec.roleCode()));
+                    account.getUserRoles().add(UserRole.builder().user(account).role(role).build());
+                    account = userRepository.save(account);
+                }
+            } else {
+                Role role = roleRepository.findByCode(spec.roleCode())
+                        .orElseThrow(() -> new IllegalStateException("Role missing: " + spec.roleCode()));
+                User created = User.builder()
+                        .username(spec.username())
+                        .passwordHash(passwordEncoder.encode(demoAccountsPassword))
+                        .fullName(spec.fullName())
+                        .email(spec.email())
+                        .phone(spec.phone())
+                        .status(UserStatus.ACTIVE)
+                        .build();
+                created.getUserRoles().add(UserRole.builder().user(created).role(role).build());
+                account = userRepository.save(created);
+                createdCount++;
+            }
+            if (spec.roleCode() == RoleCode.RESIDENT) {
+                ensureResidentLink(account, spec);
+            }
+        }
+        if (createdCount > 0) {
+            log.info("Initialized {} missing demo account(s) idempotently.", createdCount);
+        }
+    }
+
+    private void ensureResidentLink(User user, DemoAccountSpec spec) {
+        if (residentRepository.findByUserIdAndDeletedAtIsNull(user.getId()).isPresent()) {
+            return;
+        }
+        Optional<Resident> orphanByEmail = residentRepository.findFirstByEmailIgnoreCaseAndUserIsNullAndDeletedAtIsNull(spec.email());
+        if (orphanByEmail.isPresent()) {
+            Resident existing = orphanByEmail.get();
+            existing.setUser(user);
+            residentRepository.save(existing);
+            return;
+        }
+        if (residentRepository.findFirstByEmailIgnoreCaseAndDeletedAtIsNull(spec.email()).isPresent()
+                || residentRepository.findFirstByPhoneAndDeletedAtIsNull(spec.phone()).isPresent()) {
+            return;
+        }
+        residentRepository.save(Resident.builder()
+                .user(user)
+                .fullName(user.getFullName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
+                .status("ACTIVE")
+                .build());
+    }
+
+    private record DemoAccountSpec(String username, String fullName, String email, String phone, RoleCode roleCode) {}
 
     private void bootstrapAdminIfConfigured() {
         if (bootstrapAdminUsername == null || bootstrapAdminUsername.isBlank()
