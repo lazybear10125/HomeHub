@@ -1,7 +1,10 @@
 import axios from 'axios';
 
-const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
-const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
+const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').trim().replace(/\/+$/, '');
+const API_BASE_URL =
+  rawBaseUrl === '/api' || rawBaseUrl.endsWith('/api')
+    ? rawBaseUrl
+    : `${rawBaseUrl}/api`;
 
 let inMemoryAccessToken = null;
 let onUnauthorizedCallback = null;
