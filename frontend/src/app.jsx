@@ -7,6 +7,7 @@ import {
 import { ToastProvider } from "./contexts/toast-context";
 import { PortalLayout } from "./layouts/portal-layout";
 import { ProtectedRoute } from "./routes/protected-route";
+import { LoadingState } from "./components/ui";
 
 import { LoginPage } from "./pages/auth/login-page";
 import { RegisterPage } from "./pages/auth/register-page";
@@ -43,7 +44,13 @@ import { ResidentNotificationsPage } from "./pages/resident/resident-notificatio
 
 function RootRedirect() {
   const { user, loading, isAuthenticated } = useAuth();
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-ocean-surface">
+        <LoadingState message="Đang tải hệ thống..." />
+      </div>
+    );
+  }
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   return <Navigate to={getHomePathForUser(user)} replace />;
 }

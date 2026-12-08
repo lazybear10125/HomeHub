@@ -32,6 +32,9 @@ public class AuthController {
     @Value("${app.jwt.cookie-secure:false}")
     private boolean cookieSecure;
 
+    @Value("${app.jwt.cookie-same-site:Lax}")
+    private String cookieSameSite;
+
     @Value("${app.jwt.refresh-expiration-ms:604800000}")
     private long refreshExpirationMs;
 
@@ -122,7 +125,7 @@ public class AuthController {
                 .secure(cookieSecure)
                 .path("/api/auth")
                 .maxAge(maxAgeSeconds)
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
