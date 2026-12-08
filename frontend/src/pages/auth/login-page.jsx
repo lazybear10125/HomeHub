@@ -2,11 +2,10 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
-import { KeyRound, Lock, LogIn, User } from "lucide-react";
+import { Lock, LogIn, User } from "lucide-react";
 import { loginSchema } from "../../schemas/forms";
 import { useAuth, getHomePathForUser } from "../../contexts/auth-context";
 import { authAlert, authToast, mapAuthApiError } from "../../utils/swal";
-import { DEMO_ACCOUNTS } from "../../constants/demo-accounts";
 import { Checkbox } from "../../components/ui";
 import { AuthLayout } from "../../components/auth/auth-layout";
 import { AuthInput } from "../../components/auth/auth-input";
@@ -28,17 +27,11 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: { username: savedUsername, password: "" },
   });
-
-  const handleSelectDemoAccount = (account) => {
-    setValue("username", account.username, { shouldValidate: true, shouldDirty: true });
-    setValue("password", account.password, { shouldValidate: true, shouldDirty: true });
-  };
 
   const onSubmit = async (values) => {
     try {
@@ -129,35 +122,6 @@ export function LoginPage() {
           Đăng nhập
         </AuthButton>
       </form>
-
-      <div className="mt-5 rounded-xl border border-ocean-border/15 bg-ocean-surface/70 p-3.5">
-        <div className="flex items-center justify-between gap-2 mb-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-ocean-text">
-            <KeyRound className="h-3.5 w-3.5 text-ocean-primary" />
-            <span>Tài khoản trải nghiệm nhanh</span>
-          </div>
-          <span className="text-[11px] font-medium text-ocean-text/65">
-            Mật khẩu: <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-ocean-primary-strong border border-ocean-border/15">{DEMO_ACCOUNTS[0]?.password}</code>
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-          {DEMO_ACCOUNTS.map((account) => (
-            <button
-              key={account.username}
-              type="button"
-              onClick={() => handleSelectDemoAccount(account)}
-              className="flex items-center justify-between gap-2 rounded-lg border border-ocean-border/15 bg-white px-2.5 py-1.5 text-left text-xs hover:border-ocean-primary/45 hover:bg-ocean-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary transition-colors duration-fast"
-            >
-              <span className="font-semibold text-ocean-text truncate">
-                {account.username}
-              </span>
-              <span className="shrink-0 rounded bg-ocean-surface px-1.5 py-0.5 text-[10px] font-medium text-ocean-primary-strong">
-                {account.role}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
     </AuthLayout>
   );
 }
