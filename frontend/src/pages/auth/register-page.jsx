@@ -63,7 +63,7 @@ export function RegisterPage() {
       <AuthLayout
         showcase={<RegisterShowcase />}
         title="Đăng ký tài khoản"
-        subtitle="Tạo tài khoản cư dân mới để truy cập cổng dịch vụ HomeHub."
+        // subtitle="Tạo tài khoản cư dân mới để truy cập cổng dịch vụ HomeHub."
         footer={
           <p className="border-t border-ocean-border/10 pt-5 text-center text-xs text-ocean-text/60">
             Đã có tài khoản?{" "}

@@ -29,14 +29,10 @@ const HIGHLIGHTS = [
   {
     icon: Building2,
     title: "Căn hộ & Cư dân tập trung",
-    description:
-      "Quản lý tầng, căn hộ, lịch sử cư trú và phương tiện minh bạch.",
   },
   {
     icon: MessageSquareWarning,
     title: "Tiếp nhận & Xử lý phản ánh",
-    description:
-      "Phân công kỹ thuật viên, theo dõi tiến độ và nghiệm thu rõ ràng.",
   },
   {
     icon: PandaIcon,
@@ -60,13 +56,13 @@ export function LoginShowcase() {
             </div>
           </div>
         </div>
-        <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-ocean-surface">
+        {/* <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-ocean-surface">
           Apartment OS
-        </span>
+        </span> */}
       </div>
 
       <div className="my-8 space-y-6">
-        <div className="space-y-3">
+        {/* <div className="space-y-3">
           <h2 className="text-2xl font-semibold leading-snug text-white">
             Vận hành chung cư hiện đại, kết nối cư dân minh bạch.
           </h2>
@@ -74,7 +70,7 @@ export function LoginShowcase() {
             Nền tảng quản trị tập trung cho Ban quản lý, Kế toán, Kỹ thuật viên
             và Cư dân trên một hệ thống thống nhất.
           </p>
-        </div>
+        </div> */}
 
         <BuildingIllustration />
       </div>

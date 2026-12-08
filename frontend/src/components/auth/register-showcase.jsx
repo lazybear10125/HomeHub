@@ -29,14 +29,14 @@ const HIGHLIGHTS = [
   {
     icon: Building2,
     title: "Căn hộ & Cư dân tập trung",
-    description:
-      "Quản lý tầng, căn hộ, lịch sử cư trú và phương tiện minh bạch.",
+    // description:
+    //   "Quản lý tầng, căn hộ, lịch sử cư trú và phương tiện minh bạch.",
   },
   {
     icon: MessageSquareWarning,
     title: "Tiếp nhận & Xử lý phản ánh",
-    description:
-      "Phân công kỹ thuật viên, theo dõi tiến độ và nghiệm thu rõ ràng.",
+    // description:
+    //   "Phân công kỹ thuật viên, theo dõi tiến độ và nghiệm thu rõ ràng.",
   },
   {
     icon: PandaIcon,
@@ -60,13 +60,13 @@ export function RegisterShowcase() {
             </div>
           </div>
         </div>
-        <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-ocean-surface">
+        {/* <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-ocean-surface">
           Apartment OS
-        </span>
+        </span> */}
       </div>
 
       <div className="my-8 space-y-6">
-        <div className="space-y-3">
+        {/* <div className="space-y-3">
           <h2 className="text-2xl font-semibold leading-snug text-white">
             Tham gia cổng cư dân HomeHub chỉ trong vài bước.
           </h2>
@@ -74,7 +74,7 @@ export function RegisterShowcase() {
             Đăng ký tài khoản cư dân để theo dõi thông tin căn hộ, hóa đơn dịch
             vụ và gửi phản ánh trực tiếp tới Ban quản lý.
           </p>
-        </div>
+        </div> */}
 
         <BuildingIllustration />
       </div>

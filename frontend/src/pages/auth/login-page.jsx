@@ -60,7 +60,7 @@ export function LoginPage() {
     <AuthLayout
       showcase={<LoginShowcase />}
       title="Đăng nhập"
-      subtitle="Truy cập cổng quản trị, nghiệp vụ và dịch vụ cư dân."
+      // subtitle="Truy cập cổng quản trị, nghiệp vụ và dịch vụ cư dân."
       footer={
         <div className="border-t border-ocean-border/10 pt-5 space-y-2.5 text-center text-xs text-ocean-text/60">
           <p>Cần hỗ trợ tài khoản? Vui lòng liên hệ Ban quản lý tòa nhà.</p>
