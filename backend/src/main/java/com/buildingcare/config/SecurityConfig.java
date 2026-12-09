@@ -24,8 +24,11 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.net.URI;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Configuration
 @EnableWebSecurity
@@ -33,11 +36,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    private static final String OFFICIAL_VERCEL_ORIGIN = "https://home-hub-tiktok-ui.vercel.app";
+    private static final String OFFICIAL_VERCEL_PREVIEW_PATTERN = "https://home-hub-tiktok-ui-*.vercel.app";
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
 
-    @Value("${app.cors.allowed-origins:http://localhost:5173}")
+    @Value("${app.cors.allowed-origins:http://localhost:*,http://127.0.0.1:*}")
     private String allowedOrigins;
+
+    @Value("${app.frontend-url:}")
+    private String frontendUrl;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -63,6 +72,7 @@ public class SecurityConfig {
                                     ApiResponse.error("Bạn không có quyền truy cập tài nguyên này"));
                         }))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(
                                 "/api/auth/login",
                                 "/api/auth/register",
@@ -83,19 +93,75 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        List<String> origins = Arrays.stream(allowedOrigins.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .toList();
-        config.setAllowedOriginPatterns(origins);
+        Set<String> originPatterns = new LinkedHashSet<>();
+
+        Arrays.stream(allowedOrigins.split(","))
+                .map(SecurityConfig::normalizeOriginPattern)
+                .filter(SecurityConfig::isSafeOriginPattern)
+                .forEach(originPatterns::add);
+
+        String normalizedFrontend = normalizeOriginPattern(frontendUrl);
+        if (isSafeOriginPattern(normalizedFrontend)) {
+            originPatterns.add(normalizedFrontend);
+        }
+
+        // Always allow the official HomeHub Vercel frontend and local development origins
+        originPatterns.add(OFFICIAL_VERCEL_ORIGIN);
+        originPatterns.add(OFFICIAL_VERCEL_PREVIEW_PATTERN);
+        originPatterns.add("http://localhost:*");
+        originPatterns.add("http://127.0.0.1:*");
+
+        config.setAllowedOriginPatterns(List.copyOf(originPatterns));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
+        config.setAllowedHeaders(List.of(
+                "Authorization",
+                "Content-Type",
+                "Accept",
+                "Origin",
+                "X-Requested-With",
+                "Cache-Control",
+                "Pragma",
+                "Access-Control-Request-Method",
+                "Access-Control-Request-Headers"
+        ));
+        config.setExposedHeaders(List.of("Content-Disposition", "Content-Type", "Authorization"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    private static String normalizeOriginPattern(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.trim();
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1).trim();
+        }
+        return trimmed;
+    }
+
+    private static boolean isSafeOriginPattern(String pattern) {
+        if (pattern == null || pattern.isEmpty()) {
+            return false;
+        }
+        if ("*".equals(pattern) || "http://*".equalsIgnoreCase(pattern) || "https://*".equalsIgnoreCase(pattern)
+                || "https://*.vercel.app".equalsIgnoreCase(pattern)) {
+            return false;
+        }
+        try {
+            String probe = pattern.replace("*", "sub");
+            URI uri = URI.create(probe);
+            String scheme = uri.getScheme();
+            return ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                    && uri.getHost() != null
+                    && !uri.getHost().isBlank();
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     @Bean

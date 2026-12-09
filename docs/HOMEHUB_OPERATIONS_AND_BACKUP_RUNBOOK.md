@@ -12,7 +12,7 @@ Cấu hình bằng profile `prod` (hoặc `render`) trong `backend/render.yaml`:
 - `DATABASE_URL` / `DB_USERNAME` / `DB_PASSWORD`: chuỗi JDBC PostgreSQL Production.
 - `JWT_SECRET`: tối thiểu **32 bytes ngẫu nhiên** (`openssl rand -base64 48`). Ứng dụng sẽ từ chối khởi động nếu thiếu hoặc quá ngắn ở `prod`/`render`.
 - `APP_BOOTSTRAP_ADMIN_USERNAME`, `APP_BOOTSTRAP_ADMIN_PASSWORD` (tối thiểu 12 ký tự gồm hoa + thường + số), `APP_BOOTSTRAP_ADMIN_EMAIL`: chỉ tạo Admin đầu tiên nếu chưa có tài khoản `ADMIN` nào trong DB, **không bao giờ ghi đè** admin hiện có.
-- `CORS_ALLOWED_ORIGINS`: URL chính xác của Vercel Frontend (ví dụ `https://frontend-tiktok-ui.vercel.app`).
+- `CORS_ALLOWED_ORIGINS`: URL chính xác của Vercel Frontend (ví dụ `https://home-hub-tiktok-ui.vercel.app`).
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: lưu ảnh & tài liệu bền vững (Render local disk là ephemeral).
 - `AI_ENABLED=true`, `AI_API_KEY`: Google Gemini API key thực (xem Mục 4).
 - `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`: SMTP gửi link đặt lại mật khẩu / kích hoạt tài khoản cư dân (nếu chưa cấu hình SMTP, Admin vẫn có thể gửi link kích hoạt/reset trực tiếp qua hộp thoại sao chép liên kết).

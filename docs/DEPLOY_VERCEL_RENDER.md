@@ -24,8 +24,8 @@ Nếu tự tạo Web Service trên Render:
   - `JWT_SECRET=<chuoi-ngau-nhien-it-nhat-32-ky-tu>`
   - `JWT_COOKIE_SECURE=true`
   - `JWT_COOKIE_SAME_SITE=None`
-  - `CORS_ALLOWED_ORIGINS=https://frontend-tiktok-ui.vercel.app,https://*.vercel.app,http://localhost:5173`
-  - `FRONTEND_URL=https://frontend-tiktok-ui.vercel.app`
+  - `CORS_ALLOWED_ORIGINS=https://home-hub-tiktok-ui.vercel.app,https://home-hub-tiktok-ui-*.vercel.app,http://localhost:*,http://127.0.0.1:*`
+  - `FRONTEND_URL=https://home-hub-tiktok-ui.vercel.app`
   - `APP_SEED_ENABLED=true`
   - `APP_SEED_PASSWORD=1` (hoặc đổi mật khẩu mạnh hơn)
   - *(Nếu chạy `SPRING_PROFILES_ACTIVE=prod` và vẫn muốn tạo sẵn `DEMO_ACCOUNTS` an toàn mà không seed dữ liệu tòa nhà mẫu: đặt `APP_DEMO_ACCOUNTS_ENABLED=true` và `APP_DEMO_ACCOUNTS_PASSWORD=1`)*
@@ -34,8 +34,8 @@ Nếu tự tạo Web Service trên Render:
 
 ## 2. Kết nối Frontend trên Vercel tới Render Backend
 
-1. Trong **Vercel Dashboard → Project (`frontend-tiktok-ui`) → Settings → Environment Variables**, thêm:
-   - `VITE_API_BASE_URL=https://<ten-service>.onrender.com/api`
+1. Trong **Vercel Dashboard → Project (`home-hub-tiktok-ui`) → Settings → Environment Variables**, thêm:
+   - `VITE_API_BASE_URL=https://buildingcare-backend.onrender.com/api`
    - `VITE_APP_NAME=BuildingCare`
 2. Trong **Settings → Deployment Protection**, tắt **Vercel Authentication** nếu muốn người dùng công khai vào trực tiếp không cần đăng nhập Vercel.
 3. Vào **Deployments → Redeploy** để Vite đóng gói lại với `VITE_API_BASE_URL` mới.
@@ -53,7 +53,7 @@ Nếu tự tạo Web Service trên Render:
   - `user_roles` phải có bản ghi nối tới `roles` (`code = 'ADMIN'`).
 - **Kiểm tra Cookie & CORS cross-domain (Vercel ↔ Render):**
   - `JWT_COOKIE_SECURE=true` và `JWT_COOKIE_SAME_SITE=None`
-  - `CORS_ALLOWED_ORIGINS` phải chứa đúng origin Vercel (VD: `https://frontend-tiktok-ui.vercel.app,https://*.vercel.app`).
+  - `CORS_ALLOWED_ORIGINS` phải chứa đúng origin Vercel (VD: `https://home-hub-tiktok-ui.vercel.app,https://home-hub-tiktok-ui-*.vercel.app`).
 
 ## 4. Triển khai HomeHub AI Smart Complaint Assistant (Render + PostgreSQL)
 

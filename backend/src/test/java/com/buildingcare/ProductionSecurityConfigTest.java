@@ -30,7 +30,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.List;
 import java.util.Map;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -243,5 +246,91 @@ class ProductionSecurityConfigTest {
             }
         };
         assertFalse(jwtService.isTokenValid(token, disabledDetails));
+    }
+
+    @Test
+    @DisplayName("CORS allows official Vercel Production domain & localhost, handles preflight OPTIONS without JWT, and blocks arbitrary domains")
+    void corsAllowsVercelProductionAndLocalhostAndBlocksArbitraryOrigins() throws Exception {
+        String vercelOrigin = "https://home-hub-tiktok-ui.vercel.app";
+
+        // 1. Preflight OPTIONS for /api/auth/login from Vercel Production
+        mockMvc.perform(options("/api/auth/login")
+                        .header("Origin", vercelOrigin)
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
+                .andExpect(header().string("Access-Control-Allow-Methods", containsString("POST")))
+                .andExpect(header().string("Access-Control-Allow-Headers", containsString("content-type")));
+
+        // 2. Preflight OPTIONS for protected endpoint with Authorization header
+        mockMvc.perform(options("/api/auth/me")
+                        .header("Origin", vercelOrigin)
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
+                .andExpect(header().string("Access-Control-Allow-Headers", containsString("authorization")));
+
+        // 3. Localhost dev origin still allowed
+        mockMvc.perform(options("/api/auth/login")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+
+        // 4. Arbitrary third-party origin is rejected (403 Invalid CORS request, no ACAO header)
+        mockMvc.perform(options("/api/auth/login")
+                        .header("Origin", "https://evil-attacker.vercel.app")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+
+        // 5. Actual POST /api/auth/login -> refresh -> me -> logout from Vercel Origin
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+                        .header("Origin", vercelOrigin)
+                        .header("X-Forwarded-Proto", "https")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "prodadmin",
+                                "password", "ProdAdminPass123"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
+                .andReturn();
+
+        String token = objectMapper.readTree(loginResult.getResponse().getContentAsString())
+                .path("data").path("accessToken").asText();
+        Cookie refreshCookie = loginResult.getResponse().getCookie("bc_refresh_token");
+        assertNotNull(refreshCookie);
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Origin", vercelOrigin)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .header("Origin", vercelOrigin)
+                        .header("X-Forwarded-Proto", "https")
+                        .cookie(refreshCookie))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .header("Origin", vercelOrigin)
+                        .header("X-Forwarded-Proto", "https")
+                        .cookie(refreshCookie))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
     }
 }
