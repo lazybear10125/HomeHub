@@ -68,6 +68,42 @@ public class GeminiLlmClient implements LlmProviderClient {
     }
 
     @Override
+    public ConnectionCheckResult verifyConnection() {
+        String primary = safeTrim(aiProperties.getModel());
+        String fallback = safeTrim(aiProperties.getFallbackModel());
+        if (!aiProperties.isEnabled()) {
+            return new ConnectionCheckResult(false, false, primary, fallback, 0L,
+                    "Dịch vụ AI đang tắt (AI_ENABLED=false)");
+        }
+        if (safeTrim(aiProperties.getApiKey()).isEmpty()) {
+            return new ConnectionCheckResult(false, false, primary, fallback, 0L, NOT_CONFIGURED_MESSAGE);
+        }
+        if (!isConfigured()) {
+            return new ConnectionCheckResult(false, false, primary, fallback, 0L,
+                    "Thiếu cấu hình provider/model/baseUrl cho Google Gemini");
+        }
+
+        long startNs = System.nanoTime();
+        try {
+            LlmPrompt pingPrompt = new LlmPrompt(
+                    "Return JSON with field ok=true.",
+                    List.of(new LlmTurn("user", "ping")),
+                    Map.of("type", "OBJECT", "properties", Map.of("ok", Map.of("type", "BOOLEAN")), "required", List.of("ok"))
+            );
+            generateStructuredJson(pingPrompt);
+            long latencyMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
+            return new ConnectionCheckResult(true, true, primary, fallback, latencyMs,
+                    "Kết nối Google Gemini API thành công (" + primary + ")");
+        } catch (ServiceUnavailableException ex) {
+            long latencyMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
+            return new ConnectionCheckResult(true, false, primary, fallback, latencyMs, ex.getMessage());
+        } catch (Exception ex) {
+            long latencyMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
+            return new ConnectionCheckResult(true, false, primary, fallback, latencyMs, UNAVAILABLE_MESSAGE);
+        }
+    }
+
+    @Override
     public String generateStructuredJson(LlmPrompt prompt) {
         if (!isConfigured()) {
             throw new ServiceUnavailableException(NOT_CONFIGURED_MESSAGE);

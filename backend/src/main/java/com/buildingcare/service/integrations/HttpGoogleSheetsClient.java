@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -34,6 +35,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public class HttpGoogleSheetsClient implements GoogleSheetsClient {
 
     private static final String SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
+    private static final String DRIVE_METADATA_SCOPE = "https://www.googleapis.com/auth/drive.metadata.readonly";
+    private static final String DRIVE_FILES_API = "https://www.googleapis.com/drive/v3/files";
+    private static final List<String> RENDER_SECRET_FALLBACK_PATHS = List.of(
+            "/etc/secrets/google-service-account.json",
+            "/etc/secrets/GOOGLE_SERVICE_ACCOUNT_JSON",
+            "/etc/secrets/service-account.json"
+    );
 
     private final GoogleSheetsProperties properties;
     private final ObjectMapper objectMapper;
@@ -76,7 +84,17 @@ public class HttpGoogleSheetsClient implements GoogleSheetsClient {
         if (appCreds == null || appCreds.isBlank()) {
             appCreds = System.getenv("GOOGLE_APPLICATION_CREDENTIALS");
         }
-        return readJsonOrFile(appCreds);
+        String fromPath = readJsonOrFile(appCreds);
+        if (fromPath != null) {
+            return fromPath;
+        }
+        for (String fallbackPath : RENDER_SECRET_FALLBACK_PATHS) {
+            String candidate = readJsonOrFile(fallbackPath);
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private String readJsonOrFile(String raw) {
@@ -84,15 +102,32 @@ public class HttpGoogleSheetsClient implements GoogleSheetsClient {
             return null;
         }
         String trimmed = raw.trim();
+        if ((trimmed.startsWith("\"") && trimmed.endsWith("\""))
+                || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+            trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
+        }
         if (trimmed.startsWith("{")) {
             return trimmed;
         }
         try {
             Path p = Path.of(trimmed);
             if (Files.isRegularFile(p) && Files.isReadable(p)) {
-                return Files.readString(p, StandardCharsets.UTF_8).trim();
+                String content = Files.readString(p, StandardCharsets.UTF_8).trim();
+                if (content.startsWith("{")) {
+                    return content;
+                }
             }
         } catch (Exception ignored) {
+        }
+        // Support base64-encoded service account JSON (common in cloud env var dashboards)
+        if (!trimmed.contains(" ") && !trimmed.contains("/") && !trimmed.contains("\\") && trimmed.length() > 64) {
+            try {
+                String decoded = new String(Base64.getDecoder().decode(trimmed), StandardCharsets.UTF_8).trim();
+                if (decoded.startsWith("{")) {
+                    return decoded;
+                }
+            } catch (IllegalArgumentException ignored) {
+            }
         }
         return null;
     }
@@ -124,6 +159,46 @@ public class HttpGoogleSheetsClient implements GoogleSheetsClient {
         SpreadsheetMetadata meta = new SpreadsheetMetadata(sid, title, sheetTitles);
         metadataCache.put(sid, new CachedMeta(meta, Instant.now().plusSeconds(30)));
         return meta;
+    }
+
+    @Override
+    public DriveAccessCheck checkDriveEditorAccess(String spreadsheetId) {
+        String sid = requireSpreadsheetId(spreadsheetId);
+        String token = getAccessToken();
+        String url = DRIVE_FILES_API + "/" + encodePath(sid)
+                + "?fields=id,name,capabilities(canEdit,canReadRevisions)&supportsAllDrives=true";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        try {
+            ResponseEntity<String> resp = buildRestTemplate().exchange(
+                    URI.create(url), HttpMethod.GET, new HttpEntity<>(headers), String.class);
+            JsonNode root = objectMapper.readTree(resp.getBody() != null ? resp.getBody() : "{}");
+            boolean canEdit = root.path("capabilities").path("canEdit").asBoolean(false);
+            String detail = canEdit
+                    ? "Google Drive API xác nhận quyền Editor (canEdit=true)"
+                    : "Service Account chỉ có quyền Xem trên Google Drive (canEdit=false). Hãy cấp quyền Editor.";
+            return new DriveAccessCheck(true, canEdit, detail);
+        } catch (HttpStatusCodeException ex) {
+            int status = ex.getStatusCode().value();
+            String body = ex.getResponseBodyAsString() != null ? ex.getResponseBodyAsString() : "";
+            if (status == 403 && (body.contains("accessNotConfigured") || body.contains("Drive API has not been used"))) {
+                return new DriveAccessCheck(false, true,
+                        "Google Drive API chưa bật trên Google Cloud Console; kết nối Google Sheets API hoạt động bình thường.");
+            }
+            if (status == 403) {
+                return new DriveAccessCheck(true, false,
+                        "Google Drive API từ chối quyền truy cập (403). Vui lòng kiểm tra chia sẻ quyền Editor.");
+            }
+            if (status == 404) {
+                throw new ServiceUnavailableException(
+                        "Không tìm thấy Spreadsheet trên Google Drive (404). Kiểm tra GOOGLE_SHEETS_SPREADSHEET_ID.");
+            }
+            return new DriveAccessCheck(false, true, "Không thể kiểm tra Google Drive API (HTTP " + status + ")");
+        } catch (ServiceUnavailableException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            return new DriveAccessCheck(false, true, "Không thể kiểm tra Google Drive API: " + ex.getMessage());
+        }
     }
 
     @Override
@@ -286,7 +361,10 @@ public class HttpGoogleSheetsClient implements GoogleSheetsClient {
     }
 
     protected RestTemplate buildRestTemplate() {
-        return new RestTemplate();
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(10_000);
+        factory.setReadTimeout(25_000);
+        return new RestTemplate(factory);
     }
 
     private JsonNode exchangeJson(String url, HttpMethod method, Object body) {
@@ -373,7 +451,7 @@ public class HttpGoogleSheetsClient implements GoogleSheetsClient {
             String headerB64 = base64Url(objectMapper.writeValueAsBytes(Map.of("alg", "RS256", "typ", "JWT")));
             String claimB64 = base64Url(objectMapper.writeValueAsBytes(Map.of(
                     "iss", clientEmail,
-                    "scope", SHEETS_SCOPE,
+                    "scope", SHEETS_SCOPE + " " + DRIVE_METADATA_SCOPE,
                     "aud", tokenUri,
                     "iat", iat,
                     "exp", exp

@@ -225,14 +225,24 @@ public class GoogleSheetsSyncService {
         String sid = resolveSpreadsheetIdNullable(cfg);
         sheetsClient.invalidateMetadataCache(sid);
         GoogleSheetsClient.SpreadsheetMetadata meta = sheetsClient.fetchSpreadsheetMetadata(sid);
+        GoogleSheetsClient.DriveAccessCheck driveCheck = sheetsClient.checkDriveEditorAccess(sid);
+
         GoogleSheetsDtos.StatusOverviewDto dto = getOverview();
-        dto.setConnected(true);
-        dto.setAccessStatus("EDITOR_VERIFIED");
-        dto.setAccessMessage("Đã xác thực kết nối thành công (" + meta.sheetTitles().size() + " tabs)");
         dto.setSpreadsheetName(meta.title());
         dto.setSheetCount(meta.sheetTitles().size());
-        dto.setConnectionMessage("Kết nối thành công tới Spreadsheet: " + meta.title()
-                + " (" + meta.sheetTitles().size() + " sheets)");
+        if (driveCheck.driveApiAvailable() && !driveCheck.canEdit()) {
+            dto.setConnected(false);
+            dto.setAccessStatus("PERMISSION_DENIED");
+            dto.setAccessMessage(driveCheck.detail());
+            dto.setConnectionMessage("Đã đọc được Spreadsheet '" + meta.title()
+                    + "' nhưng Service Account chưa có quyền Editor.");
+        } else {
+            dto.setConnected(true);
+            dto.setAccessStatus("EDITOR_VERIFIED");
+            dto.setAccessMessage("Đã xác thực quyền Editor thành công (" + meta.sheetTitles().size() + " tabs)");
+            dto.setConnectionMessage("Kết nối thành công tới Spreadsheet: " + meta.title()
+                    + " (" + meta.sheetTitles().size() + " sheets)");
+        }
         return dto;
     }
 

@@ -230,6 +230,29 @@ class GeminiLlmClientTest {
         assertFalse(badReqEx.getMessage().contains("real-secret-gemini-key-xyz"));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void verifyConnectionNeverLeaksKeyAndHandlesMissingAndValidKey() throws Exception {
+        properties.setApiKey("");
+        LlmProviderClient.ConnectionCheckResult missing = client.verifyConnection();
+        assertFalse(missing.configured());
+        assertFalse(missing.connected());
+        assertTrue(missing.message().contains("GEMINI_API_KEY"));
+
+        properties.setApiKey("real-secret-gemini-key-xyz");
+        HttpResponse<String> okResp = mock(HttpResponse.class);
+        when(okResp.statusCode()).thenReturn(200);
+        when(okResp.body()).thenReturn("""
+                {"candidates":[{"content":{"parts":[{"text":"{\\"ok\\":true}"}]}}]}
+                """);
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(okResp);
+
+        LlmProviderClient.ConnectionCheckResult ok = client.verifyConnection();
+        assertTrue(ok.configured());
+        assertTrue(ok.connected());
+        assertFalse(ok.message().contains("real-secret-gemini-key-xyz"));
+    }
+
     private LlmProviderClient.LlmPrompt samplePrompt() {
         return new LlmProviderClient.LlmPrompt(
                 "System",

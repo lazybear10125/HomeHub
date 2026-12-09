@@ -70,3 +70,16 @@ Nếu tự tạo Web Service trên Render:
    - `GEMINI_FALLBACK_MODEL=gemini-2.5-flash-lite`
    - `AI_TIMEOUT_MS=20000`, `AI_MAX_RETRIES=1`, `AI_RATE_LIMIT_MAX_REQUESTS=20`, `AI_RATE_LIMIT_WINDOW_SECONDS=60`
 3. **Frontend trên Vercel:** không thêm bất kỳ biến `VITE_*` nào liên quan tới `GEMINI_API_KEY` hay `AI_API_KEY`. Redeploy nếu có thay đổi code Frontend để cập nhật các route `/resident/ai-assistant`, `/resident/complaints/ai-assistant`, `/admin/ai-assistant`, `/accountant/ai-assistant`, `/technician/ai-assistant`.
+
+## 5. Triển khai Google Sheets & Google Drive API trên Render
+
+1. **Google Cloud Console (project `homehub-517202`):**
+   - Bật **Google Sheets API** và **Google Drive API**.
+   - Chia sẻ Google Spreadsheet (`GOOGLE_SHEETS_SPREADSHEET_ID`) với quyền **Editor** cho email Service Account (`client_email` trong file JSON).
+2. **Cấu hình bảo mật trên Render (`buildingcare-backend`) — tuyệt đối không commit JSON lên GitHub/Vercel:**
+   - **Cách khuyên dùng (Secret File):** Trong Render Service → **Secret Files**, tạo file `/etc/secrets/google-service-account.json` chứa nội dung JSON của Service Account, và đặt `GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/google-service-account.json`.
+   - **Hoặc qua Environment Variable:** đặt `GOOGLE_SERVICE_ACCOUNT_JSON` (nội dung JSON 1 dòng hoặc chuỗi base64 của file JSON).
+   - Đặt `GOOGLE_SHEETS_ENABLED=true` và `GOOGLE_SHEETS_SPREADSHEET_ID=<spreadsheet_id>`.
+3. **Kiểm tra sau deploy (chỉ ADMIN):**
+   - `GET /api/integrations/status` → kiểm tra trạng thái cấu hình an toàn (không lộ API Key/Private Key).
+   - `POST /api/integrations/test-all` → kiểm tra kết nối thật tới Gemini API, Google Sheets API và quyền Editor qua Google Drive API.

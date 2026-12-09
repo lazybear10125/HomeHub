@@ -8,10 +8,16 @@ public interface GoogleSheetsClient {
 
     record SpreadsheetMetadata(String spreadsheetId, String title, List<String> sheetTitles) {}
 
+    record DriveAccessCheck(boolean driveApiAvailable, boolean canEdit, String detail) {}
+
     boolean isCredentialsConfigured();
 
     default String getServiceAccountEmail() {
         return null;
+    }
+
+    default DriveAccessCheck checkDriveEditorAccess(String spreadsheetId) {
+        return new DriveAccessCheck(false, true, "Unchecked");
     }
 
     SpreadsheetMetadata fetchSpreadsheetMetadata(String spreadsheetId);

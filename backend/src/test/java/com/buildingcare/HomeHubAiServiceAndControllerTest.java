@@ -324,6 +324,37 @@ class HomeHubAiServiceAndControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    @DisplayName("Integration diagnostics /status and /test-all enforce ADMIN role, never throw 500 when unconfigured, and never expose secrets")
+    void integrationStatusAndTestAllAreAdminOnlyAndSafeWhenUnconfigured() throws Exception {
+        mockMvc.perform(get("/api/integrations/status")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/integrations/status")
+                        .header("Authorization", "Bearer " + tokenFor(resident1User)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/integrations/test-all")
+                        .header("Authorization", "Bearer " + tokenFor(managerUser)))
+                .andExpect(status().isForbidden());
+
+        when(llmProviderClient.isConfigured()).thenReturn(false);
+        when(llmProviderClient.verifyConnection()).thenReturn(
+                new LlmProviderClient.ConnectionCheckResult(false, false, "gemini-2.5-flash", "gemini-2.5-flash-lite", 0L,
+                        "Thiếu GEMINI_API_KEY"));
+
+        String adminToken = tokenFor(adminUser);
+        mockMvc.perform(get("/api/integrations/status")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.gemini.configured").value(false))
+                .andExpect(jsonPath("$.data.googleSheets.credentialsConfigured").value(false));
+
+        mockMvc.perform(post("/api/integrations/test-all")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.gemini.connected").value(false))
+                .andExpect(jsonPath("$.data.googleSheets.connected").value(false))
+                .andExpect(jsonPath("$.data.allHealthy").value(false));
+    }
+
     private User createUser(String username, RoleCode roleCode, String phone) {
         Role role = roleRepository.findByCode(roleCode)
                 .orElseGet(() -> roleRepository.save(Role.builder().code(roleCode).name(roleCode.name()).build()));
