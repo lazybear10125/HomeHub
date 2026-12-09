@@ -493,11 +493,8 @@ export function InvoicesPage({ residentMode = false }) {
             {detailInvoice.remainingAmount > 0 && detailInvoice.paymentAccount && (
               <div className="rounded-lg border border-ocean-primary/30 bg-ocean-surface-muted/60 p-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
                 <div className="space-y-1">
-                  <div className="font-semibold text-ocean-primary-strong">Thông tin chuyển khoản ngân hàng</div>
-                  <div>Ngân hàng: <strong>{detailInvoice.paymentAccount.bankName} ({detailInvoice.paymentAccount.bankCode})</strong></div>
-                  <div>Số tài khoản: <strong>{detailInvoice.paymentAccount.accountNumber}</strong></div>
-                  <div>Chủ tài khoản: <strong>{detailInvoice.paymentAccount.accountHolder}</strong></div>
-                  <div>Nội dung CK: <strong className="text-ocean-primary-strong">{detailInvoice.transferContent}</strong></div>
+                  <div className="font-semibold text-ocean-primary-strong">Thông tin chuyển khoản</div>
+                  <div>Số tài khoản (STK): <strong className="text-base">{detailInvoice.paymentAccount.accountNumber}</strong></div>
                 </div>
                 <img
                   src={buildPaymentQrUrl(

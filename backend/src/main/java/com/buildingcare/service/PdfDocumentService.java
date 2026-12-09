@@ -264,10 +264,8 @@ public class PdfDocumentService {
                 PdfPCell payCell = new PdfPCell();
                 payCell.setBorderColor(BRAND_TEAL);
                 payCell.setPadding(8f);
-                payCell.addElement(new Paragraph("HƯỚNG DẪN THANH TOÁN CHUYỂN KHOẢN", fH2));
-                payCell.addElement(new Paragraph("Ngân hàng: " + safe(acc.getBankName()) + " (" + safe(acc.getBankCode()) + ")", fReg));
-                payCell.addElement(new Paragraph("Số tài khoản: " + safe(acc.getAccountNumber()) + " — Chủ TK: " + safe(acc.getAccountHolder()), fBold));
-                payCell.addElement(new Paragraph("Nội dung chuyển khoản: " + safe(dto.getTransferContent()), fBold));
+                payCell.addElement(new Paragraph("THÔNG TIN CHUYỂN KHOẢN", fH2));
+                payCell.addElement(new Paragraph("Số tài khoản (STK): " + safe(acc.getAccountNumber()), fBold));
                 payBox.addCell(payCell);
                 doc.add(payBox);
             }
@@ -474,13 +472,10 @@ public class PdfDocumentService {
             g.drawRoundRect(padX, y, tableW, 124, 10, 10);
             g.setColor(BRAND_DARK);
             g.setFont(fBold);
-            g.drawString("HƯỚNG DẪN CHUYỂN KHOẢN NGÂN HÀNG", padX + 20, y + 32);
+            g.drawString("THÔNG TIN CHUYỂN KHOẢN", padX + 20, y + 32);
             g.setColor(TEXT_MAIN);
-            g.setFont(fReg);
-            g.drawString("Ngân hàng: " + safe(acc.getBankName()) + " (" + safe(acc.getBankCode()) + ")", padX + 20, y + 62);
             g.setFont(fBold);
-            g.drawString("STK: " + safe(acc.getAccountNumber()) + " · Chủ TK: " + safe(acc.getAccountHolder()), padX + 20, y + 90);
-            g.drawString("Nội dung CK: " + safe(dto.getTransferContent()), padX + 20, y + 114);
+            g.drawString("Số tài khoản (STK): " + safe(acc.getAccountNumber()), padX + 20, y + 72);
             y += 150;
         }
 

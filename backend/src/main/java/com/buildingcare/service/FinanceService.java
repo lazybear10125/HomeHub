@@ -683,10 +683,20 @@ public class FinanceService {
                 ? paymentAccountRepository.findById(id)
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản ngân hàng"))
                 : new PaymentAccount();
-        acc.setBankName(req.getBankName().trim());
-        acc.setBankCode(req.getBankCode().trim().toUpperCase());
+        String bankName = (req.getBankName() != null && !req.getBankName().isBlank())
+                ? req.getBankName().trim()
+                : (acc.getBankName() != null && !acc.getBankName().isBlank() ? acc.getBankName() : "Ngân hàng");
+        String bankCode = (req.getBankCode() != null && !req.getBankCode().isBlank())
+                ? req.getBankCode().trim().toUpperCase()
+                : (acc.getBankCode() != null && !acc.getBankCode().isBlank() ? acc.getBankCode() : "BANK");
+        String accountHolder = (req.getAccountHolder() != null && !req.getAccountHolder().isBlank())
+                ? req.getAccountHolder().trim().toUpperCase()
+                : (acc.getAccountHolder() != null && !acc.getAccountHolder().isBlank() ? acc.getAccountHolder() : "HOMEHUB");
+
+        acc.setBankName(bankName);
+        acc.setBankCode(bankCode);
         acc.setAccountNumber(req.getAccountNumber().trim());
-        acc.setAccountHolder(req.getAccountHolder().trim().toUpperCase());
+        acc.setAccountHolder(accountHolder);
         String qrUrl = (req.getQrTemplateUrl() == null || req.getQrTemplateUrl().isBlank())
                 ? "/img/QR.jpg"
                 : req.getQrTemplateUrl().trim();

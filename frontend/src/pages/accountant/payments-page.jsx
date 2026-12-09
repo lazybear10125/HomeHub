@@ -142,6 +142,10 @@ export function PaymentsPage() {
     e.preventDefault();
     const payload = {
       ...bankForm,
+      bankName: (bankForm.bankName || "").trim() || "Ngân hàng",
+      bankCode: (bankForm.bankCode || "").trim() || "BANK",
+      accountHolder: (bankForm.accountHolder || "").trim() || "HOMEHUB",
+      accountNumber: (bankForm.accountNumber || "").trim(),
       qrTemplateUrl: DEFAULT_QR_TEMPLATE_URL,
     };
     try {
@@ -329,49 +333,23 @@ export function PaymentsPage() {
         title="Tài khoản ngân hàng nhận tiền"
       >
         <form onSubmit={handleSaveBank} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Tên ngân hàng"
-              required
-              value={bankForm.bankName}
-              onChange={(e) =>
-                setBankForm({ ...bankForm, bankName: e.target.value })
-              }
-            />
-            <Input
-              label="Mã ngân hàng (VCB, TCB...)"
-              required
-              value={bankForm.bankCode}
-              onChange={(e) =>
-                setBankForm({ ...bankForm, bankCode: e.target.value })
-              }
-            />
-          </div>
           <Input
-            label="Số tài khoản"
+            label="Số tài khoản (STK)"
             required
+            placeholder="Nhập số tài khoản nhận tiền"
             value={bankForm.accountNumber}
             onChange={(e) =>
               setBankForm({ ...bankForm, accountNumber: e.target.value })
             }
           />
-          <Input
-            label="Chủ tài khoản"
-            required
-            value={bankForm.accountHolder}
-            onChange={(e) =>
-              setBankForm({ ...bankForm, accountHolder: e.target.value })
-            }
-          />
-          <div className="rounded-lg border border-ocean-border/15 bg-ocean-surface/60 p-3 flex flex-col sm:flex-row items-center gap-4">
+          <div className="rounded-lg border border-ocean-border/15 bg-ocean-surface/60 p-4 flex flex-col items-center gap-2 text-center">
             <img
               src={resolveQrTemplateUrl(DEFAULT_QR_TEMPLATE_URL)}
-              alt="Ảnh QR thanh toán mặc định"
-              className="w-32 h-32 rounded-lg border border-ocean-border/20 bg-white object-contain p-1 shrink-0"
+              alt="Mã QR thanh toán mặc định"
+              className="w-40 h-40 rounded-lg border border-ocean-border/20 bg-white object-contain p-1"
             />
-            <div className="text-xs text-ocean-text/75 space-y-1">
-              <div className="font-semibold text-ocean-text">Ảnh QR thanh toán mặc định</div>
-              <p>Hệ thống tự động sử dụng ảnh QR mặc định (<code className="font-mono">{DEFAULT_QR_TEMPLATE_URL}</code>) khi hiển thị hướng dẫn chuyển khoản trên hóa đơn.</p>
+            <div className="text-xs font-medium text-ocean-text/80">
+              Mã QR thanh toán mặc định
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">

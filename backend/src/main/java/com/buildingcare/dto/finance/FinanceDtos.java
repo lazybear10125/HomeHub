@@ -146,13 +146,10 @@ public final class FinanceDtos {
 
     @Data
     public static class PaymentAccountRequest {
-        @NotBlank
         private String bankName;
-        @NotBlank
         private String bankCode;
-        @NotBlank
+        @NotBlank(message = "Số tài khoản không được để trống")
         private String accountNumber;
-        @NotBlank
         private String accountHolder;
         private String qrTemplateUrl;
         private Boolean active;

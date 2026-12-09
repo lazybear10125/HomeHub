@@ -174,22 +174,15 @@ export function InvoicePrintPreview({
         {invoice.paymentAccount && invoice.remainingAmount > 0 && invoice.status !== 'CANCELLED' && (
           <div className="invoice-print-keep rounded-lg border border-ocean-primary/35 bg-slate-50/70 p-4 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="space-y-1 text-xs sm:text-sm">
-              <div className="font-bold text-ocean-primary-strong">THÔNG TIN CHUYỂN KHOẢN NGÂN HÀNG</div>
+              <div className="font-bold text-ocean-primary-strong">THÔNG TIN CHUYỂN KHOẢN</div>
               <div>
-                Ngân hàng: <strong>{invoice.paymentAccount.bankName} ({invoice.paymentAccount.bankCode})</strong>
-              </div>
-              <div>
-                Số tài khoản: <strong>{invoice.paymentAccount.accountNumber}</strong> · Chủ TK:{' '}
-                <strong>{invoice.paymentAccount.accountHolder}</strong>
-              </div>
-              <div>
-                Nội dung CK: <strong className="text-ocean-primary-strong">{invoice.transferContent}</strong>
+                Số tài khoản (STK): <strong className="text-base">{invoice.paymentAccount.accountNumber}</strong>
               </div>
             </div>
             {qrSrc && (
               <img
                 src={qrSrc}
-                alt="QR thanh toán VietQR"
+                alt="QR thanh toán"
                 className="h-28 w-28 rounded-lg border border-ocean-primary/25 bg-white object-contain shrink-0"
               />
             )}
