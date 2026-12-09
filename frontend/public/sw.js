@@ -1,4 +1,4 @@
-const CACHE_NAME = 'homehub-shell-v1';
+const CACHE_NAME = 'homehub-shell-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -34,6 +34,9 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request))
+      .catch(async () => {
+        const cached = await caches.match(request);
+        return cached || Response.error();
+      })
   );
 });

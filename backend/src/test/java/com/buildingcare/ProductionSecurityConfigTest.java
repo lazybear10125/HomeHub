@@ -251,28 +251,33 @@ class ProductionSecurityConfigTest {
     @Test
     @DisplayName("CORS allows official Vercel Production domain & localhost, handles preflight OPTIONS without JWT, and blocks arbitrary domains")
     void corsAllowsVercelProductionAndLocalhostAndBlocksArbitraryOrigins() throws Exception {
-        String vercelOrigin = "https://home-hub-tiktok-ui.vercel.app";
+        for (String vercelOrigin : List.of(
+                "https://frontend-tiktok-ui.vercel.app",
+                "https://home-hub-tiktok-ui.vercel.app")) {
 
-        // 1. Preflight OPTIONS for /api/auth/login from Vercel Production
-        mockMvc.perform(options("/api/auth/login")
-                        .header("Origin", vercelOrigin)
-                        .header("Access-Control-Request-Method", "POST")
-                        .header("Access-Control-Request-Headers", "content-type"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
-                .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
-                .andExpect(header().string("Access-Control-Allow-Methods", containsString("POST")))
-                .andExpect(header().string("Access-Control-Allow-Headers", containsString("content-type")));
+            // 1. Preflight OPTIONS for /api/auth/login from Vercel Production
+            mockMvc.perform(options("/api/auth/login")
+                            .header("Origin", vercelOrigin)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "content-type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                    .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
+                    .andExpect(header().string("Access-Control-Allow-Methods", containsString("POST")))
+                    .andExpect(header().string("Access-Control-Allow-Headers", containsString("content-type")));
 
-        // 2. Preflight OPTIONS for protected endpoint with Authorization header
-        mockMvc.perform(options("/api/auth/me")
-                        .header("Origin", vercelOrigin)
-                        .header("Access-Control-Request-Method", "GET")
-                        .header("Access-Control-Request-Headers", "authorization,content-type"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
-                .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
-                .andExpect(header().string("Access-Control-Allow-Headers", containsString("authorization")));
+            // 2. Preflight OPTIONS for protected endpoint with Authorization header
+            mockMvc.perform(options("/api/auth/me")
+                            .header("Origin", vercelOrigin)
+                            .header("Access-Control-Request-Method", "GET")
+                            .header("Access-Control-Request-Headers", "authorization,content-type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
+                    .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
+                    .andExpect(header().string("Access-Control-Allow-Headers", containsString("authorization")));
+        }
+
+        String vercelOrigin = "https://frontend-tiktok-ui.vercel.app";
 
         // 3. Localhost dev origin still allowed
         mockMvc.perform(options("/api/auth/login")

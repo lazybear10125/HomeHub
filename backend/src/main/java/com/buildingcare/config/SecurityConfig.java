@@ -36,8 +36,12 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private static final String OFFICIAL_VERCEL_ORIGIN = "https://home-hub-tiktok-ui.vercel.app";
-    private static final String OFFICIAL_VERCEL_PREVIEW_PATTERN = "https://home-hub-tiktok-ui-*.vercel.app";
+    private static final List<String> OFFICIAL_VERCEL_ORIGINS = List.of(
+            "https://frontend-tiktok-ui.vercel.app",
+            "https://frontend-tiktok-ui-*.vercel.app",
+            "https://home-hub-tiktok-ui.vercel.app",
+            "https://home-hub-tiktok-ui-*.vercel.app"
+    );
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
@@ -105,9 +109,8 @@ public class SecurityConfig {
             originPatterns.add(normalizedFrontend);
         }
 
-        // Always allow the official HomeHub Vercel frontend and local development origins
-        originPatterns.add(OFFICIAL_VERCEL_ORIGIN);
-        originPatterns.add(OFFICIAL_VERCEL_PREVIEW_PATTERN);
+        // Always allow the official HomeHub Vercel frontends and local development origins
+        originPatterns.addAll(OFFICIAL_VERCEL_ORIGINS);
         originPatterns.add("http://localhost:*");
         originPatterns.add("http://127.0.0.1:*");
 

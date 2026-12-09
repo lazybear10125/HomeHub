@@ -4,9 +4,18 @@ export function resolveMediaUrl(url) {
   if (/^(https?:|data:|blob:)/i.test(trimmed)) {
     return trimmed;
   }
-  let rawApiBase = (import.meta.env.VITE_API_BASE_URL || '/api').trim().replace(/\/+$/, '');
+  const env = import.meta?.env || {};
+  let rawApiBase = (env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
   if (rawApiBase && !rawApiBase.startsWith('/') && !/^https?:\/\//i.test(rawApiBase)) {
     rawApiBase = `https://${rawApiBase}`;
+  }
+  if (
+    env.PROD &&
+    typeof window !== 'undefined' &&
+    !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname) &&
+    (!rawApiBase || rawApiBase === '/api' || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(rawApiBase))
+  ) {
+    rawApiBase = 'https://buildingcare-backend.onrender.com/api';
   }
   if (/^https?:/i.test(rawApiBase)) {
     const backendOrigin = rawApiBase.replace(/\/api$/i, '');

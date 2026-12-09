@@ -1,26 +1,36 @@
 import axios from 'axios';
 
-function normalizeApiBaseUrl(rawValue) {
-  let base = String(rawValue || '/api').trim().replace(/\/+$/, '');
+const PRODUCTION_BACKEND_API_URL = 'https://buildingcare-backend.onrender.com/api';
+
+function isLocalHostname(hostname) {
+  return /^(localhost|127\.0\.0\.1)$/i.test(String(hostname || '').trim());
+}
+
+export function normalizeApiBaseUrl(rawValue, options = {}) {
+  const env = import.meta?.env || {};
+  const isProd = options.isProd ?? Boolean(env.PROD);
+  const hostname =
+    options.hostname ??
+    (typeof window !== 'undefined' ? window.location.hostname : '');
+
+  let base = String(rawValue || '').trim().replace(/\/+$/, '');
   if (!base) {
-    return '/api';
+    return isProd && !isLocalHostname(hostname) ? PRODUCTION_BACKEND_API_URL : '/api';
   }
   if (!base.startsWith('/') && !/^https?:\/\//i.test(base)) {
     base = `https://${base}`;
   }
-  const normalized = base === '/api' || base.endsWith('/api') ? base : `${base}/api`;
-  if (
-    import.meta.env.PROD &&
-    typeof window !== 'undefined' &&
-    !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname) &&
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(normalized)
-  ) {
-    console.error('[HomeHub] Invalid production VITE_API_BASE_URL pointing to localhost:', normalized);
+  let normalized = base === '/api' || base.endsWith('/api') ? base : `${base}/api`;
+  normalized = normalized.replace(/\/api\/api$/i, '/api');
+
+  const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(normalized);
+  if (isProd && !isLocalHostname(hostname) && (pointsToLocalhost || normalized === '/api')) {
+    return PRODUCTION_BACKEND_API_URL;
   }
   return normalized;
 }
 
-const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
+const API_BASE_URL = normalizeApiBaseUrl((import.meta?.env || {}).VITE_API_BASE_URL);
 
 let inMemoryAccessToken = null;
 let onUnauthorizedCallback = null;
@@ -104,7 +114,7 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 10000 });
+        const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 30000 });
         const newToken = res.data?.data?.accessToken;
         if (!newToken) {
           throw new Error('Refresh failed');
