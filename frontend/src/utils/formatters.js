@@ -1,7 +1,12 @@
+export const DEFAULT_QR_TEMPLATE_URL = '/img/QR.jpg';
+
 export function resolveMediaUrl(url) {
   if (!url) return '';
   const trimmed = String(url).trim();
   if (/^(https?:|data:|blob:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^\/(img|assets)\//i.test(trimmed) || /^\/(favicon\.svg|logo-homehub\.svg)$/i.test(trimmed)) {
     return trimmed;
   }
   const env = import.meta?.env || {};
@@ -22,6 +27,22 @@ export function resolveMediaUrl(url) {
     return trimmed.startsWith('/') ? `${backendOrigin}${trimmed}` : `${backendOrigin}/${trimmed}`;
   }
   return trimmed;
+}
+
+export function resolveQrTemplateUrl(qrTemplateUrl) {
+  const raw = String(qrTemplateUrl || '').trim();
+  if (!raw || raw === './src/img/QR.jpg' || raw === '/src/img/QR.jpg') {
+    return DEFAULT_QR_TEMPLATE_URL;
+  }
+  return resolveMediaUrl(raw);
+}
+
+export function buildPaymentQrUrl(qrTemplateUrl, amount, transferContent) {
+  const base = resolveQrTemplateUrl(qrTemplateUrl);
+  const separator = base.includes('?') ? '&' : '?';
+  const safeAmount = Math.round(Number(amount) || 0);
+  const safeInfo = encodeURIComponent(transferContent || '');
+  return `${base}${separator}amount=${safeAmount}&addInfo=${safeInfo}`;
 }
 
 export function formatCurrency(amount) {

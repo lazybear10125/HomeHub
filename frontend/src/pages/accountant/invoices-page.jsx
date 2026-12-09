@@ -6,6 +6,7 @@ import { useToast } from '../../contexts/toast-context';
 import { confirmDanger } from '../../utils/swal';
 import { useDebounce } from '../../hooks/use-debounce';
 import {
+  buildPaymentQrUrl,
   extractApiError,
   formatCurrency,
   formatDate,
@@ -498,13 +499,15 @@ export function InvoicesPage({ residentMode = false }) {
                   <div>Chủ tài khoản: <strong>{detailInvoice.paymentAccount.accountHolder}</strong></div>
                   <div>Nội dung CK: <strong className="text-ocean-primary-strong">{detailInvoice.transferContent}</strong></div>
                 </div>
-                {detailInvoice.paymentAccount.qrTemplateUrl && (
-                  <img
-                    src={`${detailInvoice.paymentAccount.qrTemplateUrl}${detailInvoice.paymentAccount.qrTemplateUrl.includes('?') ? '&' : '?'}amount=${Math.round(detailInvoice.remainingAmount)}&addInfo=${encodeURIComponent(detailInvoice.transferContent)}`}
-                    alt="QR chuyển khoản"
-                    className="h-32 w-32 rounded-lg border border-ocean-primary/30 bg-white object-contain"
-                  />
-                )}
+                <img
+                  src={buildPaymentQrUrl(
+                    detailInvoice.paymentAccount.qrTemplateUrl,
+                    detailInvoice.remainingAmount,
+                    detailInvoice.transferContent || detailInvoice.invoiceCode
+                  )}
+                  alt="QR chuyển khoản"
+                  className="h-32 w-32 rounded-lg border border-ocean-primary/30 bg-white object-contain"
+                />
               </div>
             )}
 

@@ -687,7 +687,10 @@ public class FinanceService {
         acc.setBankCode(req.getBankCode().trim().toUpperCase());
         acc.setAccountNumber(req.getAccountNumber().trim());
         acc.setAccountHolder(req.getAccountHolder().trim().toUpperCase());
-        acc.setQrTemplateUrl(req.getQrTemplateUrl());
+        String qrUrl = (req.getQrTemplateUrl() == null || req.getQrTemplateUrl().isBlank())
+                ? "/img/QR.jpg"
+                : req.getQrTemplateUrl().trim();
+        acc.setQrTemplateUrl(qrUrl);
         if (req.getActive() != null) {
             acc.setActive(req.getActive());
         }
@@ -1134,7 +1137,9 @@ public class FinanceService {
                 .bankCode(a.getBankCode())
                 .accountNumber(a.getAccountNumber())
                 .accountHolder(a.getAccountHolder())
-                .qrTemplateUrl(a.getQrTemplateUrl())
+                .qrTemplateUrl((a.getQrTemplateUrl() == null || a.getQrTemplateUrl().isBlank())
+                        ? "/img/QR.jpg"
+                        : a.getQrTemplateUrl())
                 .active(a.isActive())
                 .build();
     }

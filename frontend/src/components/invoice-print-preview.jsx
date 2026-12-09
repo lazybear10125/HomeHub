@@ -1,5 +1,5 @@
 import { Download, Image as ImageIcon, Printer, Share2 } from 'lucide-react';
-import { formatCurrency, formatDate, formatDateTime, INVOICE_STATUS_META } from '../utils/formatters';
+import { buildPaymentQrUrl, formatCurrency, formatDate, formatDateTime, INVOICE_STATUS_META } from '../utils/formatters';
 import { Button, Badge } from './ui';
 
 export function InvoicePrintPreview({
@@ -15,10 +15,12 @@ export function InvoicePrintPreview({
   const statusMeta = INVOICE_STATUS_META[invoice.status] || { label: invoice.status, variant: 'neutral' };
   const items = invoice.items || [];
   const qrSrc =
-    invoice.paymentAccount?.qrTemplateUrl && invoice.remainingAmount > 0 && invoice.status !== 'CANCELLED'
-      ? `${invoice.paymentAccount.qrTemplateUrl}${
-          invoice.paymentAccount.qrTemplateUrl.includes('?') ? '&' : '?'
-        }amount=${Math.round(invoice.remainingAmount)}&addInfo=${encodeURIComponent(invoice.transferContent || invoice.invoiceCode)}`
+    invoice.paymentAccount && invoice.remainingAmount > 0 && invoice.status !== 'CANCELLED'
+      ? buildPaymentQrUrl(
+          invoice.paymentAccount.qrTemplateUrl,
+          invoice.remainingAmount,
+          invoice.transferContent || invoice.invoiceCode
+        )
       : null;
 
   return (

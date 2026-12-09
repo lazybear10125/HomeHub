@@ -241,7 +241,7 @@ public class DataInitializer implements CommandLineRunner {
                     .bankCode("VCB")
                     .accountNumber("1029384756")
                     .accountHolder("BAN QUAN LY BUILDINGCARE")
-                    .qrTemplateUrl("https://img.vietqr.io/image/VCB-1029384756-compact2.png")
+                    .qrTemplateUrl("/img/QR.jpg")
                     .active(true)
                     .build());
         }
