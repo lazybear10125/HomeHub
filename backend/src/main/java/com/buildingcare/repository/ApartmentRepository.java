@@ -16,8 +16,11 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
     Optional<Apartment> findByIdAndDeletedAtIsNull(Long id);
     boolean existsByApartmentCode(String apartmentCode);
     boolean existsByApartmentCodeAndDeletedAtIsNull(String apartmentCode);
+    boolean existsByApartmentCodeAndIdNotAndDeletedAtIsNull(String apartmentCode, Long id);
     boolean existsByBuildingIdAndFloorNumberAndApartmentNumber(Long buildingId, Integer floorNumber, String apartmentNumber);
+    boolean existsByBuildingIdAndFloorNumberAndApartmentNumberAndDeletedAtIsNull(Long buildingId, Integer floorNumber, String apartmentNumber);
     boolean existsByBuildingIdAndFloorNumberAndApartmentNumberAndIdNot(Long buildingId, Integer floorNumber, String apartmentNumber, Long id);
+    boolean existsByBuildingIdAndFloorNumberAndApartmentNumberAndIdNotAndDeletedAtIsNull(Long buildingId, Integer floorNumber, String apartmentNumber, Long id);
     Optional<Apartment> findByApartmentCodeAndDeletedAtIsNull(String apartmentCode);
     Optional<Apartment> findByBuildingIdAndFloorNumberAndApartmentNumberAndDeletedAtIsNull(Long buildingId, Integer floorNumber, String apartmentNumber);
     List<Apartment> findByFloorIdAndDeletedAtIsNullOrderByApartmentCodeAsc(Long floorId);

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { CreditCard, Eye, Layers, Plus } from 'lucide-react';
+import { CreditCard, Download, Edit2, Eye, Image as ImageIcon, Layers, Plus, Printer, Share2, XCircle } from 'lucide-react';
 import { buildingApi, financeApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
+import { confirmDanger } from '../../utils/swal';
 import { useDebounce } from '../../hooks/use-debounce';
 import {
   extractApiError,
@@ -15,6 +16,7 @@ import { Badge, Button, Card, Input, Select, Textarea } from '../../components/u
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 import { FileUpload } from '../../components/file-upload';
+import { InvoicePrintPreview } from '../../components/invoice-print-preview';
 
 export function InvoicesPage({ residentMode = false }) {
   const toast = useToast();
@@ -33,6 +35,11 @@ export function InvoicesPage({ residentMode = false }) {
   const [error, setError] = useState('');
 
   const [detailInvoice, setDetailInvoice] = useState(null);
+  const [previewInvoice, setPreviewInvoice] = useState(null);
+  const [editInvoiceModal, setEditInvoiceModal] = useState(false);
+  const [editForm, setEditForm] = useState({ id: null, dueDate: '', note: '', items: [] });
+  const [cancelModal, setCancelModal] = useState({ open: false, invoice: null, reason: '' });
+  const [exporting, setExporting] = useState(false);
   const [singleModal, setSingleModal] = useState(false);
   const [batchModal, setBatchModal] = useState(false);
   const [payModal, setPayModal] = useState(false);
@@ -68,9 +75,22 @@ export function InvoicesPage({ residentMode = false }) {
     try {
       if (residentMode) {
         const list = await financeApi.myInvoices();
-        setInvoices(list || []);
-        setTotalPages(1);
-        setTotalElements(list?.length || 0);
+        const kw = debouncedKeyword.trim().toLowerCase();
+        const filtered = (list || []).filter((i) => {
+          const matchKw =
+            !kw ||
+            i.invoiceCode?.toLowerCase().includes(kw) ||
+            i.apartmentCode?.toLowerCase().includes(kw);
+          const matchStatus = !statusFilter || i.status === statusFilter;
+          return matchKw && matchStatus;
+        });
+        const pageSize = 10;
+        const tp = Math.max(1, Math.ceil(filtered.length / pageSize));
+        const safePage = Math.min(targetPage, tp - 1);
+        setInvoices(filtered.slice(safePage * pageSize, (safePage + 1) * pageSize));
+        setPage(safePage);
+        setTotalPages(tp);
+        setTotalElements(filtered.length);
       } else {
         const [invRes, aptRes, feeList] = await Promise.all([
           financeApi.invoices({
@@ -105,6 +125,131 @@ export function InvoicesPage({ residentMode = false }) {
       setDetailInvoice(await financeApi.getInvoice(id));
     } catch (err) {
       toast.error(extractApiError(err));
+    }
+  };
+
+  const openPrintPreview = async (id) => {
+    try {
+      setPreviewInvoice(await financeApi.getInvoice(id));
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
+  const triggerDownloadBlob = (blob, filename) => {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadPdf = async (inv) => {
+    setExporting(true);
+    try {
+      const blob = await financeApi.downloadInvoicePdf(inv.id);
+      triggerDownloadBlob(blob, `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.pdf`);
+      toast.success('Đã tải hóa đơn PDF');
+    } catch (err) {
+      toast.error(extractApiError(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDownloadPng = async (inv) => {
+    setExporting(true);
+    try {
+      const blob = await financeApi.downloadInvoicePng(inv.id);
+      triggerDownloadBlob(blob, `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.png`);
+      toast.success('Đã tải ảnh PNG hóa đơn');
+    } catch (err) {
+      toast.error(extractApiError(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleShareInvoice = async (inv) => {
+    setExporting(true);
+    try {
+      const blob = await financeApi.downloadInvoicePng(inv.id);
+      const file = new File([blob], `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.png`, { type: 'image/png' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: `Hóa đơn ${inv.invoiceCode} - ${inv.apartmentCode}`,
+          text: `Hóa đơn dịch vụ căn hộ ${inv.apartmentCode} kỳ ${inv.billingMonth}/${inv.billingYear}: ${formatCurrency(inv.totalAmount)}`,
+          files: [file],
+        });
+      } else {
+        triggerDownloadBlob(blob, `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.png`);
+        toast.info('Trình duyệt chưa hỗ trợ chia sẻ trực tiếp — đã tải ảnh PNG để bạn gửi nhanh');
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') toast.error(extractApiError(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const openEditInvoiceModal = (inv) => {
+    setEditForm({
+      id: inv.id,
+      dueDate: inv.dueDate || '',
+      note: inv.note || '',
+      items: (inv.items || []).map((it) => ({
+        feeTypeId: it.feeTypeId,
+        quantity: it.quantity,
+      })),
+    });
+    setEditInvoiceModal(true);
+  };
+
+  const handleUpdateInvoice = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const items = editForm.items
+        .filter((it) => it.feeTypeId && Number(it.quantity) > 0)
+        .map((it) => ({ feeTypeId: Number(it.feeTypeId), quantity: Number(it.quantity) }));
+      const updated = await financeApi.updateInvoice(editForm.id, {
+        dueDate: editForm.dueDate || null,
+        note: editForm.note,
+        items: items.length ? items : undefined,
+      });
+      toast.success('Đã điều chỉnh hóa đơn');
+      setEditInvoiceModal(false);
+      setDetailInvoice(updated);
+      load(page);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCancelInvoice = async (e) => {
+    e.preventDefault();
+    if (!cancelModal.invoice) return;
+    const ok = await confirmDanger({
+      title: `Hủy hóa đơn ${cancelModal.invoice.invoiceCode}?`,
+      text: 'Hóa đơn hủy sẽ giữ lại trong lịch sử kế toán để kiểm toán (audit log) và đặt công nợ còn lại về 0đ.',
+      confirmText: 'Xác nhận hủy',
+    });
+    if (!ok) return;
+
+    setSubmitting(true);
+    try {
+      const updated = await financeApi.cancelInvoice(cancelModal.invoice.id, cancelModal.reason);
+      toast.success('Đã hủy hóa đơn');
+      setCancelModal({ open: false, invoice: null, reason: '' });
+      setDetailInvoice(updated);
+      load(page);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -236,16 +381,14 @@ export function InvoicesPage({ residentMode = false }) {
       </div>
 
       <Card>
-        {!residentMode && (
-          <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm mã hóa đơn, mã căn hộ...">
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-48">
-              <option value="">Mọi trạng thái</option>
-              {Object.entries(INVOICE_STATUS_META).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
-              ))}
-            </Select>
-          </SearchFilterBar>
-        )}
+        <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm mã hóa đơn, mã căn hộ...">
+          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-48">
+            <option value="">Mọi trạng thái</option>
+            {Object.entries(INVOICE_STATUS_META).map(([k, v]) => (
+              <option key={k} value={k}>{v.label}</option>
+            ))}
+          </Select>
+        </SearchFilterBar>
 
         <DataTable
           data={invoices}
@@ -272,16 +415,19 @@ export function InvoicesPage({ residentMode = false }) {
               key: 'actions',
               title: 'Thao tác',
               render: (i) => (
-                <Button size="sm" variant="secondary" onClick={() => openDetail(i.id)}>
-                  <Eye className="h-3.5 w-3.5" /> Chi tiết
-                </Button>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="secondary" onClick={() => openDetail(i.id)}>
+                    <Eye className="h-3.5 w-3.5" /> Chi tiết
+                  </Button>
+                  <Button size="sm" variant="ghost" title="Xem trước & In hóa đơn" onClick={() => openPrintPreview(i.id)}>
+                    <Printer className="h-3.5 w-3.5" /> In
+                  </Button>
+                </div>
               ),
             },
           ]}
         />
-        {!residentMode && (
-          <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
-        )}
+        <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
       </Card>
 
       <Modal
@@ -292,6 +438,36 @@ export function InvoicesPage({ residentMode = false }) {
       >
         {detailInvoice && (
           <div className="space-y-5 text-sm">
+            <div className="flex flex-wrap justify-end gap-2">
+              {canCreate &&
+                detailInvoice.paidAmount === 0 &&
+                !['PAID', 'PARTIALLY_PAID', 'CANCELLED'].includes(detailInvoice.status) && (
+                  <>
+                    <Button size="sm" variant="secondary" onClick={() => openEditInvoiceModal(detailInvoice)}>
+                      <Edit2 className="h-3.5 w-3.5" /> Sửa hóa đơn
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => setCancelModal({ open: true, invoice: detailInvoice, reason: '' })}
+                    >
+                      <XCircle className="h-3.5 w-3.5" /> Hủy hóa đơn
+                    </Button>
+                  </>
+                )}
+              <Button size="sm" variant="secondary" onClick={() => setPreviewInvoice(detailInvoice)}>
+                <Printer className="h-3.5 w-3.5" /> Xem trước & In (A4)
+              </Button>
+              <Button size="sm" variant="secondary" loading={exporting} onClick={() => handleDownloadPdf(detailInvoice)}>
+                <Download className="h-3.5 w-3.5" /> Tải PDF
+              </Button>
+              <Button size="sm" variant="secondary" loading={exporting} onClick={() => handleDownloadPng(detailInvoice)}>
+                <ImageIcon className="h-3.5 w-3.5" /> Tải PNG
+              </Button>
+              <Button size="sm" variant="primary" loading={exporting} onClick={() => handleShareInvoice(detailInvoice)}>
+                <Share2 className="h-3.5 w-3.5" /> Chia sẻ
+              </Button>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-ocean-surface p-3 rounded-lg">
               <div><span className="text-ocean-text/65">Căn hộ:</span> <strong>{detailInvoice.apartmentCode}</strong></div>
               <div><span className="text-ocean-text/65">Kỳ:</span> <strong>{detailInvoice.billingMonth}/{detailInvoice.billingYear}</strong></div>
@@ -324,7 +500,7 @@ export function InvoicesPage({ residentMode = false }) {
                 </div>
                 {detailInvoice.paymentAccount.qrTemplateUrl && (
                   <img
-                    src={`${detailInvoice.paymentAccount.qrTemplateUrl}?amount=${Math.round(detailInvoice.remainingAmount)}&addInfo=${encodeURIComponent(detailInvoice.transferContent)}`}
+                    src={`${detailInvoice.paymentAccount.qrTemplateUrl}${detailInvoice.paymentAccount.qrTemplateUrl.includes('?') ? '&' : '?'}amount=${Math.round(detailInvoice.remainingAmount)}&addInfo=${encodeURIComponent(detailInvoice.transferContent)}`}
                     alt="QR chuyển khoản"
                     className="h-32 w-32 rounded-lg border border-ocean-primary/30 bg-white object-contain"
                   />
@@ -357,6 +533,34 @@ export function InvoicesPage({ residentMode = false }) {
                       const m = PAYMENT_STATUS_META[p.status] || { label: p.status, variant: 'neutral' };
                       return <Badge variant={m.variant}>{m.label}</Badge>;
                     },
+                  },
+                  {
+                    key: 'receipt',
+                    title: 'Phiếu thu',
+                    render: (p) =>
+                      p.status === 'CONFIRMED' ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={async () => {
+                            try {
+                              const blob = await financeApi.downloadPaymentReceiptPdf(p.id);
+                              const url = window.URL.createObjectURL(blob);
+                              const a = document.createElement('a');
+                              a.href = url;
+                              a.download = `phieu-thu-${p.paymentCode}.pdf`;
+                              a.click();
+                              window.URL.revokeObjectURL(url);
+                            } catch (err) {
+                              toast.error(extractApiError(err));
+                            }
+                          }}
+                        >
+                          <Download className="h-3.5 w-3.5" /> PDF
+                        </Button>
+                      ) : (
+                        '—'
+                      ),
                   },
                 ]}
               />
@@ -491,6 +695,123 @@ export function InvoicesPage({ residentMode = false }) {
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setPayModal(false)}>Hủy</Button>
             <Button type="submit" loading={submitting}>Gửi thanh toán</Button>
+          </div>
+        </form>
+      </Modal>
+      <Modal
+        open={Boolean(previewInvoice)}
+        onClose={() => setPreviewInvoice(null)}
+        title={previewInvoice ? `Xem trước & In hóa đơn ${previewInvoice.invoiceCode}` : 'Xem trước hóa đơn'}
+        maxWidth="max-w-4xl"
+      >
+        <InvoicePrintPreview
+          invoice={previewInvoice}
+          exporting={exporting}
+          onPrint={() => window.print()}
+          onDownloadPdf={() => handleDownloadPdf(previewInvoice)}
+          onDownloadPng={() => handleDownloadPng(previewInvoice)}
+          onShare={() => handleShareInvoice(previewInvoice)}
+        />
+      </Modal>
+
+      <Modal open={editInvoiceModal} onClose={() => setEditInvoiceModal(false)} title="Điều chỉnh hóa đơn chưa thanh toán" maxWidth="max-w-2xl">
+        <form onSubmit={handleUpdateInvoice} className="space-y-4">
+          <Input
+            label="Hạn thanh toán"
+            type="date"
+            value={editForm.dueDate}
+            onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
+          />
+          <div className="space-y-2">
+            {editForm.items.map((item, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-2 items-end">
+                <div className="col-span-7">
+                  <Select
+                    label={idx === 0 ? 'Loại phí' : undefined}
+                    value={item.feeTypeId}
+                    onChange={(e) => {
+                      const next = [...editForm.items];
+                      next[idx] = { ...next[idx], feeTypeId: e.target.value };
+                      setEditForm({ ...editForm, items: next });
+                    }}
+                  >
+                    <option value="">-- Chọn loại phí --</option>
+                    {fees.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name} ({formatCurrency(f.defaultUnitPrice)}/{f.unit})
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="col-span-3">
+                  <Input
+                    label={idx === 0 ? 'Số lượng' : undefined}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={item.quantity}
+                    onChange={(e) => {
+                      const next = [...editForm.items];
+                      next[idx] = { ...next[idx], quantity: e.target.value };
+                      setEditForm({ ...editForm, items: next });
+                    }}
+                  />
+                </div>
+                <div className="col-span-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      setEditForm({
+                        ...editForm,
+                        items: editForm.items.filter((_, i) => i !== idx),
+                      })
+                    }
+                  >
+                    Xóa
+                  </Button>
+                </div>
+              </div>
+            ))}
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                setEditForm({
+                  ...editForm,
+                  items: [...editForm.items, { feeTypeId: fees[0]?.id || '', quantity: 1 }],
+                })
+              }
+            >
+              + Thêm dòng phí
+            </Button>
+          </div>
+          <Textarea label="Ghi chú" value={editForm.note} onChange={(e) => setEditForm({ ...editForm, note: e.target.value })} />
+          <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
+            <Button variant="secondary" onClick={() => setEditInvoiceModal(false)}>Hủy</Button>
+            <Button type="submit" loading={submitting}>Lưu điều chỉnh</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={cancelModal.open}
+        onClose={() => setCancelModal({ open: false, invoice: null, reason: '' })}
+        title={`Hủy hóa đơn ${cancelModal.invoice?.invoiceCode || ''}`}
+      >
+        <form onSubmit={handleCancelInvoice} className="space-y-4">
+          <Textarea
+            label="Lý do hủy hóa đơn (bắt buộc)"
+            required
+            rows={3}
+            value={cancelModal.reason}
+            onChange={(e) => setCancelModal({ ...cancelModal, reason: e.target.value })}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setCancelModal({ open: false, invoice: null, reason: '' })}>
+              Đóng
+            </Button>
+            <Button type="submit" variant="danger" loading={submitting}>Xác nhận hủy</Button>
           </div>
         </form>
       </Modal>

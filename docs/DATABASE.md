@@ -26,7 +26,7 @@
 
 ### Nhóm 3: Phản ánh & Xử lý sự cố
 12. `complaint_categories`: 6 danh mục mặc định (`TECHNICAL`, `CLEANING`, `SECURITY`, `ENVIRONMENT`, `UTILITIES`, `OTHER`).
-13. `complaints`: Phản ánh của cư dân (`UNIQUE(code)`), trạng thái theo workflow chặt chẽ.
+13. `complaints`: Phản ánh của cư dân (`UNIQUE(code)`), trạng thái theo workflow chặt chẽ, kèm 4 cột nullable hỗ trợ HomeHub AI (`ai_summary`, `ai_suggested_priority`, `ai_suggested_category_code`, `client_request_id`) và ràng buộc chống gửi trùng `(resident_id, client_request_id)`.
 14. `complaint_attachments`: Đường dẫn tệp/ảnh theo giai đoạn (`REPORT`, `BEFORE_FIX`, `AFTER_FIX`, `COMMENT`). Không lưu binary ảnh trong DB.
 15. `complaint_assignments`: Lịch sử phân công kỹ thuật viên (`is_current`, `accepted_at`, `due_date`, `status`).
 16. `complaint_comments`: Bình luận bổ sung giữa cư dân, ban quản lý và kỹ thuật viên.
@@ -56,3 +56,4 @@
   - `uk_res_req_active_dedupe (active_dedupe_key)` (chống gửi trùng yêu cầu `PENDING` đồng thời)
   - `uk_password_reset_tokens_hash (token_hash)`
   - `uk_res_inv_token (invitation_token_hash)`
+  - `uk_complaints_resident_client_req (resident_id, client_request_id)` (chống gửi trùng phản ánh AI khi retry theo `client_request_id`)

@@ -10,8 +10,10 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
     name = "apartments",
-    uniqueConstraints = {
-        @UniqueConstraint(name = "uk_apartments_building_floor_num", columnNames = {"building_id", "floor_number", "apartment_number"})
+    indexes = {
+        @Index(name = "idx_apartments_code_deleted", columnList = "apartment_code, deleted_at"),
+        @Index(name = "idx_apartments_slot_deleted", columnList = "building_id, floor_number, apartment_number, deleted_at"),
+        @Index(name = "idx_apartments_status", columnList = "status")
     }
 )
 @Getter
@@ -38,7 +40,7 @@ public class Apartment {
     @Column(name = "apartment_number", nullable = false, length = 10)
     private String apartmentNumber;
 
-    @Column(name = "apartment_code", nullable = false, unique = true, length = 30)
+    @Column(name = "apartment_code", nullable = false, length = 30)
     private String apartmentCode;
 
     @Column(nullable = false, precision = 10, scale = 2)

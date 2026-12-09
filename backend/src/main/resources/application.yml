@@ -92,6 +92,34 @@ app:
     password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
     email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@buildingcare.local}
 
+  # HomeHub Google Gemini AI (all credentials & models via env vars)
+  ai:
+    enabled: ${AI_ENABLED:${AI_COMPLAINT_ENABLED:true}}
+    provider: ${AI_PROVIDER:gemini}
+    api-key: ${GEMINI_API_KEY:${AI_API_KEY:}}
+    base-url: ${AI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+    model: ${GEMINI_MODEL:${AI_MODEL:gemini-2.5-flash}}
+    fallback-model: ${GEMINI_FALLBACK_MODEL:${AI_FALLBACK_MODEL:gemini-2.5-flash-lite}}
+    timeout-ms: ${AI_TIMEOUT_MS:20000}
+    max-retries: ${AI_MAX_RETRIES:1}
+    rate-limit-max-requests: ${AI_RATE_LIMIT_MAX_REQUESTS:20}
+    rate-limit-window-seconds: ${AI_RATE_LIMIT_WINDOW_SECONDS:60}
+    max-message-length: ${AI_MAX_MESSAGE_LENGTH:1000}
+    max-history-messages: ${AI_MAX_HISTORY_MESSAGES:20}
+
+  # Google Sheets Two-Way Integration (Service Account credentials via env vars or secret files only)
+  google-sheets:
+    enabled: ${GOOGLE_SHEETS_ENABLED:false}
+    spreadsheet-id: ${GOOGLE_SHEETS_SPREADSHEET_ID:}
+    service-account-email: ${GOOGLE_SERVICE_ACCOUNT_EMAIL:}
+    service-account-json: ${GOOGLE_SERVICE_ACCOUNT_JSON:}
+    application-credentials: ${GOOGLE_APPLICATION_CREDENTIALS:}
+    sync-interval-seconds: ${GOOGLE_SHEETS_SYNC_INTERVAL:300}
+    batch-size: ${GOOGLE_SHEETS_BATCH_SIZE:100}
+    retry-limit: ${GOOGLE_SHEETS_RETRY_LIMIT:3}
+    api-base-url: ${GOOGLE_SHEETS_API_BASE_URL:https://sheets.googleapis.com/v4/spreadsheets}
+    oauth-token-url: ${GOOGLE_OAUTH_TOKEN_URL:https://oauth2.googleapis.com/token}
+
 # Springdoc / Swagger
 springdoc:
   api-docs:

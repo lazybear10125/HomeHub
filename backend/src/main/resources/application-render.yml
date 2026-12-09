@@ -12,6 +12,9 @@ app:
   jwt:
     cookie-secure: ${JWT_COOKIE_SECURE:true}
     cookie-same-site: ${JWT_COOKIE_SAME_SITE:None}
+  seed:
+    enabled: ${APP_SEED_ENABLED:false}
+    default-password: ${APP_SEED_PASSWORD:}
   demo-accounts:
-    enabled: ${APP_DEMO_ACCOUNTS_ENABLED:true}
-    password: ${APP_DEMO_ACCOUNTS_PASSWORD:${APP_SEED_PASSWORD:1}}
+    enabled: ${APP_DEMO_ACCOUNTS_ENABLED:false}
+    password: ${APP_DEMO_ACCOUNTS_PASSWORD:}

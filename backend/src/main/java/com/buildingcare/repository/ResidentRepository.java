@@ -18,6 +18,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
     Optional<Resident> findFirstByPhoneAndDeletedAtIsNull(String phone);
     Optional<Resident> findFirstByEmailIgnoreCaseAndDeletedAtIsNull(String email);
     Optional<Resident> findFirstByIdCardNumberAndDeletedAtIsNull(String idCardNumber);
+    boolean existsByPhoneAndDeletedAtIsNull(String phone);
     boolean existsByIdCardNumberAndDeletedAtIsNull(String idCardNumber);
     long countByDeletedAtIsNull();
 
@@ -33,7 +34,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
             WHERE r.deletedAt IS NULL
               AND (:hasKeyword = false OR LOWER(r.fullName) LIKE :pattern
                    OR LOWER(COALESCE(r.idCardNumber, '')) LIKE :pattern
-                   OR LOWER(r.phone) LIKE :pattern
+                   OR LOWER(COALESCE(r.phone, '')) LIKE :pattern
                    OR LOWER(COALESCE(r.email, '')) LIKE :pattern)
               AND (:status IS NULL OR r.status = :status)
             """)

@@ -231,6 +231,9 @@ public final class ComplaintDtos {
         private ComplaintStatus status;
         private String rejectionReason;
         private String resolutionSummary;
+        private String aiSummary;
+        private ComplaintPriority aiSuggestedPriority;
+        private String aiSuggestedCategoryCode;
         private LocalDateTime dueDate;
         private LocalDateTime resolvedAt;
         private LocalDateTime closedAt;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bell,
+  Bot,
   Building2,
   ClipboardCheck,
   CreditCard,
@@ -73,11 +74,18 @@ export function ResidentDashboardPage() {
             </Button>
           </Link>
           {hasVerifiedApartments && (
-            <Link to="/resident/complaints/create">
-              <Button>
-                <Plus className="h-4 w-4" /> Gửi phản ánh
-              </Button>
-            </Link>
+            <>
+              <Link to="/resident/complaints/ai-assistant">
+                <Button variant="secondary">
+                  <Bot className="h-4 w-4" /> Chat với HomeHub AI
+                </Button>
+              </Link>
+              <Link to="/resident/complaints/create">
+                <Button>
+                  <Plus className="h-4 w-4" /> Gửi phản ánh
+                </Button>
+              </Link>
+            </>
           )}
         </div>
       </div>
@@ -189,7 +197,12 @@ export function ResidentDashboardPage() {
             <Link to="/resident/complaints/create" className="rounded-lg border border-ocean-border/15 p-4 hover:bg-ocean-surface transition-colors">
               <MessageSquareWarning className="h-5 w-5 text-semantic-warning mb-2" />
               <div className="font-semibold text-sm text-ocean-text">Gửi phản ánh mới</div>
-              <div className="text-xs text-ocean-text/65 mt-0.5">Báo sự cố kỹ thuật, vệ sinh</div>
+              <div className="text-xs text-ocean-text/65 mt-0.5">Báo sự cố bằng biểu mẫu</div>
+            </Link>
+            <Link to="/resident/complaints/ai-assistant" className="rounded-lg border border-ocean-border/15 p-4 hover:bg-ocean-surface transition-colors">
+              <Bot className="h-5 w-5 text-ocean-primary mb-2" />
+              <div className="font-semibold text-sm text-ocean-text">Gửi phản ánh bằng AI</div>
+              <div className="text-xs text-ocean-text/65 mt-0.5">Mô tả tự nhiên với HomeHub AI</div>
             </Link>
             <Link to="/resident/notifications" className="rounded-lg border border-ocean-border/15 p-4 hover:bg-ocean-surface transition-colors">
               <Bell className="h-5 w-5 text-semantic-success mb-2" />

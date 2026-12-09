@@ -54,3 +54,19 @@ Nếu tự tạo Web Service trên Render:
 - **Kiểm tra Cookie & CORS cross-domain (Vercel ↔ Render):**
   - `JWT_COOKIE_SECURE=true` và `JWT_COOKIE_SAME_SITE=None`
   - `CORS_ALLOWED_ORIGINS` phải chứa đúng origin Vercel (VD: `https://frontend-tiktok-ui.vercel.app,https://*.vercel.app`).
+
+## 4. Triển khai HomeHub AI Smart Complaint Assistant (Render + PostgreSQL)
+
+1. **Chạy migration DB an toàn trước khi bật tính năng (nếu không phụ thuộc Hibernate `ddl-auto=update`):**
+   - PostgreSQL (Render): chạy `database/migrations/20261209_complaint_ai_metadata_postgres.sql`.
+   - MySQL/MariaDB: chạy `database/migrations/20261209_complaint_ai_metadata_mysql.sql`.
+   - Tất cả cột mới (`ai_summary`, `ai_suggested_priority`, `ai_suggested_category_code`, `client_request_id`) đều `NULL`, không ảnh hưởng phản ánh cũ.
+2. **Cấu hình Environment Variables trên Render Web Service (`buildingcare-backend`):**
+   - `AI_ENABLED=true`
+   - `AI_PROVIDER=gemini`
+   - `GEMINI_API_KEY=<Gemini API Key bí mật>` (khai báo ở Render Environment, không đưa vào `render.yaml`, Frontend hoặc GitHub)
+   - `AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta`
+   - `GEMINI_MODEL=gemini-2.5-flash`
+   - `GEMINI_FALLBACK_MODEL=gemini-2.5-flash-lite`
+   - `AI_TIMEOUT_MS=20000`, `AI_MAX_RETRIES=1`, `AI_RATE_LIMIT_MAX_REQUESTS=20`, `AI_RATE_LIMIT_WINDOW_SECONDS=60`
+3. **Frontend trên Vercel:** không thêm bất kỳ biến `VITE_*` nào liên quan tới `GEMINI_API_KEY` hay `AI_API_KEY`. Redeploy nếu có thay đổi code Frontend để cập nhật các route `/resident/ai-assistant`, `/resident/complaints/ai-assistant`, `/admin/ai-assistant`, `/accountant/ai-assistant`, `/technician/ai-assistant`.

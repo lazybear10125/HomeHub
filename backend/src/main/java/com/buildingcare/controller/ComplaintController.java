@@ -26,6 +26,7 @@ public class ComplaintController {
     private final ComplaintService complaintService;
 
     @GetMapping("/complaint-categories")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<List<ComplaintDtos.CategoryResponse>> listCategories() {
         return ApiResponse.ok(complaintService.getActiveCategories());
     }
@@ -120,16 +121,26 @@ public class ComplaintController {
     @PreAuthorize("hasRole('TECHNICIAN')")
     public ApiResponse<PageResponse<ComplaintDtos.AssignmentDto>> myTasks(
             @RequestParam(defaultValue = "true") boolean onlyCurrent,
+            @RequestParam(required = false) ComplaintStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "assignedAt"));
-        return ApiResponse.ok(complaintService.getMyTechnicianTasks(onlyCurrent, pageable));
+        return ApiResponse.ok(complaintService.getMyTechnicianTasks(onlyCurrent, status, pageable));
     }
 
     @PostMapping("/complaint-assignments/{id}/accept")
     @PreAuthorize("hasRole('TECHNICIAN')")
     public ApiResponse<ComplaintDtos.AssignmentDto> acceptTask(@PathVariable Long id) {
         return ApiResponse.ok("Đã tiếp nhận nhiệm vụ", complaintService.acceptTask(id));
+    }
+
+    @PostMapping("/complaint-assignments/{id}/return")
+    @PreAuthorize("hasRole('TECHNICIAN')")
+    public ApiResponse<ComplaintDtos.AssignmentDto> returnTask(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
+        String reason = body != null ? body.get("reason") : null;
+        return ApiResponse.ok("Đã trả lại nhiệm vụ cho Ban quản lý", complaintService.returnTask(id, reason));
     }
 
     @PostMapping("/complaint-comments")

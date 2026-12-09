@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Lock, Plus, Shield, Unlock } from 'lucide-react';
+import { Edit2, KeyRound, Lock, Plus, Shield, Unlock } from 'lucide-react';
 import { usersApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { useDebounce } from '../../hooks/use-debounce';
@@ -29,6 +29,9 @@ export function UsersPage() {
   const [roleModalUser, setRoleModalUser] = useState(null);
   const [selectedRoles, setSelectedRoles] = useState([]);
   const [statusConfirmUser, setStatusConfirmUser] = useState(null);
+  const [editUser, setEditUser] = useState(null);
+  const [editForm, setEditForm] = useState({ fullName: '', email: '', phone: '' });
+  const [resetLinkModal, setResetLinkModal] = useState(null);
 
   const debouncedKeyword = useDebounce(keyword);
 
@@ -112,6 +115,34 @@ export function UsersPage() {
     }
   };
 
+  const handleSaveEditUser = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await usersApi.update(editUser.id, editForm);
+      toast.success('Đã cập nhật thông tin tài khoản');
+      setEditUser(null);
+      load(page);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSendReset = async (u) => {
+    try {
+      const res = await usersApi.sendReset(u.id);
+      if (res?.emailSent) {
+        toast.success(`Đã gửi email đặt lại mật khẩu tới ${u.email}`);
+      } else if (res?.resetLink) {
+        setResetLinkModal({ username: u.username, resetLink: res.resetLink });
+      }
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -177,7 +208,26 @@ export function UsersPage() {
               key: 'actions',
               title: 'Thao tác',
               render: (u) => (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    title="Sửa thông tin"
+                    onClick={() => {
+                      setEditUser(u);
+                      setEditForm({ fullName: u.fullName || '', email: u.email || '', phone: u.phone || '' });
+                    }}
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    title="Đặt lại mật khẩu"
+                    onClick={() => handleSendReset(u)}
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                  </Button>
                   <Button
                     size="sm"
                     variant="secondary"
@@ -266,6 +316,41 @@ export function UsersPage() {
         title={statusConfirmUser?.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
         message={`Bạn có chắc muốn ${statusConfirmUser?.status === 'ACTIVE' ? 'khóa' : 'mở khóa'} tài khoản "${statusConfirmUser?.username}"?`}
       />
+
+      <Modal open={Boolean(editUser)} onClose={() => setEditUser(null)} title={`Sửa tài khoản: ${editUser?.username || ''}`}>
+        <form onSubmit={handleSaveEditUser} className="space-y-4">
+          <Input label="Họ và tên" required value={editForm.fullName} onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })} />
+          <Input label="Email" type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+          <Input label="Số điện thoại" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
+          <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
+            <Button variant="secondary" onClick={() => setEditUser(null)}>Hủy</Button>
+            <Button type="submit" loading={submitting}>Lưu thay đổi</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(resetLinkModal)} onClose={() => setResetLinkModal(null)} title={`Liên kết đặt lại mật khẩu (${resetLinkModal?.username || ''})`}>
+        <div className="space-y-3 text-sm">
+          <p className="text-ocean-text/75">Gửi liên kết dùng một lần này để người dùng tự thiết lập mật khẩu mới:</p>
+          <input
+            readOnly
+            value={resetLinkModal?.resetLink || ''}
+            onClick={(e) => e.target.select()}
+            className="w-full rounded-lg border border-ocean-border/25 bg-ocean-surface px-3 py-2 text-xs font-mono"
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              size="sm"
+              onClick={() => {
+                navigator.clipboard?.writeText(resetLinkModal?.resetLink || '');
+                toast.success('Đã sao chép liên kết');
+              }}
+            >
+              Sao chép liên kết
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

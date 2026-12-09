@@ -50,11 +50,14 @@ public class ResidencyVerificationService {
     private final BuildingRepository buildingRepository;
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;
+    private final VehicleRepository vehicleRepository;
     private final FileStorageService fileStorageService;
     private final NotificationService notificationService;
     private final ActivityLogService activityLogService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AuthService authService;
+    private final EmailService emailService;
 
     @Transactional(readOnly = true)
     public List<ResidencyDtos.ApartmentDirectoryItemDto> getApartmentDirectory() {
@@ -909,6 +912,8 @@ public class ResidencyVerificationService {
             apartmentResidentRepository.save(link);
 
             refreshApartmentOccupancy(link.getApartment());
+            deactivateResidentVehiclesIfNoActiveRelation(link.getApartment(), link.getResident(),
+                    "Tự động ngừng xe do hợp đồng thuê hết hạn ngày " + link.getEndDate());
             recordLog(link.getApartment(), link.getResident(), link.getSourceRequestId(), "RESIDENCY",
                     "TENANCY_EXPIRED", null,
                     "Hợp đồng thuê căn hộ " + link.getApartment().getApartmentCode() + " hết hạn");
@@ -1006,12 +1011,39 @@ public class ResidencyVerificationService {
             owner.setNote(dto.getNote().trim());
         }
         owner = apartmentOwnerRepository.save(owner);
+        deactivateResidentVehiclesIfNoActiveRelation(owner.getApartment(), owner.getResident(),
+                "Tự động ngừng xe do kết thúc quyền sở hữu căn hộ " + owner.getApartment().getApartmentCode());
 
         recordLog(owner.getApartment(), owner.getResident(), owner.getSourceRequestId(), "OWNERSHIP",
                 "OWNERSHIP_ENDED", manager,
                 "Kết thúc quyền sở hữu căn hộ " + owner.getApartment().getApartmentCode());
 
         return toOwnerDto(owner);
+    }
+
+    private void deactivateResidentVehiclesIfNoActiveRelation(Apartment apartment, Resident resident, String reason) {
+        boolean stillResident = apartmentResidentRepository.existsByApartmentIdAndResidentIdAndActiveTrue(
+                apartment.getId(), resident.getId());
+        boolean stillOwner = apartmentOwnerRepository.existsByApartmentIdAndResidentIdAndActiveTrue(
+                apartment.getId(), resident.getId());
+        if (stillResident || stillOwner) {
+            return;
+        }
+        List<Vehicle> activeVehicles = vehicleRepository.findByApartmentIdAndResidentIdAndStatus(
+                apartment.getId(), resident.getId(), VehicleStatus.ACTIVE);
+        if (activeVehicles.isEmpty()) {
+            return;
+        }
+        LocalDate today = LocalDate.now();
+        for (Vehicle vehicle : activeVehicles) {
+            vehicle.setStatus(VehicleStatus.INACTIVE);
+            vehicle.setDeactivatedAt(today);
+            vehicle.setNote(reason);
+            vehicleRepository.save(vehicle);
+            activityLogService.log(null, "SYSTEM", "AUTO_DEACTIVATE_VEHICLE",
+                    "VEHICLE", vehicle.getId(),
+                    "Ngừng xe " + vehicle.getLicensePlate() + ": " + reason);
+        }
     }
 
     // --- Internal Helpers ---
@@ -1275,7 +1307,37 @@ public class ResidencyVerificationService {
                 .status(UserStatus.ACTIVE)
                 .build();
         user.getUserRoles().add(UserRole.builder().user(user).role(residentRole).build());
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        try {
+            if (email != null && emailService.isSmtpConfigured()) {
+                authService.createAndEmailResetLink(saved, false);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Could not dispatch activation email for offline resident {}: {}", candidate, ex.getMessage());
+        }
+        return saved;
+    }
+
+    @Transactional
+    public Map<String, Object> issueResidentActivation(Long residentId) {
+        Resident resident = residentRepository.findByIdAndDeletedAtIsNull(residentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cư dân"));
+        User user = resident.getUser();
+        if (user == null) {
+            throw new BusinessException("Cư dân chưa được liên kết với tài khoản đăng nhập");
+        }
+        AuthService.ResetLinkDispatch dispatch = authService.createAndEmailResetLink(user, false);
+        User actor = findUserOrThrow(SecurityUtils.getCurrentUserId());
+        activityLogService.log(actor.getId(), actor.getUsername(), "ISSUE_ACTIVATION",
+                "RESIDENT", resident.getId(),
+                "Cấp liên kết kích hoạt tài khoản cho cư dân " + resident.getFullName());
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("username", user.getUsername());
+        result.put("emailSent", dispatch.emailDelivered());
+        if (!dispatch.emailDelivered()) {
+            result.put("activationLink", dispatch.resetLink());
+        }
+        return result;
     }
 
     private RelationshipType mapRelationshipType(ResidencyRequestType type) {

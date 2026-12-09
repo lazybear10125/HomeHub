@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRightLeft, Edit2, History, Plus, UserPlus } from 'lucide-react';
-import { buildingApi } from '../../services/endpoints';
+import { ArrowRightLeft, Edit2, History, KeyRound, Plus, RefreshCw, ShieldOff, UserPlus } from 'lucide-react';
+import { buildingApi, residencyApi } from '../../services/endpoints';
 import { residentSchema } from '../../schemas/forms';
 import { useToast } from '../../contexts/toast-context';
 import { useDebounce } from '../../hooks/use-debounce';
@@ -43,6 +43,9 @@ export function ResidentsPage() {
     primaryResident: true,
     note: '',
   });
+  const [renewModal, setRenewModal] = useState(null);
+  const [renewForm, setRenewForm] = useState({ newEndDate: '', note: '' });
+  const [activationInfo, setActivationInfo] = useState(null);
 
   const debouncedKeyword = useDebounce(keyword);
 
@@ -86,9 +89,9 @@ export function ResidentsPage() {
   const openEdit = (r) => {
     setEditing(r);
     reset({
-      fullName: r.fullName,
+      fullName: r.fullName || '',
       idCardNumber: r.idCardNumber || '',
-      phone: r.phone,
+      phone: r.phone || '',
       email: r.email || '',
       gender: r.gender || 'Nam',
       hometown: r.hometown || '',
@@ -174,6 +177,50 @@ export function ResidentsPage() {
     }
   };
 
+  const handleRenewTenancy = async (e) => {
+    e.preventDefault();
+    try {
+      await residencyApi.renewTenancy(renewModal.id, renewForm);
+      toast.success('Gia hạn hợp đồng thuê thành công');
+      setRenewModal(null);
+      if (historyResident) {
+        setHistoryResident(await buildingApi.getResident(historyResident.id));
+      }
+      load(page);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
+  const handleEndOwnership = async (ownerId) => {
+    try {
+      await residencyApi.endOwnership(ownerId, {
+        endDate: new Date().toISOString().slice(0, 10),
+        note: 'Kết thúc quyền sở hữu',
+      });
+      toast.success('Đã kết thúc quyền sở hữu');
+      if (historyResident) {
+        setHistoryResident(await buildingApi.getResident(historyResident.id));
+      }
+      load(page);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
+  const handleSendActivation = async (resident) => {
+    try {
+      const res = await buildingApi.sendResidentActivation(resident.id);
+      if (res?.emailSent) {
+        toast.success('Đã gửi email kích hoạt tài khoản tới cư dân');
+      } else if (res?.activationLink) {
+        setActivationInfo({ fullName: resident.fullName, ...res });
+      }
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -230,6 +277,9 @@ export function ResidentsPage() {
                     title="Gán căn hộ"
                   >
                     <UserPlus className="h-3.5 w-3.5" /> Gán căn
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => handleSendActivation(r)} title="Cấp kích hoạt tài khoản">
+                    <KeyRound className="h-4 w-4" />
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => setHistoryResident(r)} title="Lịch sử cư trú">
                     <History className="h-4 w-4" />
@@ -316,7 +366,19 @@ export function ResidentsPage() {
               title: 'Thao tác',
               render: (x) =>
                 x.active ? (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {x.relationshipType === 'TENANT' && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setRenewModal(x);
+                          setRenewForm({ newEndDate: x.endDate || new Date().toISOString().slice(0, 10), note: '' });
+                        }}
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" /> Gia hạn
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="secondary"
@@ -335,6 +397,30 @@ export function ResidentsPage() {
             },
           ]}
         />
+        {historyResident?.ownerships?.length > 0 && (
+          <div className="mt-5 pt-4 border-t border-ocean-border/15 space-y-2">
+            <h4 className="text-sm font-semibold text-ocean-text">Quyền sở hữu căn hộ</h4>
+            {historyResident.ownerships.map((own) => (
+              <div key={own.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ocean-border/15 p-3 text-xs">
+                <div>
+                  <strong>{own.apartmentCode}</strong> · {own.ownershipType} ({own.ownershipPercentage ?? 100}%)
+                  {own.ownershipCertificateNo ? ` · Số sổ: ${own.ownershipCertificateNo}` : ''}
+                  <div className="text-ocean-text/60 mt-0.5">
+                    Từ {formatDate(own.startDate)}{own.endDate ? ` · Đến ${formatDate(own.endDate)}` : ''}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={own.active ? 'success' : 'neutral'}>{own.active ? 'Đang sở hữu' : 'Đã kết thúc'}</Badge>
+                  {own.active && (
+                    <Button size="sm" variant="danger" onClick={() => handleEndOwnership(own.id)}>
+                      <ShieldOff className="h-3.5 w-3.5" /> Kết thúc sở hữu
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Modal>
 
       <Modal open={Boolean(moveModal)} onClose={() => setMoveModal(null)} title={`Chuyển từ căn ${moveModal?.apartmentCode || ''}`}>
@@ -357,6 +443,42 @@ export function ResidentsPage() {
             <Button type="submit">Xác nhận chuyển</Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={Boolean(renewModal)} onClose={() => setRenewModal(null)} title={`Gia hạn hợp đồng thuê — ${renewModal?.apartmentCode || ''}`}>
+        <form onSubmit={handleRenewTenancy} className="space-y-4">
+          <Input label="Ngày hết hạn mới" type="date" required value={renewForm.newEndDate} onChange={(e) => setRenewForm({ ...renewForm, newEndDate: e.target.value })} />
+          <Input label="Ghi chú" value={renewForm.note} onChange={(e) => setRenewForm({ ...renewForm, note: e.target.value })} />
+          <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
+            <Button variant="secondary" onClick={() => setRenewModal(null)}>Hủy</Button>
+            <Button type="submit">Xác nhận gia hạn</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(activationInfo)} onClose={() => setActivationInfo(null)} title={`Kích hoạt tài khoản — ${activationInfo?.fullName || ''}`}>
+        <div className="space-y-3 text-sm">
+          <p className="text-ocean-text/75">
+            Tên đăng nhập: <strong>{activationInfo?.username}</strong>. Gửi liên kết bên dưới cho cư dân thiết lập mật khẩu:
+          </p>
+          <input
+            readOnly
+            value={activationInfo?.activationLink || ''}
+            onClick={(e) => e.target.select()}
+            className="w-full rounded-lg border border-ocean-border/25 bg-ocean-surface px-3 py-2 text-xs font-mono"
+          />
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              onClick={() => {
+                navigator.clipboard?.writeText(activationInfo?.activationLink || '');
+                toast.success('Đã sao chép liên kết kích hoạt');
+              }}
+            >
+              Sao chép liên kết
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

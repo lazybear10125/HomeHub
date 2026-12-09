@@ -69,6 +69,29 @@ public final class DashboardDtos {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    public static class ApartmentDebtDto {
+        private Long apartmentId;
+        private String apartmentCode;
+        private BigDecimal totalBilled;
+        private BigDecimal totalPaid;
+        private BigDecimal remainingDebt;
+        private long overdueCount;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class FeeBreakdownDto {
+        private String category;
+        private BigDecimal billedAmount;
+        private long itemCount;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class AccountantDashboardDto {
         private long totalInvoices;
         private BigDecimal totalBilled;
@@ -77,6 +100,8 @@ public final class DashboardDtos {
         private long overdueInvoices;
         private long pendingPayments;
         private List<MonthlyRevenueDto> monthlyRevenue;
+        private List<ApartmentDebtDto> apartmentDebts;
+        private List<FeeBreakdownDto> feeCategoryBreakdown;
     }
 
     @Data

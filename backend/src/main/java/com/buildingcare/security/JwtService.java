@@ -6,7 +6,9 @@ import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -14,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Date;
 import java.util.HexFormat;
@@ -32,11 +35,18 @@ public class JwtService {
     @Value("${app.jwt.refresh-expiration-ms:604800000}")
     private long refreshExpirationMs;
 
+    @Autowired(required = false)
+    private Environment environment;
+
     private SecretKey signingKey;
 
     @PostConstruct
     public void init() {
+        boolean prodProfile = isProductionProfile();
         if (configuredSecret == null || configuredSecret.isBlank()) {
+            if (prodProfile) {
+                throw new IllegalStateException("JWT_SECRET must be configured when running in a production profile.");
+            }
             byte[] randomKey = new byte[48];
             new SecureRandom().nextBytes(randomKey);
             this.signingKey = Keys.hmacShaKeyFor(randomKey);
@@ -45,10 +55,13 @@ public class JwtService {
             byte[] keyBytes;
             try {
                 keyBytes = Decoders.BASE64.decode(configuredSecret);
-            } catch (IllegalArgumentException ex) {
+            } catch (RuntimeException ex) {
                 keyBytes = configuredSecret.getBytes(StandardCharsets.UTF_8);
             }
             if (keyBytes.length < 32) {
+                if (prodProfile) {
+                    throw new IllegalStateException("JWT_SECRET must be at least 32 bytes (256 bits) in a production profile.");
+                }
                 try {
                     keyBytes = MessageDigest.getInstance("SHA-256").digest(keyBytes);
                 } catch (NoSuchAlgorithmException e) {
@@ -57,6 +70,16 @@ public class JwtService {
             }
             this.signingKey = Keys.hmacShaKeyFor(keyBytes);
         }
+    }
+
+    private boolean isProductionProfile() {
+        if (environment == null) {
+            return false;
+        }
+        return Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(p -> "prod".equalsIgnoreCase(p)
+                        || "production".equalsIgnoreCase(p)
+                        || "render".equalsIgnoreCase(p));
     }
 
     public String generateAccessToken(CustomUserDetails user) {
@@ -101,6 +124,7 @@ public class JwtService {
                 && username.equals(userDetails.getUsername())
                 && expiration != null
                 && expiration.after(new Date())
+                && userDetails.isEnabled()
                 && userDetails.isAccountNonLocked();
     }
 

@@ -43,10 +43,25 @@ export function VehiclesPage({ residentMode = false }) {
     try {
       if (residentMode) {
         const [myVehs, myApts] = await Promise.all([vehiclesApi.myVehicles(), buildingApi.myApartments()]);
-        setVehicles(myVehs || []);
+        const kw = debouncedKeyword.trim().toLowerCase();
+        const filtered = (myVehs || []).filter((v) => {
+          const matchKw =
+            !kw ||
+            v.licensePlate?.toLowerCase().includes(kw) ||
+            v.brand?.toLowerCase().includes(kw) ||
+            v.apartmentCode?.toLowerCase().includes(kw);
+          const matchType = !typeFilter || v.vehicleType === typeFilter;
+          const matchStatus = !statusFilter || v.status === statusFilter;
+          return matchKw && matchType && matchStatus;
+        });
+        const pageSize = 10;
+        const tp = Math.max(1, Math.ceil(filtered.length / pageSize));
+        const safePage = Math.min(targetPage, tp - 1);
+        setVehicles(filtered.slice(safePage * pageSize, (safePage + 1) * pageSize));
         setApartments(myApts || []);
-        setTotalPages(1);
-        setTotalElements(myVehs?.length || 0);
+        setPage(safePage);
+        setTotalPages(tp);
+        setTotalElements(filtered.length);
       } else {
         const [vehRes, aptRes] = await Promise.all([
           vehiclesApi.list({
@@ -145,21 +160,19 @@ export function VehiclesPage({ residentMode = false }) {
       </div>
 
       <Card>
-        {!residentMode && (
-          <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm biển số, căn hộ, chủ xe...">
-            <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-40">
-              <option value="">Tất cả loại xe</option>
-              <option value="MOTORBIKE">Xe máy</option>
-              <option value="CAR">Ô tô</option>
-              <option value="OTHER">Khác</option>
-            </Select>
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-40">
-              <option value="">Mọi trạng thái</option>
-              <option value="ACTIVE">Đang hoạt động</option>
-              <option value="INACTIVE">Ngừng đăng ký</option>
-            </Select>
-          </SearchFilterBar>
-        )}
+        <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm biển số, căn hộ, hãng xe...">
+          <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-40">
+            <option value="">Tất cả loại xe</option>
+            <option value="MOTORBIKE">Xe máy</option>
+            <option value="CAR">Ô tô</option>
+            <option value="OTHER">Khác</option>
+          </Select>
+          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-40">
+            <option value="">Mọi trạng thái</option>
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="INACTIVE">Ngừng đăng ký</option>
+          </Select>
+        </SearchFilterBar>
 
         <DataTable
           data={vehicles}
@@ -199,9 +212,7 @@ export function VehiclesPage({ residentMode = false }) {
             },
           ]}
         />
-        {!residentMode && (
-          <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
-        )}
+        <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
       </Card>
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Cập nhật phương tiện' : 'Đăng ký phương tiện'}>

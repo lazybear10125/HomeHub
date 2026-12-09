@@ -24,10 +24,12 @@ export const usersApi = {
   updateStatus: (id, status) =>
     unwrap(api.patch(`/users/${id}/status`, { status })),
   assignRoles: (id, roles) => unwrap(api.put(`/users/${id}/roles`, { roles })),
+  sendReset: (id) => unwrap(api.post(`/users/${id}/send-reset`)),
   roles: () => unwrap(api.get("/roles")),
   technicians: () => unwrap(api.get("/users/technicians")),
   activityLogs: (params) => unwrap(api.get("/activity-logs", { params })),
   settings: () => unwrap(api.get("/settings")),
+  publicBuildingInfo: () => unwrap(api.get("/settings/public")),
   updateSetting: (key, settingValue) =>
     unwrap(api.put(`/settings/${key}`, { settingValue })),
 };
@@ -36,10 +38,12 @@ export const buildingApi = {
   buildings: () => unwrap(api.get("/buildings")),
   createBuilding: (payload) => unwrap(api.post("/buildings", payload)),
   updateBuilding: (id, payload) => unwrap(api.put(`/buildings/${id}`, payload)),
+  deleteBuilding: (id) => unwrap(api.delete(`/buildings/${id}`)),
 
   floors: (params) => unwrap(api.get("/floors", { params })),
   createFloor: (payload) => unwrap(api.post("/floors", payload)),
   updateFloor: (id, payload) => unwrap(api.put(`/floors/${id}`, payload)),
+  deleteFloor: (id) => unwrap(api.delete(`/floors/${id}`)),
   floorApartments: (id) => unwrap(api.get(`/floors/${id}/apartments`)),
 
   apartments: (params) => unwrap(api.get("/apartments", { params })),
@@ -55,6 +59,7 @@ export const buildingApi = {
   getResident: (id) => unwrap(api.get(`/residents/${id}`)),
   createResident: (payload) => unwrap(api.post("/residents", payload)),
   updateResident: (id, payload) => unwrap(api.put(`/residents/${id}`, payload)),
+  sendResidentActivation: (id) => unwrap(api.post(`/residents/${id}/send-activation`)),
   assignResident: (payload) => unwrap(api.post("/residents/assign", payload)),
   endResidency: (residencyId, payload) =>
     unwrap(api.post(`/residents/residencies/${residencyId}/end`, payload)),
@@ -90,8 +95,23 @@ export const complaintsApi = {
   myTasks: (params) =>
     unwrap(api.get("/complaint-assignments/my-tasks", { params })),
   acceptTask: (id) => unwrap(api.post(`/complaint-assignments/${id}/accept`)),
+  returnTask: (id, reason) =>
+    unwrap(api.post(`/complaint-assignments/${id}/return`, { reason })),
   addComment: (payload) => unwrap(api.post("/complaint-comments", payload)),
   submitRating: (payload) => unwrap(api.post("/complaint-ratings", payload)),
+};
+
+export const aiComplaintsApi = {
+  status: () => unwrap(api.get("/ai/complaints/status")),
+  chat: (payload) => unwrap(api.post("/ai/complaints/chat", payload)),
+  confirm: (payload) => unwrap(api.post("/ai/complaints/confirm", payload)),
+};
+
+export const homehubAiApi = {
+  status: () => unwrap(api.get("/ai/assistant/status")),
+  ask: (payload) => unwrap(api.post("/ai/assistant/ask", payload)),
+  analyzeComplaint: (complaintId) =>
+    unwrap(api.post(`/ai/assistant/complaints/${complaintId}/analyze`)),
 };
 
 export const financeApi = {
@@ -103,7 +123,14 @@ export const financeApi = {
   invoices: (params) => unwrap(api.get("/invoices", { params })),
   myInvoices: () => unwrap(api.get("/invoices/my")),
   getInvoice: (id) => unwrap(api.get(`/invoices/${id}`)),
+  downloadInvoicePdf: (id) =>
+    api.get(`/invoices/${id}/pdf`, { responseType: "blob" }).then((r) => r.data),
+  downloadInvoicePng: (id) =>
+    api.get(`/invoices/${id}/png`, { responseType: "blob" }).then((r) => r.data),
   createInvoice: (payload) => unwrap(api.post("/invoices", payload)),
+  updateInvoice: (id, payload) => unwrap(api.put(`/invoices/${id}`, payload)),
+  cancelInvoice: (id, reason) =>
+    unwrap(api.post(`/invoices/${id}/cancel`, { reason })),
   generateBatch: (payload) =>
     unwrap(api.post("/invoices/generate-batch", payload)),
   markOverdue: () => unwrap(api.post("/invoices/mark-overdue")),
@@ -113,6 +140,10 @@ export const financeApi = {
   confirmPayment: (id) => unwrap(api.post(`/payments/${id}/confirm`)),
   rejectPayment: (id, reason) =>
     unwrap(api.post(`/payments/${id}/reject`, { reason })),
+  downloadPaymentReceiptPdf: (id) =>
+    api
+      .get(`/payments/${id}/receipt/pdf`, { responseType: "blob" })
+      .then((r) => r.data),
 
   paymentAccounts: () => unwrap(api.get("/payment-accounts")),
   createPaymentAccount: (payload) =>
@@ -121,8 +152,59 @@ export const financeApi = {
     unwrap(api.put(`/payment-accounts/${id}`, payload)),
 };
 
+export const utilityApi = {
+  overview: (params) => unwrap(api.get("/utility-readings/overview", { params })),
+  periodReadings: (params) => unwrap(api.get("/utility-readings", { params })),
+  saveBatch: (payload) => unwrap(api.post("/utility-readings/batch", payload)),
+  aiScan: ({ apartmentId, utilityType, billingYear, billingMonth, file }) => {
+    const formData = new FormData();
+    formData.append("apartmentId", String(apartmentId));
+    formData.append("utilityType", utilityType);
+    formData.append("billingYear", String(billingYear));
+    formData.append("billingMonth", String(billingMonth));
+    formData.append("file", file);
+    return unwrap(
+      api.post("/utility-readings/ai-scan", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      }),
+    );
+  },
+  confirmReading: (id, payload) => unwrap(api.post(`/utility-readings/${id}/confirm`, payload)),
+  technicianTasks: (params) => unwrap(api.get("/utility-readings/my-tasks", { params })),
+  technicianSubmit: (payload) => unwrap(api.post("/utility-readings/technician-submit", payload)),
+  periods: () => unwrap(api.get("/utility-readings/periods")),
+  savePeriod: (payload) => unwrap(api.post("/utility-readings/periods", payload)),
+  togglePeriodLock: (id, lock) =>
+    unwrap(api.patch(`/utility-readings/periods/${id}/lock`, null, { params: { lock } })),
+  generateInvoices: (payload) => unwrap(api.post("/utility-readings/generate-invoices", payload)),
+  tariffs: () => unwrap(api.get("/utility-readings/tariffs")),
+  createTariff: (payload) => unwrap(api.post("/utility-readings/tariffs", payload)),
+  updateTariff: (id, payload) => unwrap(api.put(`/utility-readings/tariffs/${id}`, payload)),
+  toggleTariff: (id, active) =>
+    unwrap(api.patch(`/utility-readings/tariffs/${id}/status`, null, { params: { active } })),
+  tariffHistory: (tariffId) =>
+    unwrap(api.get("/utility-readings/tariffs/history", { params: tariffId ? { tariffId } : undefined })),
+  report: (params) => unwrap(api.get("/utility-readings/report", { params })),
+  exportXlsx: (params) =>
+    api.get("/utility-readings/export-xlsx", { params, responseType: "blob" }).then((r) => r.data),
+  myReadings: () => unwrap(api.get("/utility-readings/my")),
+};
+
+export const maintenanceApi = {
+  assets: () => unwrap(api.get("/maintenance/assets")),
+  createAsset: (payload) => unwrap(api.post("/maintenance/assets", payload)),
+  updateAsset: (id, payload) => unwrap(api.put(`/maintenance/assets/${id}`, payload)),
+  schedules: () => unwrap(api.get("/maintenance/schedules")),
+  createSchedule: (payload) => unwrap(api.post("/maintenance/schedules", payload)),
+  updateSchedule: (id, payload) => unwrap(api.put(`/maintenance/schedules/${id}`, payload)),
+  logs: (assetId) =>
+    unwrap(api.get("/maintenance/logs", { params: assetId ? { assetId } : undefined })),
+  recordLog: (payload) => unwrap(api.post("/maintenance/logs", payload)),
+};
+
 export const communicationApi = {
   announcements: (params) => unwrap(api.get("/announcements", { params })),
+  announcementDetail: (id) => unwrap(api.get(`/announcements/${id}`)),
   createAnnouncement: (payload) => unwrap(api.post("/announcements", payload)),
   notifications: (params) => unwrap(api.get("/notifications", { params })),
   unreadCount: () => unwrap(api.get("/notifications/unread-count")),
@@ -135,11 +217,37 @@ export const dashboardApi = {
   accountant: () => unwrap(api.get("/dashboard/accountant")),
   technician: () => unwrap(api.get("/dashboard/technician")),
   resident: () => unwrap(api.get("/dashboard/resident")),
-  financialReport: () => unwrap(api.get("/reports/financial")),
+  financialReport: (params) =>
+    unwrap(api.get("/reports/financial", { params })),
   exportInvoicesCsv: (params) =>
     api
       .get("/reports/invoices/export", { params, responseType: "blob" })
       .then((r) => r.data),
+  exportInvoicesXlsx: (params) =>
+    api
+      .get("/reports/invoices/export-xlsx", { params, responseType: "blob" })
+      .then((r) => r.data),
+};
+
+export const documentsApi = {
+  list: (params) => unwrap(api.get("/documents", { params })),
+  upload: ({ title, category, description, contentSummary, published, file }) => {
+    const formData = new FormData();
+    formData.append("title", title);
+    formData.append("category", category);
+    if (description) formData.append("description", description);
+    if (contentSummary) formData.append("contentSummary", contentSummary);
+    formData.append("published", String(Boolean(published)));
+    formData.append("file", file);
+    return unwrap(
+      api.post("/documents", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      }),
+    );
+  },
+  downloadBlob: (id) =>
+    api.get(`/documents/${id}/download`, { responseType: "blob" }),
+  remove: (id) => unwrap(api.delete(`/documents/${id}`)),
 };
 
 export const filesApi = {
@@ -219,4 +327,51 @@ export const residencyApi = {
     unwrap(api.post(`/manager/tenancies/${residencyId}/renew`, payload)),
   endOwnership: (ownerId, payload) =>
     unwrap(api.post(`/manager/ownerships/${ownerId}/end`, payload)),
+};
+
+export const contractsApi = {
+  list: (params) => unwrap(api.get("/contracts", { params })),
+  myContracts: () => unwrap(api.get("/contracts/my")),
+  alertsSummary: () => unwrap(api.get("/contracts/alerts-summary")),
+  get: (id) => unwrap(api.get(`/contracts/${id}`)),
+  create: (payload) => unwrap(api.post("/contracts", payload)),
+  update: (id, payload) => unwrap(api.put(`/contracts/${id}`, payload)),
+  uploadDocument: (id, file) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return unwrap(
+      api.post(`/contracts/${id}/document`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      }),
+    );
+  },
+  downloadDocumentBlob: (id, attachment = false) =>
+    api.get(`/contracts/${id}/document/download`, {
+      params: { attachment },
+      responseType: "blob",
+    }),
+  verify: (id, payload) => unwrap(api.post(`/contracts/${id}/verify`, payload || {})),
+  reject: (id, reason) => unwrap(api.post(`/contracts/${id}/reject`, { reason })),
+  requestMoreInfo: (id, reason) =>
+    unwrap(api.post(`/contracts/${id}/request-more-info`, { reason })),
+  extend: (id, payload) => unwrap(api.post(`/contracts/${id}/extend`, payload)),
+  terminate: (id, reason) => unwrap(api.post(`/contracts/${id}/terminate`, { reason })),
+};
+
+export const googleSheetsApi = {
+  overview: () => unwrap(api.get("/integrations/google-sheets/overview")),
+  updateConfig: (payload) => unwrap(api.put("/integrations/google-sheets/config", payload)),
+  testConnection: () => unwrap(api.post("/integrations/google-sheets/test-connection")),
+  inspect: () => unwrap(api.get("/integrations/google-sheets/inspect")),
+  ensureTabs: () => unwrap(api.post("/integrations/google-sheets/ensure-tabs")),
+  sync: (payload) => unwrap(api.post("/integrations/google-sheets/sync", payload || {})),
+  retryFailed: () => unwrap(api.post("/integrations/google-sheets/retry-failed")),
+  previewImport: (moduleName) =>
+    unwrap(api.post("/integrations/google-sheets/import/preview", { moduleName })),
+  applyImport: (moduleName) =>
+    unwrap(api.post("/integrations/google-sheets/import/apply", { moduleName })),
+  conflicts: () => unwrap(api.get("/integrations/google-sheets/conflicts")),
+  resolveConflict: (id, payload) =>
+    unwrap(api.post(`/integrations/google-sheets/conflicts/${id}/resolve`, payload)),
+  logs: (params) => unwrap(api.get("/integrations/google-sheets/logs", { params })),
 };

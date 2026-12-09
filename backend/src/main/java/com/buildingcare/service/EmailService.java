@@ -28,9 +28,13 @@ public class EmailService {
     @Value("${app.mail.from:no-reply@buildingcare.local}")
     private String mailFrom;
 
-    public void ensureSmtpConfigured() {
+    public boolean isSmtpConfigured() {
         JavaMailSender sender = mailSenderProvider.getIfAvailable();
-        if (sender == null || mailHost == null || mailHost.isBlank()) {
+        return sender != null && mailHost != null && !mailHost.isBlank();
+    }
+
+    public void ensureSmtpConfigured() {
+        if (!isSmtpConfigured()) {
             throw new ServiceUnavailableException(
                     "Dịch vụ gửi email chưa được cấu hình trên máy chủ. Vui lòng liên hệ quản trị viên");
         }

@@ -3,14 +3,18 @@ package com.buildingcare.repository;
 import com.buildingcare.entity.Payment;
 import com.buildingcare.entity.enums.PaymentMethod;
 import com.buildingcare.entity.enums.PaymentStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     boolean existsByTransactionReferenceIgnoreCase(String transactionReference);
@@ -18,6 +22,13 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     boolean existsByPaymentCode(String paymentCode);
 
     long countByStatus(PaymentStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Payment p JOIN FETCH p.invoice i JOIN FETCH p.apartment a WHERE p.id = :id")
+    Optional<Payment> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p WHERE p.invoice.id = :invoiceId AND p.status = com.buildingcare.entity.enums.PaymentStatus.PENDING")
+    BigDecimal sumPendingAmountByInvoiceId(@Param("invoiceId") Long invoiceId);
 
     @Query("SELECT p FROM Payment p JOIN FETCH p.invoice i JOIN FETCH p.apartment a WHERE p.invoice.id = :invoiceId ORDER BY p.createdAt DESC")
     List<Payment> findByInvoiceIdOrderByCreatedAtDesc(@Param("invoiceId") Long invoiceId);

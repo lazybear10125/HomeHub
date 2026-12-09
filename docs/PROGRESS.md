@@ -1,7 +1,7 @@
 # Tiến độ triển khai dự án BuildingCare
 
-- **Giai đoạn hiện tại:** Hoàn tất toàn bộ 6 giai đoạn, Phân hệ Authentication đầy đủ & Nghiệp vụ Đăng ký Cư dân – Quản lý Quan hệ Cư dân – Căn hộ
-- **Cập nhật lần cuối:** 2026-12-08
+- **Giai đoạn hiện tại:** Hoàn tất toàn bộ 6 giai đoạn, Authentication, Quản lý Quan hệ Cư dân – Căn hộ & **HomeHub AI – Smart Complaint Assistant**
+- **Cập nhật lần cuối:** 2026-12-09
 
 ## 1. Đã hoàn thành
 - [x] **Giai đoạn 1 — Khảo sát & Thiết kế:** Cấu trúc thư mục, schema chuẩn hóa (`database/apartment_management.sql`), `docs/ERD.md`, `docs/DATABASE.md`, `docs/USE_CASE.md`.
@@ -29,6 +29,10 @@
   - Hỗ trợ `ownershipPercentage` (tổng đồng sở hữu `<= 100%`), `sponsorName` cho `FAMILY_MEMBER`, trạng thái `NEED_MORE_INFO`, `from_status -> to_status` + `reason` trên `residency_relationship_logs`.
   - Hỗ trợ Ban quản lý tiếp nhận hồ sơ trực tiếp tại văn phòng (`OFFLINE`, `createdBy=staff`, `channel=OFFLINE`, `POST /api/manager/residency-requests/offline`) đi qua hàng chờ xác minh chuẩn (`PENDING`).
   - Migration SQL idempotent tại `database/migrations/20261208_buildings_and_apartment_code_rules.sql`.
+- [x] **Giai đoạn 4e — HomeHub AI Smart Complaint Assistant (Backend + Frontend + DB + E2E):**
+  - Bổ sung 4 cột nullable (`ai_summary`, `ai_suggested_priority`, `ai_suggested_category_code`, `client_request_id`) và unique constraint `(resident_id, client_request_id)` vào `complaints`, kèm migration idempotent cho PostgreSQL và MySQL/MariaDB.
+  - Backend tích hợp Gemini API qua `AiProperties`, `GeminiLlmClient` (header `x-goog-api-key`, JSON schema, fallback model, bounded retry, timeout, không lộ secret), `AiChatRateLimiter`, `AiComplaintAssistantService` (sanitize HTML/URL, phát hiện cảnh báo khẩn cấp, validate danh mục/ưu tiên/quyền căn hộ), `AiComplaintSubmissionService` (idempotent confirm theo `clientRequestId`).
+  - Frontend bổ sung `/resident/complaints/ai-assistant` (`AiComplaintAssistantPage`, `ChatMessageList`, `ComplaintDraftCard`, `ai-complaint-helpers.js`) với `sessionStorage` theo `user.id`, xóa phiên khi đăng xuất, đính kèm ảnh, chuyển form truyền thống giữ nguyên nội dung, và trạng thái fallback khi AI không khả dụng.
 - [x] **Giai đoạn 5 — Kiểm thử:** Đã viết và chạy bộ test JUnit + Mockito + MockMvc (`./mvnw clean test`: 10/10 test methods pass, 0 failures) bao phủ nghiệp vụ, RBAC/IDOR, 19 tình huống Authentication, tự sinh mã căn hộ/khóa sửa mã, tra cứu `code + floorNumber` & quên mã, `NEED_MORE_INFO`, đồng sở hữu `%`, `MEMBER` không được mời thành viên, và tiếp nhận `OFFLINE`; kiểm tra build production Frontend (`npm run build`: 0 lỗi).
 - [x] **Giai đoạn 6 — Tài liệu & Triển khai:** `docs/API.md`, `docs/DATABASE.md`, `docs/ERD.md`, `docs/ARCHITECTURE.md`, `docs/SETUP.md`, `docs/PROGRESS.md`, `README.md`, `docker-compose.yml`, `Dockerfile`, `.env.example`.
 

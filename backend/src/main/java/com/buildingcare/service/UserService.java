@@ -2,6 +2,7 @@ package com.buildingcare.service;
 
 import com.buildingcare.common.PageResponse;
 import com.buildingcare.dto.user.UserDtos;
+import com.buildingcare.entity.Resident;
 import com.buildingcare.entity.Role;
 import com.buildingcare.entity.User;
 import com.buildingcare.entity.UserRole;
@@ -11,6 +12,7 @@ import com.buildingcare.exception.BusinessException;
 import com.buildingcare.exception.ConflictException;
 import com.buildingcare.exception.ResourceNotFoundException;
 import com.buildingcare.repository.RefreshTokenRepository;
+import com.buildingcare.repository.ResidentRepository;
 import com.buildingcare.repository.RoleRepository;
 import com.buildingcare.repository.UserRepository;
 import com.buildingcare.security.SecurityUtils;
@@ -31,6 +33,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final ResidentRepository residentRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final ActivityLogService activityLogService;
@@ -71,6 +74,9 @@ public class UserService {
 
         assignRoleEntities(user, req.getRoles());
         user = userRepository.save(user);
+        if (req.getRoles().contains(RoleCode.RESIDENT)) {
+            ensureResidentForUser(user);
+        }
 
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "CREATE_USER", "USER", user.getId(), "Tạo tài khoản " + user.getUsername());
@@ -95,6 +101,7 @@ public class UserService {
             user.setAvatarUrl(req.getAvatarUrl().trim());
         }
         user = userRepository.save(user);
+        syncLinkedResidentProfile(user);
 
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "UPDATE_USER", "USER", user.getId(), "Cập nhật thông tin tài khoản " + user.getUsername());
@@ -113,6 +120,10 @@ public class UserService {
         }
         user.setStatus(status);
         user = userRepository.save(user);
+        residentRepository.findByUserIdAndDeletedAtIsNull(user.getId()).ifPresent(resident -> {
+            resident.setStatus(status == UserStatus.LOCKED ? "INACTIVE" : "ACTIVE");
+            residentRepository.save(resident);
+        });
         if (status == UserStatus.LOCKED) {
             refreshTokenRepository.revokeAllByUserId(user.getId(), LocalDateTime.now());
         }
@@ -129,10 +140,80 @@ public class UserService {
         userRepository.flush();
         assignRoleEntities(user, roleCodes);
         user = userRepository.save(user);
+        if (roleCodes.contains(RoleCode.RESIDENT)) {
+            ensureResidentForUser(user);
+        }
 
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "ASSIGN_ROLES", "USER", user.getId(), "Cập nhật vai trò: " + roleCodes);
         return toUserDto(user);
+    }
+
+    @Transactional
+    public java.util.Map<String, Object> issuePasswordResetForUser(Long id, AuthService authService) {
+        User user = userRepository.findByIdWithRoles(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+        AuthService.ResetLinkDispatch dispatch = authService.createAndEmailResetLink(user, false);
+        activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
+                "ADMIN_SEND_PASSWORD_RESET", "USER", user.getId(),
+                "Cấp liên kết đặt lại mật khẩu cho " + user.getUsername());
+        java.util.Map<String, Object> res = new java.util.LinkedHashMap<>();
+        res.put("username", user.getUsername());
+        res.put("emailSent", dispatch.emailDelivered());
+        if (!dispatch.emailDelivered()) {
+            res.put("resetLink", dispatch.resetLink());
+        }
+        return res;
+    }
+
+    private void ensureResidentForUser(User user) {
+        if (residentRepository.findByUserIdAndDeletedAtIsNull(user.getId()).isPresent()) {
+            return;
+        }
+        Resident existing = null;
+        if (user.getEmail() != null && !user.getEmail().isBlank()) {
+            existing = residentRepository.findFirstByEmailIgnoreCaseAndUserIsNullAndDeletedAtIsNull(user.getEmail().trim())
+                    .orElse(null);
+        }
+        if (existing == null && user.getPhone() != null && !user.getPhone().isBlank()) {
+            existing = residentRepository.findFirstByPhoneAndUserIsNullAndDeletedAtIsNull(user.getPhone().trim())
+                    .orElse(null);
+        }
+        if (existing != null) {
+            existing.setUser(user);
+            if (existing.getFullName() == null || existing.getFullName().isBlank()) {
+                existing.setFullName(user.getFullName());
+            }
+            residentRepository.save(existing);
+            return;
+        }
+        String phone = (user.getPhone() != null && !user.getPhone().isBlank()) ? user.getPhone().trim() : null;
+        if (phone != null && residentRepository.existsByPhoneAndDeletedAtIsNull(phone)) {
+            phone = null;
+        }
+        residentRepository.save(Resident.builder()
+                .user(user)
+                .fullName(user.getFullName())
+                .email(user.getEmail())
+                .phone(phone)
+                .status(user.getStatus() == UserStatus.LOCKED ? "INACTIVE" : "ACTIVE")
+                .build());
+    }
+
+    private void syncLinkedResidentProfile(User user) {
+        residentRepository.findByUserIdAndDeletedAtIsNull(user.getId()).ifPresent(resident -> {
+            resident.setFullName(user.getFullName());
+            if (user.getEmail() != null && !user.getEmail().isBlank()) {
+                resident.setEmail(user.getEmail());
+            }
+            if (user.getPhone() != null && !user.getPhone().isBlank()
+                    && (!user.getPhone().equals(resident.getPhone())
+                            ? !residentRepository.existsByPhoneAndDeletedAtIsNull(user.getPhone())
+                            : true)) {
+                resident.setPhone(user.getPhone());
+            }
+            residentRepository.save(resident);
+        });
     }
 
     @Transactional(readOnly = true)

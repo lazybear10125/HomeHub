@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  Bot,
   Building2,
   Car,
   CreditCard,
   FileBarChart2,
   FileCheck2,
+  FileSpreadsheet,
   FileText,
+  Gauge,
   Home,
   Layers,
   LogOut,
@@ -23,7 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/auth-context';
-import { communicationApi } from '../services/endpoints';
+import { communicationApi, usersApi } from '../services/endpoints';
 import { ROLE_LABELS } from '../utils/formatters';
 import { HomeHubLogo } from '../components/home-hub-logo';
 
@@ -35,14 +38,21 @@ function getMenuItems(roles = []) {
       { to: '/admin/apartments', label: 'Quản lý căn hộ', icon: Building2 },
       { to: '/admin/residents', label: 'Quản lý cư dân', icon: Users },
       { to: '/admin/residency-requests', label: 'Duyệt hồ sơ cư trú', icon: FileCheck2 },
+      { to: '/admin/contracts', label: 'Hợp đồng căn hộ', icon: FileCheck2 },
       { to: '/admin/vehicles', label: 'Phương tiện', icon: Car },
       { to: '/admin/complaints', label: 'Phản ánh cư dân', icon: MessageSquareWarning },
       { to: '/admin/technicians', label: 'Kỹ thuật viên', icon: Wrench },
+      { to: '/admin/maintenance', label: 'Bảo trì thiết bị', icon: Wrench },
       { to: '/admin/fees', label: 'Danh mục phí', icon: Receipt },
+      { to: '/admin/utility-readings', label: 'Chỉ số Điện / Nước', icon: Gauge },
       { to: '/admin/invoices', label: 'Hóa đơn', icon: FileText },
       { to: '/admin/payments', label: 'Thanh toán', icon: CreditCard },
       { to: '/admin/announcements', label: 'Thông báo chung', icon: Megaphone },
+      { to: '/admin/documents', label: 'Tài liệu & Nội quy', icon: FileText },
+      { to: '/admin/notifications', label: 'Thông báo của tôi', icon: Bell },
       { to: '/admin/reports', label: 'Báo cáo tài chính', icon: FileBarChart2 },
+      { to: '/admin/integrations/google-sheets', label: 'Google Sheets Sync', icon: FileSpreadsheet },
+      { to: '/admin/ai-assistant', label: 'Hỏi đáp HomeHub AI', icon: Bot },
     ];
     if (roles.includes('ADMIN')) {
       items.splice(1, 0, { to: '/admin/users', label: 'Tài khoản & Quyền', icon: ShieldCheck });
@@ -56,9 +66,13 @@ function getMenuItems(roles = []) {
     return [
       { to: '/accountant/dashboard', label: 'Tổng quan tài chính', icon: Home },
       { to: '/accountant/fees', label: 'Danh mục phí', icon: Receipt },
+      { to: '/accountant/utility-readings', label: 'Chỉ số Điện / Nước', icon: Gauge },
       { to: '/accountant/invoices', label: 'Hóa đơn', icon: FileText },
       { to: '/accountant/payments', label: 'Thanh toán & Đối soát', icon: CreditCard },
       { to: '/accountant/reports', label: 'Báo cáo doanh thu', icon: FileBarChart2 },
+      { to: '/accountant/integrations/google-sheets', label: 'Google Sheets Sync', icon: FileSpreadsheet },
+      { to: '/accountant/ai-assistant', label: 'Hỏi đáp HomeHub AI', icon: Bot },
+      { to: '/accountant/notifications', label: 'Thông báo', icon: Bell },
       { to: '/accountant/profile', label: 'Hồ sơ cá nhân', icon: UserCheck },
     ];
   }
@@ -67,6 +81,11 @@ function getMenuItems(roles = []) {
     return [
       { to: '/technician/dashboard', label: 'Tổng quan công việc', icon: Home },
       { to: '/technician/tasks', label: 'Công việc được giao', icon: Wrench },
+      { to: '/technician/maintenance', label: 'Bảo trì thiết bị', icon: Wrench },
+      { to: '/technician/utility-readings', label: 'Ghi chỉ số Điện / Nước', icon: Gauge },
+      { to: '/technician/integrations/google-sheets', label: 'Google Sheets Sync', icon: FileSpreadsheet },
+      { to: '/technician/ai-assistant', label: 'Hỏi đáp HomeHub AI', icon: Bot },
+      { to: '/technician/notifications', label: 'Thông báo', icon: Bell },
       { to: '/technician/profile', label: 'Hồ sơ cá nhân', icon: UserCheck },
     ];
   }
@@ -74,9 +93,13 @@ function getMenuItems(roles = []) {
   return [
     { to: '/resident/dashboard', label: 'Trang chủ cư dân', icon: Home },
     { to: '/resident/apartment', label: 'Căn hộ của tôi', icon: Building2 },
+    { to: '/resident/contracts', label: 'Hợp đồng của tôi', icon: FileCheck2 },
     { to: '/resident/vehicles', label: 'Phương tiện', icon: Car },
     { to: '/resident/invoices', label: 'Hóa đơn & Thanh toán', icon: FileText },
+    { to: '/resident/utility-readings', label: 'Chỉ số Điện / Nước', icon: Gauge },
     { to: '/resident/complaints', label: 'Phản ánh của tôi', icon: MessageSquareWarning },
+    { to: '/resident/documents', label: 'Nội quy & Tài liệu', icon: FileText },
+    { to: '/resident/ai-assistant', label: 'Hỏi đáp HomeHub AI', icon: Bot },
     { to: '/resident/notifications', label: 'Thông báo', icon: Bell },
     { to: '/resident/profile', label: 'Thông tin cá nhân', icon: UserCheck },
   ];
@@ -85,26 +108,54 @@ function getMenuItems(roles = []) {
 export function PortalLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [buildingInfo, setBuildingInfo] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const menuItems = getMenuItems(user?.roles || []);
-  const primaryRole = user?.roles?.[0] || 'RESIDENT';
-  const notificationsPath = primaryRole === 'RESIDENT' ? '/resident/notifications' : null;
+  const roles = user?.roles || [];
+  const menuItems = getMenuItems(roles);
+  const notificationsPath = roles.includes('ADMIN') || roles.includes('MANAGER')
+    ? '/admin/notifications'
+    : roles.includes('ACCOUNTANT')
+      ? '/accountant/notifications'
+      : roles.includes('TECHNICIAN')
+        ? '/technician/notifications'
+        : '/resident/notifications';
 
   useEffect(() => {
     let active = true;
-    communicationApi
-      .unreadCount()
-      .then((res) => {
-        if (active) setUnreadCount(res?.unreadCount || 0);
+    usersApi
+      .publicBuildingInfo()
+      .then((info) => {
+        if (active && info) setBuildingInfo(info);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const refreshUnread = () => {
+      communicationApi
+        .unreadCount()
+        .then((res) => {
+          if (active) setUnreadCount(res?.unreadCount || 0);
+        })
+        .catch(() => {});
+    };
+    refreshUnread();
+    window.addEventListener('homehub:notifications-updated', refreshUnread);
+    const timer = window.setInterval(refreshUnread, 30000);
+    return () => {
+      active = false;
+      window.removeEventListener('homehub:notifications-updated', refreshUnread);
+      window.clearInterval(timer);
+    };
+  }, [location.pathname]);
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -191,7 +242,8 @@ export function PortalLayout() {
               <Menu className="h-5 w-5" />
             </button>
             <span className="text-sm font-medium text-ocean-text/70 hidden sm:inline">
-              Hệ thống quản lý vận hành & tiếp nhận phản ánh cư dân
+              {buildingInfo?.buildingName || 'HomeHub BuildingCare'}
+              {buildingInfo?.buildingAddress ? ` · ${buildingInfo.buildingAddress}` : ' · Hệ thống quản lý vận hành'}
             </span>
           </div>
 

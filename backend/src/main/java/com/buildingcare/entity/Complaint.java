@@ -8,7 +8,15 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "complaints")
+@Table(
+        name = "complaints",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_complaints_resident_client_req",
+                        columnNames = {"resident_id", "client_request_id"}
+                )
+        }
+)
 @Getter
 @Setter
 @Builder
@@ -58,6 +66,19 @@ public class Complaint {
 
     @Column(name = "resolution_summary", columnDefinition = "TEXT")
     private String resolutionSummary;
+
+    @Column(name = "ai_summary", length = 500)
+    private String aiSummary;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ai_suggested_priority", length = 20)
+    private ComplaintPriority aiSuggestedPriority;
+
+    @Column(name = "ai_suggested_category_code", length = 40)
+    private String aiSuggestedCategoryCode;
+
+    @Column(name = "client_request_id", length = 64)
+    private String clientRequestId;
 
     @Column(name = "due_date")
     private LocalDateTime dueDate;

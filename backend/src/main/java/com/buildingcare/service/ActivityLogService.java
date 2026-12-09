@@ -5,11 +5,16 @@ import com.buildingcare.entity.ActivityLog;
 import com.buildingcare.entity.User;
 import com.buildingcare.repository.ActivityLogRepository;
 import com.buildingcare.repository.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import java.time.LocalDate;
 
 @Service
 @RequiredArgsConstructor
@@ -23,18 +28,26 @@ public class ActivityLogService {
         User user = userId != null ? userRepository.findById(userId).orElse(null) : null;
         ActivityLog entry = ActivityLog.builder()
                 .user(user)
-                .username(username)
-                .action(action)
-                .entityType(entityType)
+                .username(truncate(username, 60))
+                .action(truncate(action, 80))
+                .entityType(truncate(entityType, 60))
                 .entityId(entityId)
-                .details(details)
+                .details(truncate(details, 1000))
+                .ipAddress(resolveClientIp())
                 .build();
         activityLogRepository.save(entry);
     }
 
+    private String truncate(String val, int maxLen) {
+        if (val == null || val.length() <= maxLen) {
+            return val;
+        }
+        return val.substring(0, maxLen);
+    }
+
     @Transactional(readOnly = true)
-    public Page<UserDtos.ActivityLogResponse> search(String keyword, String entityType, Pageable pageable) {
-        return activityLogRepository.searchLogs(emptyToNull(keyword), emptyToNull(entityType), pageable)
+    public Page<UserDtos.ActivityLogResponse> search(String keyword, String entityType, LocalDate from, LocalDate to, Pageable pageable) {
+        return activityLogRepository.searchLogs(emptyToNull(keyword), emptyToNull(entityType), from, to, pageable)
                 .map(al -> UserDtos.ActivityLogResponse.builder()
                         .id(al.getId())
                         .userId(al.getUser() != null ? al.getUser().getId() : null)
@@ -46,6 +59,30 @@ public class ActivityLogService {
                         .ipAddress(al.getIpAddress())
                         .createdAt(al.getCreatedAt())
                         .build());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<UserDtos.ActivityLogResponse> search(String keyword, String entityType, Pageable pageable) {
+        return search(keyword, entityType, null, null, pageable);
+    }
+
+    private String resolveClientIp() {
+        try {
+            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+                HttpServletRequest req = attrs.getRequest();
+                String forwarded = req.getHeader("X-Forwarded-For");
+                if (forwarded != null && !forwarded.isBlank()) {
+                    String first = forwarded.split(",")[0].trim();
+                    return first.length() <= 60 ? first : first.substring(0, 60);
+                }
+                String remote = req.getRemoteAddr();
+                if (remote != null && !remote.isBlank()) {
+                    return remote.length() <= 60 ? remote : remote.substring(0, 60);
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return null;
     }
 
     private String emptyToNull(String val) {

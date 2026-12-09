@@ -6,5 +6,6 @@ public enum NotificationType {
     PAYMENT,
     COMPLAINT,
     ANNOUNCEMENT,
-    RESIDENCY
+    RESIDENCY,
+    CONTRACT
 }

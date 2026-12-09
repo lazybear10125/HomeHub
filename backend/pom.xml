@@ -114,6 +114,13 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- PDF Export (OpenPDF LGPL with UTF-8 TrueType support) -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>2.0.3</version>
+        </dependency>
+
         <!-- Testing -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

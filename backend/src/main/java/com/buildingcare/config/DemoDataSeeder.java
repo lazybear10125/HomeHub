@@ -27,7 +27,7 @@ import java.util.*;
  */
 @Slf4j
 @Component
-@Profile("!prod")
+@Profile("!prod & !production & !render")
 @RequiredArgsConstructor
 public class DemoDataSeeder {
 
@@ -56,6 +56,9 @@ public class DemoDataSeeder {
     private final NotificationRepository notificationRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DemoOperationsSeeder demoOperationsSeeder;
 
     @Transactional
     public void seedIfNeeded(String rawPassword) {
@@ -648,6 +651,11 @@ public class DemoDataSeeder {
 
         // Invitations
         ensureInvitation(aptMap.get("A0502"), resUsers.get(14), null, "Lê Bảo Ngọc", "ngoc.le@buildingcare.vn", "0904555666", RelationshipType.MEMBER, InvitationStatus.PENDING);
+
+        if (demoOperationsSeeder != null) {
+            demoOperationsSeeder.seedOperationsData(
+                    buildingA, aptMap, residents, admin, manager, accountant, tech1, tech2);
+        }
 
         log.info("DemoDataSeeder completed cleanly.");
     }

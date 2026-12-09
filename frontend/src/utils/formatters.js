@@ -1,3 +1,20 @@
+export function resolveMediaUrl(url) {
+  if (!url) return '';
+  const trimmed = String(url).trim();
+  if (/^(https?:|data:|blob:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  let rawApiBase = (import.meta.env.VITE_API_BASE_URL || '/api').trim().replace(/\/+$/, '');
+  if (rawApiBase && !rawApiBase.startsWith('/') && !/^https?:\/\//i.test(rawApiBase)) {
+    rawApiBase = `https://${rawApiBase}`;
+  }
+  if (/^https?:/i.test(rawApiBase)) {
+    const backendOrigin = rawApiBase.replace(/\/api$/i, '');
+    return trimmed.startsWith('/') ? `${backendOrigin}${trimmed}` : `${backendOrigin}/${trimmed}`;
+  }
+  return trimmed;
+}
+
 export function formatCurrency(amount) {
   if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
     return '0 ₫';
@@ -78,6 +95,7 @@ export const INVOICE_STATUS_META = {
   PARTIALLY_PAID: { label: 'Thanh toán một phần', variant: 'info' },
   PAID: { label: 'Đã thanh toán', variant: 'success' },
   OVERDUE: { label: 'Quá hạn', variant: 'danger' },
+  CANCELLED: { label: 'Đã hủy', variant: 'neutral' },
 };
 
 export const PAYMENT_STATUS_META = {

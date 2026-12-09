@@ -34,7 +34,7 @@ public class Resident {
     @Column(length = 15)
     private String gender;
 
-    @Column(nullable = false, length = 20)
+    @Column(length = 20)
     private String phone;
 
     @Column(length = 120)

@@ -42,7 +42,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByUsernameAndDeletedAtIsNull(String username);
 
+    boolean existsByUsernameIgnoreCase(String username);
+
     boolean existsByEmailAndDeletedAtIsNull(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByPhoneAndDeletedAtIsNull(String phone);
 

@@ -33,6 +33,11 @@ public class CommunicationController {
         return ApiResponse.ok(notificationService.searchAnnouncements(keyword, type, pageable));
     }
 
+    @GetMapping("/announcements/{id}")
+    public ApiResponse<NotificationDtos.AnnouncementResponse> getAnnouncement(@PathVariable Long id) {
+        return ApiResponse.ok(notificationService.getAnnouncementDetail(id));
+    }
+
     @PostMapping("/announcements")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")

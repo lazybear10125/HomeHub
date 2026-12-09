@@ -6,5 +6,7 @@ backend/uploads/
 backend/private-uploads/
 frontend/dist/
 frontend/node_modules/
+frontend/playwright-report/
+frontend/test-results/
 *.log
 .DS_Store

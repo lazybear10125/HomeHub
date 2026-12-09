@@ -1,9 +1,20 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { authApi } from '../services/endpoints';
 import { registerUnauthorizedHandler, setAccessToken, setLoggingOut } from '../services/api';
+import { clearAiDraftSession, clearHomeHubAiSession } from '../utils/ai-complaint-helpers';
 
 const AuthContext = createContext(null);
 const SESSION_HINT_KEY = 'bc_has_session';
+let inflightBootstrapRefresh = null;
+
+function refreshBootstrapOnce() {
+  if (!inflightBootstrapRefresh) {
+    inflightBootstrapRefresh = authApi.refresh().finally(() => {
+      inflightBootstrapRefresh = null;
+    });
+  }
+  return inflightBootstrapRefresh;
+}
 
 function setSessionHint(active) {
   if (typeof window === 'undefined') return;
@@ -22,8 +33,15 @@ function hasSessionHint() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const userIdRef = useRef(null);
+
+  useEffect(() => {
+    userIdRef.current = user?.id ?? null;
+  }, [user]);
 
   const clearSession = useCallback(() => {
+    clearAiDraftSession(userIdRef.current);
+    clearHomeHubAiSession(userIdRef.current);
     setAccessToken(null);
     setUser(null);
     setSessionHint(false);
@@ -39,7 +57,7 @@ export function AuthProvider({ children }) {
         return;
       }
       try {
-        const data = await authApi.refresh();
+        const data = await refreshBootstrapOnce();
         if (mounted && data?.accessToken) {
           setAccessToken(data.accessToken);
           setUser(data.user);

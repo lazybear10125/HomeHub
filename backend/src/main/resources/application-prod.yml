@@ -1,0 +1,15 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+
+app:
+  jwt:
+    cookie-secure: ${JWT_COOKIE_SECURE:true}
+    cookie-same-site: ${JWT_COOKIE_SAME_SITE:None}
+  seed:
+    enabled: ${APP_SEED_ENABLED:false}
+    default-password: ${APP_SEED_PASSWORD:}
+  demo-accounts:
+    enabled: ${APP_DEMO_ACCOUNTS_ENABLED:false}
+    password: ${APP_DEMO_ACCOUNTS_PASSWORD:}

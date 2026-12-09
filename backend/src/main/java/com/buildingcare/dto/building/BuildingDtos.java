@@ -193,6 +193,7 @@ public final class BuildingDtos {
         private String hometown;
         private String status;
         private List<ResidencyItemDto> residencies;
+        private List<ResidencyDtos.ApartmentOwnerDto> ownerships;
         private LocalDateTime createdAt;
     }
 

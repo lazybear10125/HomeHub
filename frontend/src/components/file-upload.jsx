@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Upload, X, Eye } from 'lucide-react';
 import { filesApi } from '../services/endpoints';
-import { extractApiError } from '../utils/formatters';
+import { extractApiError, resolveMediaUrl } from '../utils/formatters';
 import { useToast } from '../contexts/toast-context';
 import { ImagePreviewModal } from './modal';
 
@@ -75,11 +75,11 @@ export function FileUpload({ files = [], onChange, maxFiles = 5, stage = 'REPORT
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
           {files.map((item, idx) => (
             <div key={idx} className="group relative rounded-lg border border-ocean-border/15 overflow-hidden bg-ocean-surface">
-              <img src={item.fileUrl} alt={item.fileName} className="h-24 w-full object-cover" />
+              <img src={resolveMediaUrl(item.fileUrl)} alt={item.fileName} className="h-24 w-full object-cover" />
               <div className="absolute top-1.5 right-1.5 flex items-center gap-1.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity duration-fast">
                 <button
                   type="button"
-                  onClick={() => setPreviewUrl(item.fileUrl)}
+                  onClick={() => setPreviewUrl(resolveMediaUrl(item.fileUrl))}
                   aria-label="Xem ảnh"
                   className="rounded-full border border-ocean-border/20 bg-white p-1.5 text-ocean-text hover:bg-ocean-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
                 >

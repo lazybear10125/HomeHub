@@ -74,6 +74,9 @@ Tất cả response sử dụng định dạng thống nhất `ApiResponse<T>`:
 | GET | `/api/complaints` | ADMIN, MANAGER, RESIDENT (tự lọc theo cư dân) | Danh sách, tìm kiếm, lọc |
 | GET | `/api/complaints/{id}` | ADMIN, MANAGER, TECHNICIAN (được giao), RESIDENT (chính chủ) | Chi tiết, lịch sử, bình luận, đánh giá |
 | POST | `/api/complaints` | RESIDENT | Gửi phản ánh mới (status `PENDING`) |
+| GET | `/api/ai/complaints/status` | RESIDENT | Kiểm tra trạng thái sẵn sàng của trợ lý HomeHub AI & giới hạn độ dài/lịch sử |
+| POST | `/api/ai/complaints/chat` | RESIDENT | Phân tích tin nhắn tiếng Việt tự nhiên qua Gemini backend, trả câu hỏi bổ sung, cảnh báo an toàn & draft gợi ý |
+| POST | `/api/ai/complaints/confirm` | RESIDENT | Xác nhận draft phản ánh từ AI (chống gửi trùng theo `clientRequestId` và tạo Complaint `PENDING` qua `ComplaintService`) |
 | POST | `/api/complaints/{id}/confirm` | ADMIN, MANAGER | Xác nhận phản ánh (`CONFIRMED`) |
 | POST | `/api/complaints/{id}/reject` | ADMIN, MANAGER | Từ chối kèm lý do (`REJECTED`) |
 | POST | `/api/complaint-assignments` | ADMIN, MANAGER | Phân công kỹ thuật viên (`ASSIGNED`) |

@@ -2,9 +2,11 @@ package com.buildingcare.repository;
 
 import com.buildingcare.entity.Invoice;
 import com.buildingcare.entity.enums.InvoiceStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -24,6 +26,10 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     @Query("SELECT DISTINCT i FROM Invoice i JOIN FETCH i.apartment a LEFT JOIN FETCH i.items it WHERE i.id = :id")
     Optional<Invoice> findByIdWithDetails(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoice i JOIN FETCH i.apartment a WHERE i.id = :id")
+    Optional<Invoice> findByIdForUpdate(@Param("id") Long id);
 
     default Page<Invoice> searchInvoices(String keyword,
                                          Long apartmentId,
@@ -62,26 +68,45 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
                                           @Param("status") InvoiceStatus status,
                                           Pageable pageable);
 
-    @Query("SELECT COALESCE(SUM(i.totalAmount), 0) FROM Invoice i")
+    @Query("SELECT COALESCE(SUM(i.totalAmount), 0) FROM Invoice i WHERE i.status <> 'CANCELLED'")
     BigDecimal sumTotalAmount();
 
-    @Query("SELECT COALESCE(SUM(i.paidAmount), 0) FROM Invoice i")
+    @Query("SELECT COALESCE(SUM(i.paidAmount), 0) FROM Invoice i WHERE i.status <> 'CANCELLED'")
     BigDecimal sumPaidAmount();
 
-    @Query("SELECT COALESCE(SUM(i.remainingAmount), 0) FROM Invoice i")
+    @Query("SELECT COALESCE(SUM(i.remainingAmount), 0) FROM Invoice i WHERE i.status <> 'CANCELLED'")
     BigDecimal sumRemainingAmount();
 
     long countByStatus(InvoiceStatus status);
 
-    @Query("SELECT i.billingYear, i.billingMonth, COALESCE(SUM(i.totalAmount), 0), COALESCE(SUM(i.paidAmount), 0) FROM Invoice i GROUP BY i.billingYear, i.billingMonth ORDER BY i.billingYear ASC, i.billingMonth ASC")
+    @Query("SELECT i.billingYear, i.billingMonth, COALESCE(SUM(i.totalAmount), 0), COALESCE(SUM(i.paidAmount), 0) FROM Invoice i WHERE i.status <> 'CANCELLED' GROUP BY i.billingYear, i.billingMonth ORDER BY i.billingYear ASC, i.billingMonth ASC")
     List<Object[]> getMonthlyRevenueStats();
 
-    @Query("SELECT COALESCE(SUM(i.remainingAmount), 0) FROM Invoice i WHERE i.apartment.id IN :apartmentIds")
+    @Query("SELECT COALESCE(SUM(i.remainingAmount), 0) FROM Invoice i WHERE i.apartment.id IN :apartmentIds AND i.status <> 'CANCELLED'")
     BigDecimal sumRemainingByApartmentIds(@Param("apartmentIds") List<Long> apartmentIds);
 
-    @Query("SELECT COUNT(i) FROM Invoice i WHERE i.apartment.id IN :apartmentIds AND i.status <> 'PAID'")
+    @Query("SELECT COUNT(i) FROM Invoice i WHERE i.apartment.id IN :apartmentIds AND i.status <> 'PAID' AND i.status <> 'CANCELLED'")
     long countUnpaidByApartmentIds(@Param("apartmentIds") List<Long> apartmentIds);
 
     @Query("SELECT i FROM Invoice i JOIN FETCH i.apartment a WHERE a.id IN :apartmentIds ORDER BY i.billingYear DESC, i.billingMonth DESC")
     List<Invoice> findByApartmentIds(@Param("apartmentIds") List<Long> apartmentIds);
+
+    @Query("""
+            SELECT DISTINCT i FROM Invoice i
+            JOIN FETCH i.apartment a
+            LEFT JOIN FETCH i.items it
+            WHERE (:year IS NULL OR i.billingYear = :year)
+              AND (:month IS NULL OR i.billingMonth = :month)
+            ORDER BY i.billingYear DESC, i.billingMonth DESC, i.invoiceCode ASC
+            """)
+    List<Invoice> findWithItemsByPeriod(@Param("year") Integer year, @Param("month") Integer month);
+
+    @Query("""
+            SELECT i FROM Invoice i
+            JOIN FETCH i.apartment a
+            WHERE i.dueDate < :today
+              AND i.status IN :statuses
+            """)
+    List<Invoice> findOverdueCandidates(@Param("today") java.time.LocalDate today,
+                                        @Param("statuses") List<InvoiceStatus> statuses);
 }

@@ -2,6 +2,7 @@ package com.buildingcare.service;
 
 import com.buildingcare.common.PageResponse;
 import com.buildingcare.dto.finance.FinanceDtos;
+import com.buildingcare.dto.finance.UtilityDtos;
 import com.buildingcare.entity.*;
 import com.buildingcare.entity.enums.*;
 import com.buildingcare.exception.BusinessException;
@@ -10,9 +11,13 @@ import com.buildingcare.exception.ForbiddenException;
 import com.buildingcare.exception.ResourceNotFoundException;
 import com.buildingcare.repository.*;
 import com.buildingcare.security.SecurityUtils;
+import com.buildingcare.service.integrations.SyncChangeEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -34,11 +40,18 @@ public class FinanceService {
     private final PaymentAccountRepository paymentAccountRepository;
     private final ApartmentRepository apartmentRepository;
     private final VehicleRepository vehicleRepository;
+    private final UtilityMeterReadingRepository utilityMeterReadingRepository;
+    private final ApartmentResidentRepository apartmentResidentRepository;
+    private final ApartmentOwnerRepository apartmentOwnerRepository;
     private final UserRepository userRepository;
     private final BuildingService buildingService;
     private final SettingService settingService;
     private final NotificationService notificationService;
     private final ActivityLogService activityLogService;
+    private final PdfDocumentService pdfDocumentService;
+    private final ExcelExportService excelExportService;
+    private final UtilityTariffService utilityTariffService;
+    private final ApplicationEventPublisher eventPublisher;
 
     // --- Fee Types ---
 
@@ -153,7 +166,9 @@ public class FinanceService {
                 .status(InvoiceStatus.UNPAID)
                 .build();
 
-        List<InvoiceItem> items = buildItemsForApartment(invoice, apartment, req.getItems());
+        List<UtilityMeterReading> billedReadings = new ArrayList<>();
+        List<InvoiceItem> items = buildItemsForApartment(
+                invoice, apartment, req.getBillingYear(), req.getBillingMonth(), req.getItems(), billedReadings);
         if (items.isEmpty()) {
             throw new BusinessException("Hóa đơn phải có ít nhất một khoản phí hợp lệ");
         }
@@ -166,6 +181,7 @@ public class FinanceService {
         invoice.setPaidAmount(BigDecimal.ZERO);
         invoice.setRemainingAmount(total);
         invoice = invoiceRepository.save(invoice);
+        markReadingsAsBilled(billedReadings, invoice.getId());
 
         notificationService.notifyApartmentResidents(apartment.getId(),
                 "Hóa đơn mới tháng " + req.getBillingMonth() + "/" + req.getBillingYear(),
@@ -175,6 +191,91 @@ public class FinanceService {
 
         activityLogService.log(creator.getId(), creator.getUsername(), "CREATE_INVOICE",
                 "INVOICE", invoice.getId(), "Lập hóa đơn " + invoice.getInvoiceCode());
+        publishSync("INVOICES", invoice.getId());
+        return toInvoiceDto(invoice, true);
+    }
+
+    @Transactional
+    public FinanceDtos.InvoiceResponse updateInvoice(Long id, FinanceDtos.UpdateInvoiceRequest req) {
+        Invoice invoice = invoiceRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
+        if (invoice.getStatus() == InvoiceStatus.PAID
+                || invoice.getStatus() == InvoiceStatus.PARTIALLY_PAID
+                || invoice.getStatus() == InvoiceStatus.CANCELLED
+                || invoice.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
+            throw new BusinessException("Không thể chỉnh sửa hóa đơn đã thanh toán hoặc đã hủy để đảm bảo tính toàn vẹn sổ sách");
+        }
+        User actor = userRepository.findById(SecurityUtils.getCurrentUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+
+        BigDecimal beforeTotal = invoice.getTotalAmount();
+        if (req.getDueDate() != null) {
+            invoice.setDueDate(req.getDueDate());
+            if (invoice.getDueDate().isBefore(LocalDate.now())) {
+                invoice.setStatus(InvoiceStatus.OVERDUE);
+            } else {
+                invoice.setStatus(InvoiceStatus.UNPAID);
+            }
+        }
+        if (req.getNote() != null) {
+            invoice.setNote(req.getNote().trim());
+        }
+        List<UtilityMeterReading> billedReadings = new ArrayList<>();
+        if (req.getItems() != null && !req.getItems().isEmpty()) {
+            List<InvoiceItem> rebuilt = buildItemsForApartment(
+                    invoice, invoice.getApartment(), invoice.getBillingYear(), invoice.getBillingMonth(), req.getItems(), billedReadings);
+            if (rebuilt.isEmpty()) {
+                throw new BusinessException("Hóa đơn phải có ít nhất một khoản phí hợp lệ");
+            }
+            invoice.getItems().clear();
+            invoice.getItems().addAll(rebuilt);
+            BigDecimal newTotal = rebuilt.stream().map(InvoiceItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+            invoice.setTotalAmount(newTotal);
+            invoice.setRemainingAmount(newTotal.subtract(invoice.getPaidAmount()).max(BigDecimal.ZERO));
+        }
+        invoice = invoiceRepository.save(invoice);
+        markReadingsAsBilled(billedReadings, invoice.getId());
+
+        activityLogService.log(actor.getId(), actor.getUsername(), "UPDATE_INVOICE",
+                "INVOICE", invoice.getId(),
+                "Điều chỉnh hóa đơn " + invoice.getInvoiceCode()
+                        + " (trước: " + beforeTotal.toPlainString()
+                        + "đ, sau: " + invoice.getTotalAmount().toPlainString() + "đ)");
+        publishSync("INVOICES", invoice.getId());
+        return toInvoiceDto(invoice, true);
+    }
+
+    @Transactional
+    public FinanceDtos.InvoiceResponse cancelInvoice(Long id, FinanceDtos.CancelInvoiceRequest req) {
+        Invoice invoice = invoiceRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
+        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
+            throw new ConflictException("Hóa đơn này đã được hủy trước đó");
+        }
+        if (invoice.getStatus() == InvoiceStatus.PAID
+                || invoice.getStatus() == InvoiceStatus.PARTIALLY_PAID
+                || invoice.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
+            throw new BusinessException("Không thể hủy hóa đơn đã phát sinh thanh toán để bảo toàn sổ sách kế toán");
+        }
+        User actor = userRepository.findById(SecurityUtils.getCurrentUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+
+        String reason = req.getReason().trim();
+        BigDecimal beforeTotal = invoice.getTotalAmount();
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+        invoice.setRemainingAmount(BigDecimal.ZERO);
+        invoice.setNote((invoice.getNote() != null && !invoice.getNote().isBlank() ? invoice.getNote() + " | " : "")
+                + "Hủy hóa đơn: " + reason);
+        invoice = invoiceRepository.save(invoice);
+
+        activityLogService.log(actor.getId(), actor.getUsername(), "CANCEL_INVOICE",
+                "INVOICE", invoice.getId(),
+                "Hủy hóa đơn " + invoice.getInvoiceCode() + " (giá trị " + beforeTotal.toPlainString() + "đ): " + reason);
+        notificationService.notifyApartmentResidents(invoice.getApartment().getId(),
+                "Hủy hóa đơn " + invoice.getInvoiceCode(),
+                "Hóa đơn " + invoice.getInvoiceCode() + " đã được Ban quản lý hủy. Lý do: " + reason,
+                NotificationType.INVOICE, "INVOICE", invoice.getId());
+        publishSync("INVOICES", invoice.getId());
         return toInvoiceDto(invoice, true);
     }
 
@@ -214,22 +315,11 @@ public class FinanceService {
                     .build();
 
             List<InvoiceItem> items = new ArrayList<>();
+            List<UtilityMeterReading> billedReadings = new ArrayList<>();
             for (FeeType fee : activeAutoFees) {
-                BigDecimal qty = resolveAutoQuantity(apt, fee);
-                if (qty.compareTo(BigDecimal.ZERO) <= 0) {
-                    continue;
-                }
-                BigDecimal amount = fee.getDefaultUnitPrice().multiply(qty).setScale(2, RoundingMode.HALF_UP);
-                items.add(InvoiceItem.builder()
-                        .invoice(invoice)
-                        .feeType(fee)
-                        .feeNameSnapshot(fee.getName())
-                        .unitSnapshot(fee.getUnit())
-                        .calculationMethodSnapshot(fee.getCalculationMethod())
-                        .quantity(qty)
-                        .unitPriceSnapshot(fee.getDefaultUnitPrice())
-                        .amount(amount)
-                        .build());
+                Optional<InvoiceItem> builtItem = buildAutoItemForFee(
+                        invoice, apt, fee, req.getBillingYear(), req.getBillingMonth(), billedReadings);
+                builtItem.ifPresent(items::add);
             }
 
             if (items.isEmpty()) {
@@ -243,7 +333,9 @@ public class FinanceService {
             invoice.setPaidAmount(BigDecimal.ZERO);
             invoice.setRemainingAmount(total);
             invoice = invoiceRepository.save(invoice);
+            markReadingsAsBilled(billedReadings, invoice.getId());
             createdCodes.add(invoice.getInvoiceCode());
+            publishSync("INVOICES", invoice.getId());
 
             notificationService.notifyApartmentResidents(apt.getId(),
                     "Hóa đơn mới tháng " + req.getBillingMonth() + "/" + req.getBillingYear(),
@@ -266,15 +358,127 @@ public class FinanceService {
     @Transactional
     public int markOverdueInvoices() {
         LocalDate today = LocalDate.now();
-        List<Invoice> candidates = invoiceRepository.findAll().stream()
-                .filter(i -> i.getDueDate().isBefore(today)
-                        && (i.getStatus() == InvoiceStatus.UNPAID || i.getStatus() == InvoiceStatus.PARTIALLY_PAID))
-                .toList();
+        List<Invoice> candidates = invoiceRepository.findOverdueCandidates(
+                today, List.of(InvoiceStatus.UNPAID, InvoiceStatus.PARTIALLY_PAID));
         for (Invoice invoice : candidates) {
             invoice.setStatus(InvoiceStatus.OVERDUE);
             invoiceRepository.save(invoice);
+            notificationService.notifyApartmentResidents(invoice.getApartment().getId(),
+                    "Cảnh báo hóa đơn quá hạn: " + invoice.getInvoiceCode(),
+                    "Hóa đơn " + invoice.getInvoiceCode() + " (hạn " + invoice.getDueDate()
+                            + ") đang quá hạn với số tiền còn lại " + invoice.getRemainingAmount().toPlainString() + " VNĐ.",
+                    NotificationType.INVOICE, "INVOICE", invoice.getId());
         }
         return candidates.size();
+    }
+
+    @Transactional
+    public FinanceDtos.BatchInvoiceResultDto generateUtilityInvoicesForPeriod(UtilityDtos.GenerateUtilityInvoicesRequest req) {
+        User creator = userRepository.findById(SecurityUtils.getCurrentUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+
+        List<FeeType> utilityFees = feeTypeRepository.findByActiveTrueOrderByNameAsc().stream()
+                .filter(f -> f.getCalculationMethod() == CalculationMethod.USAGE
+                        && (f.getCategory() == FeeCategory.ELECTRICITY || f.getCategory() == FeeCategory.WATER))
+                .toList();
+        if (utilityFees.isEmpty()) {
+            throw new BusinessException("Chưa có loại phí Điện/Nước đang kích hoạt trong Danh mục phí");
+        }
+
+        List<Apartment> apartments = apartmentRepository.findAll().stream()
+                .filter(a -> a.getDeletedAt() == null)
+                .toList();
+        int defaultDueDays = parseIntOrDefault(settingService.getValue("INVOICE_DUE_DAYS", "15"), 15);
+        LocalDate dueDate = req.getDueDate() != null ? req.getDueDate() : LocalDate.now().plusDays(defaultDueDays);
+
+        List<String> createdOrUpdatedCodes = new ArrayList<>();
+        List<String> skippedApartments = new ArrayList<>();
+
+        for (Apartment apt : apartments) {
+            Optional<Invoice> existingOpt = invoiceRepository.findByApartmentIdAndBillingYearAndBillingMonth(
+                    apt.getId(), req.getBillingYear(), req.getBillingMonth());
+            if (existingOpt.isPresent()) {
+                Invoice existing = existingOpt.get();
+                if (existing.getStatus() != InvoiceStatus.UNPAID) {
+                    skippedApartments.add(apt.getApartmentCode());
+                    continue;
+                }
+                List<UtilityMeterReading> billedReadings = new ArrayList<>();
+                boolean addedAny = false;
+                for (FeeType fee : utilityFees) {
+                    boolean alreadyHasFee = existing.getItems().stream()
+                            .anyMatch(it -> it.getFeeType() != null && it.getFeeType().getId().equals(fee.getId()));
+                    if (alreadyHasFee) continue;
+                    Optional<InvoiceItem> built = buildAutoItemForFee(
+                            existing, apt, fee, req.getBillingYear(), req.getBillingMonth(), billedReadings);
+                    if (built.isPresent()) {
+                        existing.getItems().add(built.get());
+                        addedAny = true;
+                    }
+                }
+                if (!addedAny) {
+                    skippedApartments.add(apt.getApartmentCode());
+                    continue;
+                }
+                BigDecimal newTotal = existing.getItems().stream()
+                        .map(InvoiceItem::getAmount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                existing.setTotalAmount(newTotal);
+                existing.setRemainingAmount(newTotal.subtract(existing.getPaidAmount()));
+                existing = invoiceRepository.save(existing);
+                markReadingsAsBilled(billedReadings, existing.getId());
+                createdOrUpdatedCodes.add(existing.getInvoiceCode());
+                publishSync("INVOICES", existing.getId());
+                continue;
+            }
+
+            Invoice invoice = Invoice.builder()
+                    .invoiceCode(generateInvoiceCode(apt.getApartmentCode(), req.getBillingYear(), req.getBillingMonth()))
+                    .apartment(apt)
+                    .billingMonth(req.getBillingMonth())
+                    .billingYear(req.getBillingYear())
+                    .dueDate(dueDate)
+                    .note(req.getNote() != null && !req.getNote().isBlank() ? req.getNote() : "Hóa đơn tiền điện/nước")
+                    .createdBy(creator)
+                    .status(InvoiceStatus.UNPAID)
+                    .build();
+
+            List<InvoiceItem> items = new ArrayList<>();
+            List<UtilityMeterReading> billedReadings = new ArrayList<>();
+            for (FeeType fee : utilityFees) {
+                buildAutoItemForFee(invoice, apt, fee, req.getBillingYear(), req.getBillingMonth(), billedReadings)
+                        .ifPresent(items::add);
+            }
+            if (items.isEmpty()) {
+                skippedApartments.add(apt.getApartmentCode());
+                continue;
+            }
+            BigDecimal total = items.stream().map(InvoiceItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+            invoice.setItems(items);
+            invoice.setTotalAmount(total);
+            invoice.setPaidAmount(BigDecimal.ZERO);
+            invoice.setRemainingAmount(total);
+            invoice = invoiceRepository.save(invoice);
+            markReadingsAsBilled(billedReadings, invoice.getId());
+            createdOrUpdatedCodes.add(invoice.getInvoiceCode());
+            publishSync("INVOICES", invoice.getId());
+
+            notificationService.notifyApartmentResidents(apt.getId(),
+                    "Hóa đơn điện/nước tháng " + req.getBillingMonth() + "/" + req.getBillingYear(),
+                    "Hóa đơn " + invoice.getInvoiceCode() + " đã được tạo. Hạn thanh toán: " + dueDate,
+                    NotificationType.INVOICE, "INVOICE", invoice.getId());
+        }
+
+        activityLogService.log(creator.getId(), creator.getUsername(), "GENERATE_UTILITY_INVOICES",
+                "INVOICE", null, "Lập " + createdOrUpdatedCodes.size() + " hóa đơn điện/nước kỳ "
+                        + req.getBillingMonth() + "/" + req.getBillingYear());
+
+        return FinanceDtos.BatchInvoiceResultDto.builder()
+                .createdCount(createdOrUpdatedCodes.size())
+                .skippedCount(skippedApartments.size())
+                .createdCodes(createdOrUpdatedCodes)
+                .skippedApartments(skippedApartments)
+                .build();
     }
 
     // --- Payments ---
@@ -292,7 +496,7 @@ public class FinanceService {
 
     @Transactional
     public FinanceDtos.PaymentResponse createPayment(FinanceDtos.CreatePaymentRequest req) {
-        Invoice invoice = invoiceRepository.findByIdWithDetails(req.getInvoiceId())
+        Invoice invoice = invoiceRepository.findByIdForUpdate(req.getInvoiceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
 
         Long userId = SecurityUtils.getCurrentUserId();
@@ -307,6 +511,9 @@ public class FinanceService {
             }
         }
 
+        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
+            throw new BusinessException("Không thể thanh toán cho hóa đơn đã hủy");
+        }
         if (invoice.getStatus() == InvoiceStatus.PAID || invoice.getRemainingAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("Hóa đơn đã được thanh toán đầy đủ");
         }
@@ -318,6 +525,22 @@ public class FinanceService {
 
         if (req.getAmount().compareTo(invoice.getRemainingAmount()) > 0) {
             throw new BusinessException("Số tiền thanh toán không được vượt quá công nợ còn lại của hóa đơn");
+        }
+
+        BigDecimal minPartial = new BigDecimal("1000.00");
+        if (req.getAmount().compareTo(minPartial) < 0
+                && req.getAmount().compareTo(invoice.getRemainingAmount()) != 0) {
+            throw new BusinessException("Số tiền thanh toán tối thiểu là 1.000đ (trừ trường hợp thanh toán hết công nợ còn lại)");
+        }
+
+        BigDecimal pendingSum = paymentRepository.sumPendingAmountByInvoiceId(invoice.getId());
+        if (pendingSum == null) {
+            pendingSum = BigDecimal.ZERO;
+        }
+        if (pendingSum.add(req.getAmount()).compareTo(invoice.getRemainingAmount()) > 0) {
+            throw new BusinessException("Tổng số tiền các giao dịch đang chờ xác nhận ("
+                    + pendingSum.toPlainString() + "đ) cộng giao dịch mới vượt quá công nợ còn lại ("
+                    + invoice.getRemainingAmount().toPlainString() + "đ)");
         }
 
         String txRef = (req.getTransactionReference() != null && !req.getTransactionReference().isBlank())
@@ -349,12 +572,23 @@ public class FinanceService {
             return confirmPayment(payment.getId());
         }
 
+        if (payment.getStatus() == PaymentStatus.PENDING) {
+            for (User accountant : userRepository.findActiveByRole(RoleCode.ACCOUNTANT)) {
+                notificationService.notifyUser(accountant,
+                        "Chứng từ thanh toán mới: " + invoice.getInvoiceCode(),
+                        "Căn hộ " + invoice.getApartment().getApartmentCode()
+                                + " vừa gửi yêu cầu thanh toán " + payment.getAmount().toPlainString()
+                                + " VNĐ chờ xác nhận.",
+                        NotificationType.PAYMENT, "PAYMENT", payment.getId());
+            }
+        }
+
         return toPaymentDto(payment);
     }
 
     @Transactional
     public FinanceDtos.PaymentResponse confirmPayment(Long paymentId) {
-        Payment payment = paymentRepository.findById(paymentId)
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giao dịch thanh toán"));
 
         if (payment.getStatus() == PaymentStatus.CONFIRMED) {
@@ -364,8 +598,11 @@ public class FinanceService {
             throw new BusinessException("Không thể xác nhận giao dịch đã bị từ chối");
         }
 
-        Invoice invoice = invoiceRepository.findByIdWithDetails(payment.getInvoice().getId())
+        Invoice invoice = invoiceRepository.findByIdForUpdate(payment.getInvoice().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
+        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
+            throw new BusinessException("Không thể xác nhận thanh toán cho hóa đơn đã hủy");
+        }
 
         if (payment.getAmount().compareTo(invoice.getRemainingAmount()) > 0) {
             throw new BusinessException("Số tiền thanh toán vượt quá số tiền còn phải thanh toán của hóa đơn");
@@ -383,9 +620,14 @@ public class FinanceService {
         BigDecimal newRemaining = invoice.getTotalAmount().subtract(newPaid).max(BigDecimal.ZERO);
         invoice.setPaidAmount(newPaid);
         invoice.setRemainingAmount(newRemaining);
-        invoice.setStatus(newRemaining.compareTo(BigDecimal.ZERO) == 0
-                ? InvoiceStatus.PAID
-                : InvoiceStatus.PARTIALLY_PAID);
+        if (newRemaining.compareTo(BigDecimal.ZERO) == 0) {
+            invoice.setStatus(InvoiceStatus.PAID);
+        } else if (invoice.getStatus() == InvoiceStatus.OVERDUE
+                || (invoice.getDueDate() != null && invoice.getDueDate().isBefore(LocalDate.now()))) {
+            invoice.setStatus(InvoiceStatus.OVERDUE);
+        } else {
+            invoice.setStatus(InvoiceStatus.PARTIALLY_PAID);
+        }
         invoiceRepository.save(invoice);
 
         notificationService.notifyApartmentResidents(invoice.getApartment().getId(),
@@ -395,6 +637,8 @@ public class FinanceService {
 
         activityLogService.log(confirmer.getId(), confirmer.getUsername(), "CONFIRM_PAYMENT",
                 "PAYMENT", payment.getId(), "Xác nhận thanh toán " + payment.getPaymentCode() + " cho " + invoice.getInvoiceCode());
+        publishSync("INVOICES", invoice.getId());
+        publishSync("PAYMENTS", payment.getId());
         return toPaymentDto(payment);
     }
 
@@ -452,7 +696,10 @@ public class FinanceService {
 
     @Transactional(readOnly = true)
     public String exportInvoicesCsv(Integer year, Integer month) {
-        List<Invoice> invoices = invoiceRepository.searchInvoices(null, null, month, year, null, Pageable.unpaged()).getContent();
+        Pageable sorted = PageRequest.of(0, 10000,
+                Sort.by(Sort.Direction.DESC, "billingYear", "billingMonth")
+                        .and(Sort.by(Sort.Direction.ASC, "invoiceCode")));
+        List<Invoice> invoices = invoiceRepository.searchInvoices(null, null, month, year, null, sorted).getContent();
         StringBuilder sb = new StringBuilder();
         sb.append("MaHoaDon,CanHo,KyThanhToan,HanThanhToan,TongTien,DaThanhToan,ConNo,TrangThai\n");
         for (Invoice i : invoices) {
@@ -468,27 +715,90 @@ public class FinanceService {
         return sb.toString();
     }
 
+    @Transactional(readOnly = true)
+    public byte[] exportInvoicesXlsx(Integer year, Integer month) {
+        Pageable sorted = PageRequest.of(0, 10000,
+                Sort.by(Sort.Direction.DESC, "billingYear", "billingMonth")
+                        .and(Sort.by(Sort.Direction.ASC, "invoiceCode")));
+        List<Invoice> invoices = invoiceRepository.searchInvoices(null, null, month, year, null, sorted).getContent();
+        List<String> headers = List.of(
+                "Ma hoa don", "Can ho", "Ky", "Han thanh toan", "Tong tien", "Da thu", "Con no", "Trang thai"
+        );
+        List<List<Object>> rows = invoices.stream()
+                .map(i -> List.<Object>of(
+                        i.getInvoiceCode(),
+                        i.getApartment().getApartmentCode(),
+                        i.getBillingMonth() + "/" + i.getBillingYear(),
+                        i.getDueDate() != null ? i.getDueDate().toString() : "",
+                        i.getTotalAmount(),
+                        i.getPaidAmount(),
+                        i.getRemainingAmount(),
+                        i.getStatus().name()
+                ))
+                .toList();
+        return excelExportService.exportSheet("HoaDon", headers, rows);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportInvoicePdf(Long invoiceId) {
+        FinanceDtos.InvoiceResponse dto = getInvoiceById(invoiceId);
+        return pdfDocumentService.renderInvoicePdf(dto);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportInvoicePng(Long invoiceId) {
+        FinanceDtos.InvoiceResponse dto = getInvoiceById(invoiceId);
+        return pdfDocumentService.renderInvoicePng(dto);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportPaymentReceiptPdf(Long paymentId) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giao dịch thanh toán"));
+        if (isResidentOnly()) {
+            buildingService.requireResidentApartmentAccess(SecurityUtils.getCurrentUserId(), payment.getApartment().getId());
+        }
+        if (payment.getStatus() != PaymentStatus.CONFIRMED) {
+            throw new BusinessException("Chỉ có thể xuất phiếu thu cho giao dịch đã được xác nhận");
+        }
+        String buildingName = settingService.getValue("BUILDING_NAME", "HomeHub BuildingCare");
+        String buildingAddr = settingService.getValue("BUILDING_ADDRESS", "");
+
+        List<String> lines = new ArrayList<>();
+        lines.add("Don vi thu : " + buildingName);
+        if (!buildingAddr.isBlank()) {
+            lines.add("Dia chi    : " + buildingAddr);
+        }
+        lines.add("------------------------------------------------------------------------");
+        lines.add("Ma phieu thu   : " + payment.getPaymentCode());
+        lines.add("Ma hoa don     : " + payment.getInvoice().getInvoiceCode());
+        lines.add("Can ho         : " + payment.getApartment().getApartmentCode());
+        lines.add("So tien da thu : " + payment.getAmount().toPlainString() + " VND");
+        lines.add("Phuong thuc    : " + payment.getPaymentMethod().name());
+        if (payment.getTransactionReference() != null) {
+            lines.add("Ma tham chieu  : " + payment.getTransactionReference());
+        }
+        lines.add("Thoi gian nop  : " + payment.getPaidAt());
+        if (payment.getConfirmedBy() != null) {
+            lines.add("Ke toan xac nhan: " + payment.getConfirmedBy().getFullName() + " (" + payment.getConfirmedAt() + ")");
+        }
+        if (payment.getNote() != null && !payment.getNote().isBlank()) {
+            lines.add("Ghi chu        : " + payment.getNote());
+        }
+        return pdfDocumentService.renderTextDocument("PHIEU THU THANH TOAN - " + payment.getPaymentCode(), lines);
+    }
+
     // --- Helpers ---
 
     private List<InvoiceItem> buildItemsForApartment(Invoice invoice, Apartment apartment,
-                                                     List<FinanceDtos.InvoiceItemInput> itemInputs) {
+                                                     int billingYear, int billingMonth,
+                                                     List<FinanceDtos.InvoiceItemInput> itemInputs,
+                                                     List<UtilityMeterReading> billedReadings) {
         List<InvoiceItem> items = new ArrayList<>();
         if (itemInputs == null || itemInputs.isEmpty()) {
             for (FeeType fee : feeTypeRepository.findByActiveTrueOrderByNameAsc()) {
-                BigDecimal qty = resolveAutoQuantity(apartment, fee);
-                if (qty.compareTo(BigDecimal.ZERO) > 0) {
-                    BigDecimal amount = fee.getDefaultUnitPrice().multiply(qty).setScale(2, RoundingMode.HALF_UP);
-                    items.add(InvoiceItem.builder()
-                            .invoice(invoice)
-                            .feeType(fee)
-                            .feeNameSnapshot(fee.getName())
-                            .unitSnapshot(fee.getUnit())
-                            .calculationMethodSnapshot(fee.getCalculationMethod())
-                            .quantity(qty)
-                            .unitPriceSnapshot(fee.getDefaultUnitPrice())
-                            .amount(amount)
-                            .build());
-                }
+                buildAutoItemForFee(invoice, apartment, fee, billingYear, billingMonth, billedReadings)
+                        .ifPresent(items::add);
             }
             return items;
         }
@@ -496,7 +806,9 @@ public class FinanceService {
         for (FinanceDtos.InvoiceItemInput input : itemInputs) {
             FeeType fee = feeTypeRepository.findById(input.getFeeTypeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy loại phí ID " + input.getFeeTypeId()));
-            BigDecimal qty = input.getQuantity() != null ? input.getQuantity() : resolveAutoQuantity(apartment, fee);
+            BigDecimal qty = input.getQuantity() != null
+                    ? input.getQuantity()
+                    : resolveAutoQuantity(apartment, fee, billingYear, billingMonth);
             BigDecimal unitPrice = input.getCustomUnitPrice() != null ? input.getCustomUnitPrice() : fee.getDefaultUnitPrice();
             BigDecimal amount = unitPrice.multiply(qty).setScale(2, RoundingMode.HALF_UP);
             items.add(InvoiceItem.builder()
@@ -514,18 +826,118 @@ public class FinanceService {
         return items;
     }
 
+    private java.util.Optional<InvoiceItem> buildAutoItemForFee(
+            Invoice invoice,
+            Apartment apartment,
+            FeeType fee,
+            int billingYear,
+            int billingMonth,
+            List<UtilityMeterReading> billedReadings) {
+        if (fee.getCalculationMethod() == CalculationMethod.USAGE) {
+            UtilityType utilityType = fee.getCategory() == FeeCategory.ELECTRICITY
+                    ? UtilityType.ELECTRICITY
+                    : (fee.getCategory() == FeeCategory.WATER ? UtilityType.WATER : null);
+            if (utilityType == null) {
+                return java.util.Optional.empty();
+            }
+            UtilityMeterReading reading = utilityMeterReadingRepository
+                    .findByApartmentIdAndUtilityTypeAndBillingYearAndBillingMonth(
+                            apartment.getId(), utilityType, billingYear, billingMonth)
+                    .orElse(null);
+            if (reading == null
+                    || reading.getStatus() != UtilityReadingStatus.CONFIRMED
+                    || reading.getBilledInvoiceId() != null
+                    || reading.getConsumption() == null
+                    || reading.getConsumption().compareTo(BigDecimal.ZERO) <= 0) {
+                return java.util.Optional.empty();
+            }
+
+            BigDecimal qty = reading.getConsumption();
+            BigDecimal amount;
+            BigDecimal unitPrice;
+            String note = null;
+            String detailJson = reading.getTariffBreakdownJson();
+
+            if (reading.getCalculatedTotalAmount() != null && reading.getTariffCodeSnapshot() != null) {
+                amount = reading.getCalculatedTotalAmount();
+                unitPrice = amount.divide(qty, 2, RoundingMode.HALF_UP);
+                note = "Biểu giá " + reading.getTariffCodeSnapshot();
+            } else {
+                var tariffOpt = utilityTariffService.resolveEffectiveTariff(utilityType, billingYear, billingMonth);
+                if (tariffOpt.isPresent()) {
+                    UtilityDtos.CostCalculationDto calc = utilityTariffService.calculateCost(qty, tariffOpt.get());
+                    amount = calc.getTotalAmount();
+                    unitPrice = amount.divide(qty, 2, RoundingMode.HALF_UP);
+                    note = "Biểu giá " + calc.getTariffCode() + " (VAT " + calc.getVatPercent() + "%)";
+                    detailJson = calc.getBreakdownJson();
+                    reading.setTariffId(calc.getTariffId());
+                    reading.setTariffCodeSnapshot(calc.getTariffCode());
+                    reading.setTariffBreakdownJson(calc.getBreakdownJson());
+                    reading.setCalculatedSubtotal(calc.getSubtotal());
+                    reading.setCalculatedVatAmount(calc.getVatAmount());
+                    reading.setCalculatedSurchargeAmount(calc.getSurchargeAmount());
+                    reading.setCalculatedTotalAmount(calc.getTotalAmount());
+                } else {
+                    unitPrice = fee.getDefaultUnitPrice();
+                    amount = unitPrice.multiply(qty).setScale(2, RoundingMode.HALF_UP);
+                }
+            }
+
+            billedReadings.add(reading);
+            return java.util.Optional.of(InvoiceItem.builder()
+                    .invoice(invoice)
+                    .feeType(fee)
+                    .feeNameSnapshot(fee.getName())
+                    .unitSnapshot(fee.getUnit())
+                    .calculationMethodSnapshot(fee.getCalculationMethod())
+                    .quantity(qty)
+                    .unitPriceSnapshot(unitPrice)
+                    .amount(amount)
+                    .note(note)
+                    .calculationDetailJson(detailJson)
+                    .build());
+        }
+
+        BigDecimal qty = resolveAutoQuantity(apartment, fee, billingYear, billingMonth);
+        if (qty.compareTo(BigDecimal.ZERO) <= 0) {
+            return java.util.Optional.empty();
+        }
+        BigDecimal amount = fee.getDefaultUnitPrice().multiply(qty).setScale(2, RoundingMode.HALF_UP);
+        return java.util.Optional.of(InvoiceItem.builder()
+                .invoice(invoice)
+                .feeType(fee)
+                .feeNameSnapshot(fee.getName())
+                .unitSnapshot(fee.getUnit())
+                .calculationMethodSnapshot(fee.getCalculationMethod())
+                .quantity(qty)
+                .unitPriceSnapshot(fee.getDefaultUnitPrice())
+                .amount(amount)
+                .build());
+    }
+
+    private void markReadingsAsBilled(List<UtilityMeterReading> readings, Long invoiceId) {
+        if (readings == null || readings.isEmpty() || invoiceId == null) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        for (UtilityMeterReading r : readings) {
+            r.setStatus(UtilityReadingStatus.BILLED);
+            r.setBilledInvoiceId(invoiceId);
+            r.setBilledAt(now);
+            utilityMeterReadingRepository.save(r);
+        }
+    }
+
     private List<FeeType> resolveBatchFees(FinanceDtos.GenerateBatchInvoiceRequest req) {
         if (req.getFeeTypeIds() != null && !req.getFeeTypeIds().isEmpty()) {
             return feeTypeRepository.findAllById(req.getFeeTypeIds()).stream()
                     .filter(FeeType::isActive)
                     .toList();
         }
-        return feeTypeRepository.findByActiveTrueOrderByNameAsc().stream()
-                .filter(f -> f.getCalculationMethod() != CalculationMethod.USAGE)
-                .toList();
+        return feeTypeRepository.findByActiveTrueOrderByNameAsc();
     }
 
-    private BigDecimal resolveAutoQuantity(Apartment apartment, FeeType fee) {
+    private BigDecimal resolveAutoQuantity(Apartment apartment, FeeType fee, int billingYear, int billingMonth) {
         return switch (fee.getCalculationMethod()) {
             case FIXED -> BigDecimal.ONE;
             case PER_SQM -> apartment.getArea();
@@ -536,10 +948,25 @@ public class FinanceService {
                 } else if (fee.getCategory() == FeeCategory.CAR_PARKING) {
                     yield BigDecimal.valueOf(vehicleRepository.countByApartmentIdAndVehicleTypeAndStatus(
                             apartment.getId(), VehicleType.CAR, VehicleStatus.ACTIVE));
+                } else if (fee.getCategory() == FeeCategory.OTHER) {
+                    yield BigDecimal.valueOf(vehicleRepository.countByApartmentIdAndVehicleTypeAndStatus(
+                            apartment.getId(), VehicleType.OTHER, VehicleStatus.ACTIVE));
                 }
                 yield BigDecimal.ZERO;
             }
-            case USAGE -> BigDecimal.ZERO;
+            case USAGE -> {
+                UtilityType utilityType = fee.getCategory() == FeeCategory.ELECTRICITY
+                        ? UtilityType.ELECTRICITY
+                        : (fee.getCategory() == FeeCategory.WATER ? UtilityType.WATER : null);
+                if (utilityType == null) {
+                    yield BigDecimal.ZERO;
+                }
+                yield utilityMeterReadingRepository
+                        .findByApartmentIdAndUtilityTypeAndBillingYearAndBillingMonth(
+                                apartment.getId(), utilityType, billingYear, billingMonth)
+                        .map(UtilityMeterReading::getConsumption)
+                        .orElse(BigDecimal.ZERO);
+            }
         };
     }
 
@@ -566,10 +993,11 @@ public class FinanceService {
 
     private String escapeCsv(String v) {
         if (v == null) return "";
-        if (v.contains(",") || v.contains("\"")) {
-            return "\"" + v.replace("\"", "\"\"") + "\"";
+        String safe = ExcelExportService.neutralizeSpreadsheetFormula(v);
+        if (safe.contains(",") || safe.contains("\"") || safe.contains("\n")) {
+            return "\"" + safe.replace("\"", "\"\"") + "\"";
         }
-        return v;
+        return safe;
     }
 
     private FinanceDtos.FeeTypeResponse toFeeDto(FeeType f) {
@@ -586,12 +1014,23 @@ public class FinanceService {
                 .build();
     }
 
+    private void publishSync(String moduleName, Long entityId) {
+        try {
+            eventPublisher.publishEvent(new SyncChangeEvent(moduleName, entityId, "UPSERT"));
+        } catch (Exception ignored) {
+        }
+    }
+
     private FinanceDtos.InvoiceResponse toInvoiceDto(Invoice i, boolean includeDetails) {
+        Apartment apt = i.getApartment();
         FinanceDtos.InvoiceResponse.InvoiceResponseBuilder builder = FinanceDtos.InvoiceResponse.builder()
                 .id(i.getId())
                 .invoiceCode(i.getInvoiceCode())
-                .apartmentId(i.getApartment().getId())
-                .apartmentCode(i.getApartment().getApartmentCode())
+                .apartmentId(apt.getId())
+                .apartmentCode(apt.getApartmentCode())
+                .apartmentNumber(apt.getApartmentNumber())
+                .floorNumber(apt.getFloorNumber())
+                .floorName(apt.getFloor() != null ? apt.getFloor().getName() : "Tầng " + apt.getFloorNumber())
                 .billingMonth(i.getBillingMonth())
                 .billingYear(i.getBillingYear())
                 .dueDate(i.getDueDate())
@@ -602,9 +1041,44 @@ public class FinanceService {
                 .note(i.getNote())
                 .transferContent(buildDefaultTransferContent(i))
                 .createdByName(i.getCreatedBy().getFullName())
-                .createdAt(i.getCreatedAt());
+                .createdAt(i.getCreatedAt())
+                .updatedAt(i.getUpdatedAt());
 
         if (includeDetails) {
+            String buildingName = settingService.getValue("BUILDING_NAME",
+                    apt.getBuilding() != null ? apt.getBuilding().getName() : "HomeHub BuildingCare");
+            String buildingAddress = settingService.getValue("BUILDING_ADDRESS",
+                    apt.getBuilding() != null ? apt.getBuilding().getAddress() : "");
+            String buildingPhone = settingService.getValue("BUILDING_PHONE", "");
+            String buildingLogo = settingService.getValue("BUILDING_LOGO_URL", "/logo-homehub.svg");
+            builder.buildingName(buildingName)
+                    .buildingAddress(buildingAddress)
+                    .buildingPhone(buildingPhone)
+                    .buildingLogoUrl(buildingLogo);
+
+            Resident payer = null;
+            List<ApartmentResident> activeRes = apartmentResidentRepository.findActiveWithUserByApartmentId(apt.getId());
+            if (!activeRes.isEmpty()) {
+                payer = activeRes.stream()
+                        .filter(ApartmentResident::isPrimaryResident)
+                        .findFirst()
+                        .orElse(activeRes.get(0))
+                        .getResident();
+            } else {
+                List<ApartmentResident> allActiveRes = apartmentResidentRepository.findByApartmentIdAndActiveTrue(apt.getId());
+                if (!allActiveRes.isEmpty()) {
+                    payer = allActiveRes.get(0).getResident();
+                } else {
+                    List<ApartmentOwner> owners = apartmentOwnerRepository.findByApartmentIdAndActiveTrue(apt.getId());
+                    if (!owners.isEmpty()) {
+                        payer = owners.get(0).getResident();
+                    }
+                }
+            }
+            if (payer != null) {
+                builder.payerName(payer.getFullName()).payerPhone(payer.getPhone());
+            }
+
             builder.items(i.getItems().stream()
                     .map(it -> FinanceDtos.InvoiceItemDto.builder()
                             .id(it.getId())

@@ -1,10 +1,26 @@
 import axios from 'axios';
 
-const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').trim().replace(/\/+$/, '');
-const API_BASE_URL =
-  rawBaseUrl === '/api' || rawBaseUrl.endsWith('/api')
-    ? rawBaseUrl
-    : `${rawBaseUrl}/api`;
+function normalizeApiBaseUrl(rawValue) {
+  let base = String(rawValue || '/api').trim().replace(/\/+$/, '');
+  if (!base) {
+    return '/api';
+  }
+  if (!base.startsWith('/') && !/^https?:\/\//i.test(base)) {
+    base = `https://${base}`;
+  }
+  const normalized = base === '/api' || base.endsWith('/api') ? base : `${base}/api`;
+  if (
+    import.meta.env.PROD &&
+    typeof window !== 'undefined' &&
+    !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname) &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(normalized)
+  ) {
+    console.error('[HomeHub] Invalid production VITE_API_BASE_URL pointing to localhost:', normalized);
+  }
+  return normalized;
+}
+
+const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 
 let inMemoryAccessToken = null;
 let onUnauthorizedCallback = null;
@@ -71,11 +87,11 @@ api.interceptors.response.use(
       originalRequest?.url?.includes('/auth/forgot-password') ||
       originalRequest?.url?.includes('/auth/reset-password') ||
       originalRequest?.url?.includes('/auth/refresh') ||
-      originalRequest?.url?.includes('/auth/logout') ||
-      originalRequest?.url?.includes('/auth/change-password');
+      originalRequest?.url?.includes('/auth/logout');
 
     if (status === 401 && !originalRequest?._retry && !isAuthEndpoint && !isLoggingOut) {
       if (isRefreshing) {
+        originalRequest._retry = true;
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         }).then((token) => {

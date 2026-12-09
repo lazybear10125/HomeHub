@@ -68,9 +68,31 @@ class SeedDataVerificationTest {
     @Autowired private PasswordResetTokenRepository passwordResetTokenRepository;
     @Autowired private RefreshTokenRepository refreshTokenRepository;
     @Autowired private UserRepository userRepository;
+    @Autowired private ContractHistoryRepository contractHistoryRepository;
+    @Autowired private ApartmentContractRepository contractRepository;
+    @Autowired private BuildingDocumentRepository buildingDocumentRepository;
+    @Autowired private MaintenanceLogRepository maintenanceLogRepository;
+    @Autowired private MaintenanceScheduleRepository maintenanceScheduleRepository;
+    @Autowired private BuildingAssetRepository buildingAssetRepository;
+    @Autowired private UtilityMeterReadingRepository utilityMeterReadingRepository;
+    @Autowired private UtilityBillingPeriodRepository utilityBillingPeriodRepository;
+    @Autowired private UtilityTariffHistoryRepository utilityTariffHistoryRepository;
+    @Autowired private UtilityTariffRepository utilityTariffRepository;
+    @Autowired private ComplaintAttachmentRepository complaintAttachmentRepository;
 
     @BeforeEach
     void cleanDatabase() {
+        contractHistoryRepository.deleteAll();
+        contractRepository.deleteAll();
+        buildingDocumentRepository.deleteAll();
+        maintenanceLogRepository.deleteAll();
+        maintenanceScheduleRepository.deleteAll();
+        buildingAssetRepository.deleteAll();
+        utilityMeterReadingRepository.deleteAll();
+        utilityBillingPeriodRepository.deleteAll();
+        utilityTariffHistoryRepository.deleteAll();
+        utilityTariffRepository.deleteAll();
+        complaintAttachmentRepository.deleteAll();
         notificationRepository.deleteAll();
         activityLogRepository.deleteAll();
         announcementRepository.deleteAll();
@@ -108,6 +130,13 @@ class SeedDataVerificationTest {
         long invoicesAfterFirst = invoiceRepository.count();
         long paymentsAfterFirst = paymentRepository.count();
         long complaintsAfterFirst = complaintRepository.count();
+        long contractsAfterFirst = contractRepository.count();
+        long assetsAfterFirst = buildingAssetRepository.count();
+        long schedulesAfterFirst = maintenanceScheduleRepository.count();
+        long docsAfterFirst = buildingDocumentRepository.count();
+        long tariffsAfterFirst = utilityTariffRepository.count();
+        long periodsAfterFirst = utilityBillingPeriodRepository.count();
+        long readingsAfterFirst = utilityMeterReadingRepository.count();
 
         demoDataSeeder.seedIfNeeded(SEED_PASSWORD);
         assertEquals(usersAfterFirst, userRepository.count(), "Duplicate users created on re-seed");
@@ -115,6 +144,13 @@ class SeedDataVerificationTest {
         assertEquals(invoicesAfterFirst, invoiceRepository.count(), "Duplicate invoices created on re-seed");
         assertEquals(paymentsAfterFirst, paymentRepository.count(), "Duplicate payments created on re-seed");
         assertEquals(complaintsAfterFirst, complaintRepository.count(), "Duplicate complaints created on re-seed");
+        assertEquals(contractsAfterFirst, contractRepository.count(), "Duplicate contracts created on re-seed");
+        assertEquals(assetsAfterFirst, buildingAssetRepository.count(), "Duplicate assets created on re-seed");
+        assertEquals(schedulesAfterFirst, maintenanceScheduleRepository.count(), "Duplicate schedules created on re-seed");
+        assertEquals(docsAfterFirst, buildingDocumentRepository.count(), "Duplicate documents created on re-seed");
+        assertEquals(tariffsAfterFirst, utilityTariffRepository.count(), "Duplicate tariffs created on re-seed");
+        assertEquals(periodsAfterFirst, utilityBillingPeriodRepository.count(), "Duplicate periods created on re-seed");
+        assertEquals(readingsAfterFirst, utilityMeterReadingRepository.count(), "Duplicate readings created on re-seed");
 
         // 1. Scale check: Tòa A, 12 floors, 5 units/floor = 60 apartments (A0101..A1205)
         Building buildingA = buildingRepository.findByCodeIgnoreCase("A").orElseThrow();
@@ -172,7 +208,11 @@ class SeedDataVerificationTest {
             assertEquals(0, inv.getTotalAmount().subtract(confirmedPaid).compareTo(inv.getRemainingAmount()),
                     "Remaining mismatch on " + inv.getInvoiceCode());
         }
-        assertEquals(EnumSet.allOf(InvoiceStatus.class), seenInvStatuses, "All 4 InvoiceStatus values must exist");
+        assertEquals(
+                EnumSet.of(InvoiceStatus.UNPAID, InvoiceStatus.PARTIALLY_PAID, InvoiceStatus.PAID, InvoiceStatus.OVERDUE),
+                seenInvStatuses,
+                "All 4 seeded InvoiceStatus values must exist"
+        );
 
         // 5. All 8 ComplaintStatus values exist
         EnumSet<ComplaintStatus> seenComplaintStatuses = EnumSet.noneOf(ComplaintStatus.class);
@@ -211,6 +251,48 @@ class SeedDataVerificationTest {
         mockMvc.perform(get("/api/dashboard/resident").header("Authorization", "Bearer " + residentToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.apartmentCodes", hasItem("A0101")));
+
+        // Verify all operational & resident endpoints return full non-empty DEMO data
+        mockMvc.perform(get("/api/contracts/my").header("Authorization", "Bearer " + residentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(4))))
+                .andExpect(jsonPath("$.data[*].contractCode", hasItem("HD-DEMO-A0101-MB")));
+
+        mockMvc.perform(get("/api/contracts").header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements", greaterThanOrEqualTo(12)));
+
+        mockMvc.perform(get("/api/maintenance/assets").header("Authorization", "Bearer " + techToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(6)));
+
+        mockMvc.perform(get("/api/maintenance/schedules").header("Authorization", "Bearer " + techToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(6)));
+
+        mockMvc.perform(get("/api/maintenance/logs").header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(5)));
+
+        mockMvc.perform(get("/api/documents").header("Authorization", "Bearer " + residentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(5)));
+
+        mockMvc.perform(get("/api/utility-readings/tariffs").header("Authorization", "Bearer " + accountantToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(2))));
+
+        mockMvc.perform(get("/api/utility-readings/periods").header("Authorization", "Bearer " + accountantToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(6))));
+
+        mockMvc.perform(get("/api/utility-readings/my").header("Authorization", "Bearer " + residentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(4))));
+
+        mockMvc.perform(get("/api/utility-readings/my-tasks").header("Authorization", "Bearer " + techToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(60))));
 
         // RBAC check: resident cannot access manager apartments listing or admin dashboard
         mockMvc.perform(get("/api/dashboard/admin").header("Authorization", "Bearer " + residentToken))

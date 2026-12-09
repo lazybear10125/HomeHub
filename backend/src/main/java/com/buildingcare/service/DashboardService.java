@@ -1,8 +1,7 @@
 package com.buildingcare.service;
 
 import com.buildingcare.dto.dashboard.DashboardDtos;
-import com.buildingcare.entity.Apartment;
-import com.buildingcare.entity.ComplaintAssignment;
+import com.buildingcare.entity.*;
 import com.buildingcare.entity.enums.*;
 import com.buildingcare.repository.*;
 import com.buildingcare.security.SecurityUtils;
@@ -66,14 +65,83 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public DashboardDtos.AccountantDashboardDto getAccountantDashboard() {
+        return getFinancialReport(null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public DashboardDtos.AccountantDashboardDto getFinancialReport(Integer year, Integer month) {
+        List<Invoice> scoped = invoiceRepository.findWithItemsByPeriod(year, month);
+
+        BigDecimal totalBilled = BigDecimal.ZERO;
+        BigDecimal totalCollected = BigDecimal.ZERO;
+        BigDecimal totalDebt = BigDecimal.ZERO;
+        long overdueCount = 0;
+
+        Map<Long, DashboardDtos.ApartmentDebtDto> debtByApartment = new LinkedHashMap<>();
+        Map<String, DashboardDtos.FeeBreakdownDto> breakdownByCategory = new LinkedHashMap<>();
+
+        for (Invoice inv : scoped) {
+            if (inv.getStatus() == InvoiceStatus.CANCELLED) {
+                continue;
+            }
+            totalBilled = totalBilled.add(inv.getTotalAmount());
+            totalCollected = totalCollected.add(inv.getPaidAmount());
+            totalDebt = totalDebt.add(inv.getRemainingAmount());
+            if (inv.getStatus() == InvoiceStatus.OVERDUE) {
+                overdueCount++;
+            }
+
+            Long aptId = inv.getApartment().getId();
+            DashboardDtos.ApartmentDebtDto aptDto = debtByApartment.computeIfAbsent(aptId,
+                    k -> DashboardDtos.ApartmentDebtDto.builder()
+                            .apartmentId(aptId)
+                            .apartmentCode(inv.getApartment().getApartmentCode())
+                            .totalBilled(BigDecimal.ZERO)
+                            .totalPaid(BigDecimal.ZERO)
+                            .remainingDebt(BigDecimal.ZERO)
+                            .overdueCount(0)
+                            .build());
+            aptDto.setTotalBilled(aptDto.getTotalBilled().add(inv.getTotalAmount()));
+            aptDto.setTotalPaid(aptDto.getTotalPaid().add(inv.getPaidAmount()));
+            aptDto.setRemainingDebt(aptDto.getRemainingDebt().add(inv.getRemainingAmount()));
+            if (inv.getStatus() == InvoiceStatus.OVERDUE) {
+                aptDto.setOverdueCount(aptDto.getOverdueCount() + 1);
+            }
+
+            for (InvoiceItem item : inv.getItems()) {
+                String cat = item.getFeeType() != null && item.getFeeType().getCategory() != null
+                        ? item.getFeeType().getCategory().name()
+                        : "OTHER";
+                DashboardDtos.FeeBreakdownDto feeDto = breakdownByCategory.computeIfAbsent(cat,
+                        k -> DashboardDtos.FeeBreakdownDto.builder()
+                                .category(cat)
+                                .billedAmount(BigDecimal.ZERO)
+                                .itemCount(0)
+                                .build());
+                feeDto.setBilledAmount(feeDto.getBilledAmount().add(item.getAmount()));
+                feeDto.setItemCount(feeDto.getItemCount() + 1);
+            }
+        }
+
+        List<DashboardDtos.ApartmentDebtDto> sortedDebts = debtByApartment.values().stream()
+                .sorted(Comparator.comparing(DashboardDtos.ApartmentDebtDto::getRemainingDebt).reversed()
+                        .thenComparing(DashboardDtos.ApartmentDebtDto::getApartmentCode))
+                .toList();
+        List<DashboardDtos.MonthlyRevenueDto> monthlyRevenue = getMonthlyRevenue().stream()
+                .filter(m -> (year == null || m.getYear() == year) && (month == null || m.getMonth() == month))
+                .toList();
+
+        long activeInvoiceCount = scoped.stream().filter(i -> i.getStatus() != InvoiceStatus.CANCELLED).count();
         return DashboardDtos.AccountantDashboardDto.builder()
-                .totalInvoices(invoiceRepository.count())
-                .totalBilled(invoiceRepository.sumTotalAmount())
-                .totalCollected(invoiceRepository.sumPaidAmount())
-                .totalDebt(invoiceRepository.sumRemainingAmount())
-                .overdueInvoices(invoiceRepository.countByStatus(InvoiceStatus.OVERDUE))
+                .totalInvoices(activeInvoiceCount)
+                .totalBilled(totalBilled)
+                .totalCollected(totalCollected)
+                .totalDebt(totalDebt)
+                .overdueInvoices(overdueCount)
                 .pendingPayments(paymentRepository.countByStatus(PaymentStatus.PENDING))
-                .monthlyRevenue(getMonthlyRevenue())
+                .monthlyRevenue(monthlyRevenue)
+                .apartmentDebts(sortedDebts)
+                .feeCategoryBreakdown(new ArrayList<>(breakdownByCategory.values()))
                 .build();
     }
 
@@ -119,6 +187,7 @@ public class DashboardService {
         List<String> aptCodes = aptIds.isEmpty()
                 ? List.of()
                 : apartmentRepository.findAllById(aptIds).stream()
+                        .filter(a -> a.getDeletedAt() == null)
                         .map(Apartment::getApartmentCode)
                         .toList();
 
@@ -173,8 +242,10 @@ public class DashboardService {
             if (dto == null) {
                 continue;
             }
-            dto.setAssignedCount(dto.getAssignedCount() + 1);
             ComplaintStatus s = ca.getComplaint().getStatus();
+            if (s == ComplaintStatus.ASSIGNED || s == ComplaintStatus.IN_PROGRESS || s == ComplaintStatus.WAITING_RESIDENT) {
+                dto.setAssignedCount(dto.getAssignedCount() + 1);
+            }
             if (s == ComplaintStatus.IN_PROGRESS || s == ComplaintStatus.WAITING_RESIDENT) {
                 dto.setInProgressCount(dto.getInProgressCount() + 1);
             } else if (s == ComplaintStatus.RESOLVED || s == ComplaintStatus.CLOSED) {

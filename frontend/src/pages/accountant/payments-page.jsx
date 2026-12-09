@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Check, Landmark, X } from 'lucide-react';
+import { Check, Download, Landmark, X } from 'lucide-react';
 import { financeApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { useDebounce } from '../../hooks/use-debounce';
-import { extractApiError, formatCurrency, formatDateTime, PAYMENT_STATUS_META } from '../../utils/formatters';
+import { extractApiError, formatCurrency, formatDateTime, PAYMENT_STATUS_META, resolveMediaUrl } from '../../utils/formatters';
 import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 import { ImagePreviewModal, Modal } from '../../components/modal';
@@ -88,6 +88,20 @@ export function PaymentsPage() {
     }
   };
 
+  const handleDownloadReceipt = async (id, code) => {
+    try {
+      const blob = await financeApi.downloadPaymentReceiptPdf(id);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `phieu-thu-${code || id}.pdf`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
   const handleSaveBank = async (e) => {
     e.preventDefault();
     try {
@@ -145,7 +159,7 @@ export function PaymentsPage() {
               title: 'Chứng từ',
               render: (p) =>
                 p.proofImageUrl ? (
-                  <Button size="sm" variant="ghost" onClick={() => setPreviewUrl(p.proofImageUrl)}>
+                  <Button size="sm" variant="ghost" onClick={() => setPreviewUrl(resolveMediaUrl(p.proofImageUrl))}>
                     Xem ảnh
                   </Button>
                 ) : (
@@ -164,17 +178,25 @@ export function PaymentsPage() {
             {
               key: 'actions',
               title: 'Thao tác',
-              render: (p) =>
-                canConfirm && p.status === 'PENDING' ? (
-                  <div className="flex gap-1">
-                    <Button size="sm" variant="success" onClick={() => handleConfirm(p.id)}>
-                      <Check className="h-3.5 w-3.5" /> Duyệt
+              render: (p) => (
+                <div className="flex flex-wrap gap-1">
+                  {canConfirm && p.status === 'PENDING' && (
+                    <>
+                      <Button size="sm" variant="success" onClick={() => handleConfirm(p.id)}>
+                        <Check className="h-3.5 w-3.5" /> Duyệt
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => setRejectTarget(p)}>
+                        <X className="h-3.5 w-3.5" /> Từ chối
+                      </Button>
+                    </>
+                  )}
+                  {p.status === 'CONFIRMED' && (
+                    <Button size="sm" variant="secondary" onClick={() => handleDownloadReceipt(p.id, p.paymentCode)}>
+                      <Download className="h-3.5 w-3.5" /> Phiếu thu PDF
                     </Button>
-                    <Button size="sm" variant="danger" onClick={() => setRejectTarget(p)}>
-                      <X className="h-3.5 w-3.5" /> Từ chối
-                    </Button>
-                  </div>
-                ) : null,
+                  )}
+                </div>
+              ),
             },
           ]}
         />

@@ -167,6 +167,15 @@ public final class FinanceDtos {
         private String invoiceCode;
         private Long apartmentId;
         private String apartmentCode;
+        private String buildingName;
+        private String buildingAddress;
+        private String buildingPhone;
+        private String buildingLogoUrl;
+        private String apartmentNumber;
+        private Integer floorNumber;
+        private String floorName;
+        private String payerName;
+        private String payerPhone;
         private Integer billingMonth;
         private Integer billingYear;
         private LocalDate dueDate;
@@ -178,9 +187,26 @@ public final class FinanceDtos {
         private String transferContent;
         private String createdByName;
         private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
         private List<InvoiceItemDto> items;
         private List<PaymentResponse> payments;
         private PaymentAccountDto paymentAccount;
+    }
+
+    @Data
+    public static class UpdateInvoiceRequest {
+        private LocalDate dueDate;
+        @Size(max = 500)
+        private String note;
+        @Valid
+        private List<InvoiceItemInput> items;
+    }
+
+    @Data
+    public static class CancelInvoiceRequest {
+        @NotBlank(message = "Vui lòng nhập lý do hủy hóa đơn")
+        @Size(max = 500)
+        private String reason;
     }
 
     @Data
@@ -189,7 +215,7 @@ public final class FinanceDtos {
         private Long invoiceId;
 
         @NotNull(message = "Số tiền không được để trống")
-        @DecimalMin(value = "1000.0", message = "Số tiền thanh toán tối thiểu 1.000đ")
+        @DecimalMin(value = "0.01", message = "Số tiền thanh toán phải lớn hơn 0")
         private BigDecimal amount;
 
         @NotNull(message = "Phương thức thanh toán không được để trống")

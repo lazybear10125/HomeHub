@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Bot } from 'lucide-react';
 import { buildingApi, complaintsApi } from '../../services/endpoints';
 import { complaintSchema } from '../../schemas/forms';
 import { useToast } from '../../contexts/toast-context';
@@ -12,10 +12,12 @@ import { FileUpload } from '../../components/file-upload';
 
 export function CreateComplaintPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
+  const prefill = location.state?.prefill || null;
   const [apartments, setApartments] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [attachments, setAttachments] = useState([]);
+  const [attachments, setAttachments] = useState(() => prefill?.attachments || []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -34,12 +36,12 @@ export function CreateComplaintPage() {
       setApartments(apts || []);
       setCategories(cats || []);
       reset({
-        apartmentId: apts?.[0]?.id || '',
-        categoryId: cats?.[0]?.id || '',
-        priority: 'MEDIUM',
-        title: '',
-        description: '',
-        locationDetail: '',
+        apartmentId: prefill?.apartmentId || apts?.[0]?.id || '',
+        categoryId: prefill?.categoryId || cats?.[0]?.id || '',
+        priority: prefill?.priority || 'MEDIUM',
+        title: prefill?.title || '',
+        description: prefill?.description || '',
+        locationDetail: prefill?.locationDetail || '',
       });
     } catch (err) {
       setError(extractApiError(err));
@@ -67,14 +69,21 @@ export function CreateComplaintPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div className="flex items-center gap-3">
-        <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-4 w-4" /> Quay lại
-        </Button>
-        <div>
-          <h1 className="text-2xl font-semibold text-ocean-text">Gửi phản ánh mới</h1>
-          <p className="text-sm text-ocean-text/65 mt-0.5">Mô tả chi tiết sự cố để ban quản lý tiếp nhận và xử lý nhanh nhất</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>
+            <ArrowLeft className="h-4 w-4" /> Quay lại
+          </Button>
+          <div>
+            <h1 className="text-2xl font-semibold text-ocean-text">Gửi phản ánh mới</h1>
+            <p className="text-sm text-ocean-text/65 mt-0.5">Mô tả chi tiết sự cố để ban quản lý tiếp nhận và xử lý nhanh nhất</p>
+          </div>
         </div>
+        <Link to="/resident/complaints/ai-assistant">
+          <Button variant="secondary" size="sm">
+            <Bot className="h-4 w-4" /> Chat với HomeHub AI
+          </Button>
+        </Link>
       </div>
 
       <Card>

@@ -68,7 +68,9 @@ export const resetPasswordSchema = z
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại"),
-    newPassword: z.string().min(6, "Mật khẩu mới tối thiểu 6 ký tự"),
+    newPassword: z
+      .string()
+      .regex(STRONG_PASSWORD_REGEX, STRONG_PASSWORD_MSG),
     confirmPassword: z.string().min(1, "Xác nhận mật khẩu mới"),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {

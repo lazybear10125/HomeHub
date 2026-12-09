@@ -83,6 +83,20 @@ public class FinanceController {
         return ApiResponse.ok("Tạo hóa đơn thành công", financeService.createInvoice(req));
     }
 
+    @PutMapping("/invoices/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
+    public ApiResponse<FinanceDtos.InvoiceResponse> updateInvoice(@PathVariable Long id,
+                                                                  @Valid @RequestBody FinanceDtos.UpdateInvoiceRequest req) {
+        return ApiResponse.ok("Cập nhật hóa đơn thành công", financeService.updateInvoice(id, req));
+    }
+
+    @PostMapping("/invoices/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
+    public ApiResponse<FinanceDtos.InvoiceResponse> cancelInvoice(@PathVariable Long id,
+                                                                  @Valid @RequestBody FinanceDtos.CancelInvoiceRequest req) {
+        return ApiResponse.ok("Đã hủy hóa đơn", financeService.cancelInvoice(id, req));
+    }
+
     @PostMapping("/invoices/generate-batch")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
@@ -135,6 +149,7 @@ public class FinanceController {
     }
 
     @GetMapping("/payment-accounts")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ACCOUNTANT', 'RESIDENT')")
     public ApiResponse<List<FinanceDtos.PaymentAccountDto>> getPaymentAccounts() {
         return ApiResponse.ok(financeService.getPaymentAccounts());
     }

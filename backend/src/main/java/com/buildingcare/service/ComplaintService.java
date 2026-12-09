@@ -10,7 +10,9 @@ import com.buildingcare.exception.ForbiddenException;
 import com.buildingcare.exception.ResourceNotFoundException;
 import com.buildingcare.repository.*;
 import com.buildingcare.security.SecurityUtils;
+import com.buildingcare.service.integrations.SyncChangeEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -46,6 +48,7 @@ public class ComplaintService {
     private final BuildingService buildingService;
     private final NotificationService notificationService;
     private final ActivityLogService activityLogService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<ComplaintDtos.CategoryResponse> getActiveCategories() {
@@ -94,6 +97,46 @@ public class ComplaintService {
 
     @Transactional
     public ComplaintDtos.ComplaintResponse createComplaint(ComplaintDtos.CreateComplaintRequest req) {
+        return createComplaintInternal(req, null, null, null, null, "Cư dân gửi phản ánh mới", "CREATE_COMPLAINT");
+    }
+
+    @Transactional
+    public ComplaintDtos.ComplaintResponse createAiAssistedComplaint(
+            ComplaintDtos.CreateComplaintRequest req,
+            String aiSummary,
+            ComplaintPriority aiSuggestedPriority,
+            String aiSuggestedCategoryCode,
+            String clientRequestId) {
+        String normalizedRequestId = (clientRequestId == null || clientRequestId.isBlank()) ? null : clientRequestId.trim();
+        if (normalizedRequestId != null) {
+            Long userId = SecurityUtils.getCurrentUserId();
+            Resident resident = buildingService.getResidentByUserIdOrThrow(userId);
+            Optional<Complaint> existing = complaintRepository.findByResidentIdAndClientRequestId(
+                    resident.getId(), normalizedRequestId);
+            if (existing.isPresent()) {
+                return toDto(existing.get(), true);
+            }
+        }
+        return createComplaintInternal(
+                req,
+                aiSummary != null && !aiSummary.isBlank() ? aiSummary.trim() : null,
+                aiSuggestedPriority,
+                aiSuggestedCategoryCode != null && !aiSuggestedCategoryCode.isBlank()
+                        ? aiSuggestedCategoryCode.trim().toUpperCase()
+                        : null,
+                normalizedRequestId,
+                "Cư dân gửi phản ánh mới qua trợ lý HomeHub AI",
+                "CREATE_COMPLAINT_AI");
+    }
+
+    private ComplaintDtos.ComplaintResponse createComplaintInternal(
+            ComplaintDtos.CreateComplaintRequest req,
+            String aiSummary,
+            ComplaintPriority aiSuggestedPriority,
+            String aiSuggestedCategoryCode,
+            String clientRequestId,
+            String historyNote,
+            String activityAction) {
         Long userId = SecurityUtils.getCurrentUserId();
         User currentUser = findUserOrThrow(userId);
         Resident resident = buildingService.getResidentByUserIdOrThrow(userId);
@@ -105,6 +148,7 @@ public class ComplaintService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục phản ánh"));
 
         String code = generateComplaintCode();
+        ComplaintPriority priority = req.getPriority() != null ? req.getPriority() : ComplaintPriority.MEDIUM;
         Complaint complaint = Complaint.builder()
                 .code(code)
                 .apartment(apartment)
@@ -113,13 +157,18 @@ public class ComplaintService {
                 .title(req.getTitle().trim())
                 .description(req.getDescription().trim())
                 .locationDetail(req.getLocationDetail())
-                .priority(req.getPriority() != null ? req.getPriority() : ComplaintPriority.MEDIUM)
+                .priority(priority)
                 .status(ComplaintStatus.PENDING)
+                .dueDate(ScheduledOperationsService.computeDefaultSlaDeadline(LocalDateTime.now(), priority))
+                .aiSummary(aiSummary)
+                .aiSuggestedPriority(aiSuggestedPriority)
+                .aiSuggestedCategoryCode(aiSuggestedCategoryCode)
+                .clientRequestId(clientRequestId)
                 .build();
         complaint = complaintRepository.save(complaint);
 
         saveAttachments(complaint, currentUser, req.getAttachments(), AttachmentStage.REPORT);
-        appendHistory(complaint, null, ComplaintStatus.PENDING, currentUser, "Cư dân gửi phản ánh mới");
+        appendHistory(complaint, null, ComplaintStatus.PENDING, currentUser, historyNote);
 
         for (User manager : userRepository.findActiveByRole(RoleCode.MANAGER)) {
             notificationService.notifyUser(manager,
@@ -128,7 +177,7 @@ public class ComplaintService {
                     NotificationType.COMPLAINT, "COMPLAINT", complaint.getId());
         }
 
-        activityLogService.log(userId, currentUser.getUsername(), "CREATE_COMPLAINT",
+        activityLogService.log(userId, currentUser.getUsername(), activityAction,
                 "COMPLAINT", complaint.getId(), "Tạo phản ánh " + code);
         return toDto(complaint, true);
     }
@@ -180,7 +229,8 @@ public class ComplaintService {
 
     @Transactional
     public ComplaintDtos.AssignmentDto assignTechnician(ComplaintDtos.AssignTechnicianRequest req) {
-        Complaint complaint = findComplaintOrThrow(req.getComplaintId());
+        Complaint complaint = complaintRepository.findByIdForUpdate(req.getComplaintId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phản ánh"));
         if (complaint.getStatus() != ComplaintStatus.CONFIRMED && complaint.getStatus() != ComplaintStatus.ASSIGNED) {
             throw new BusinessException("Phản ánh phải được xác nhận trước khi phân công kỹ thuật viên");
         }
@@ -212,6 +262,7 @@ public class ComplaintService {
                 .note(req.getNote())
                 .build();
         assignment = assignmentRepository.save(assignment);
+        eventPublisher.publishEvent(new SyncChangeEvent("TECHNICIAN_TASKS", assignment.getId(), "UPSERT"));
 
         ComplaintStatus oldStatus = complaint.getStatus();
         complaint.setStatus(ComplaintStatus.ASSIGNED);
@@ -236,9 +287,11 @@ public class ComplaintService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<ComplaintDtos.AssignmentDto> getMyTechnicianTasks(boolean onlyCurrent, Pageable pageable) {
+    public PageResponse<ComplaintDtos.AssignmentDto> getMyTechnicianTasks(boolean onlyCurrent,
+                                                                          ComplaintStatus status,
+                                                                          Pageable pageable) {
         Long techId = SecurityUtils.getCurrentUserId();
-        Page<ComplaintAssignment> page = assignmentRepository.findTechnicianAssignments(techId, onlyCurrent, pageable);
+        Page<ComplaintAssignment> page = assignmentRepository.findTechnicianAssignments(techId, onlyCurrent, status, pageable);
         return PageResponse.from(page, this::toAssignmentDto);
     }
 
@@ -254,7 +307,47 @@ public class ComplaintService {
             assignment.setAcceptedAt(LocalDateTime.now());
             assignment.setStatus(AssignmentStatus.ACCEPTED);
             assignment = assignmentRepository.save(assignment);
+        eventPublisher.publishEvent(new SyncChangeEvent("TECHNICIAN_TASKS", assignment.getId(), "UPSERT"));
         }
+        return toAssignmentDto(assignment);
+    }
+
+    @Transactional
+    public ComplaintDtos.AssignmentDto returnTask(Long assignmentId, String reason) {
+        ComplaintAssignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhiệm vụ phân công"));
+        Long techId = SecurityUtils.getCurrentUserId();
+        if (!assignment.getTechnician().getId().equals(techId) || !assignment.isCurrent()) {
+            throw new ForbiddenException("Bạn không có quyền trả lại nhiệm vụ của người khác");
+        }
+        Complaint complaint = complaintRepository.findByIdForUpdate(assignment.getComplaint().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phản ánh"));
+        if (complaint.getStatus() != ComplaintStatus.ASSIGNED && complaint.getStatus() != ComplaintStatus.IN_PROGRESS) {
+            throw new BusinessException("Chỉ có thể trả lại nhiệm vụ khi đang ở trạng thái ASSIGNED hoặc IN_PROGRESS");
+        }
+
+        String safeReason = (reason != null && !reason.isBlank()) ? reason.trim() : "Kỹ thuật viên trả lại công việc cho Ban quản lý";
+        assignment.setCurrent(false);
+        assignment.setStatus(AssignmentStatus.RETURNED);
+        assignment.setNote(safeReason);
+        assignment = assignmentRepository.save(assignment);
+        eventPublisher.publishEvent(new SyncChangeEvent("TECHNICIAN_TASKS", assignment.getId(), "UPSERT"));
+
+        ComplaintStatus oldStatus = complaint.getStatus();
+        complaint.setStatus(ComplaintStatus.CONFIRMED);
+        complaintRepository.save(complaint);
+
+        User tech = findUserOrThrow(techId);
+        appendHistory(complaint, oldStatus, ComplaintStatus.CONFIRMED, tech, "Kỹ thuật viên trả việc: " + safeReason);
+
+        for (User manager : userRepository.findActiveByRole(RoleCode.MANAGER)) {
+            notificationService.notifyUser(manager,
+                    "Kỹ thuật viên trả lại việc: " + complaint.getCode(),
+                    tech.getFullName() + " đã trả lại sự cố " + complaint.getCode() + ". Lý do: " + safeReason,
+                    NotificationType.COMPLAINT, "COMPLAINT", complaint.getId());
+        }
+        activityLogService.log(techId, tech.getUsername(), "RETURN_COMPLAINT_TASK",
+                "COMPLAINT", complaint.getId(), "Trả lại phản ánh " + complaint.getCode() + ": " + safeReason);
         return toAssignmentDto(assignment);
     }
 
@@ -481,6 +574,7 @@ public class ComplaintService {
                 .changedBy(actor)
                 .note(note)
                 .build());
+        eventPublisher.publishEvent(new SyncChangeEvent("COMPLAINTS", complaint.getId(), "UPSERT"));
     }
 
     private void notifyComplaintResident(Complaint complaint, String title, String content) {
@@ -527,6 +621,9 @@ public class ComplaintService {
                 .status(c.getStatus())
                 .rejectionReason(c.getRejectionReason())
                 .resolutionSummary(c.getResolutionSummary())
+                .aiSummary(c.getAiSummary())
+                .aiSuggestedPriority(c.getAiSuggestedPriority())
+                .aiSuggestedCategoryCode(c.getAiSuggestedCategoryCode())
                 .dueDate(c.getDueDate())
                 .resolvedAt(c.getResolvedAt())
                 .closedAt(c.getClosedAt())

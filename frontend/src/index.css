@@ -65,6 +65,10 @@
   line-height: 1.55 !important;
 }
 
+.swal2-container {
+  z-index: 10050 !important;
+}
+
 .bc-swal-confirm {
   display: inline-flex !important;
   align-items: center;
@@ -127,4 +131,52 @@
 
 .bc-swal-progress {
   background-color: var(--color-primary) !important;
+}
+
+/* Dedicated A4 Print Stylesheet for HomeHub Invoices */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0d1117 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #root,
+  .print-hidden {
+    display: none !important;
+  }
+
+  [role="dialog"] {
+    position: static !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+
+  [role="dialog"] > div:first-child {
+    display: none !important;
+  }
+
+  .invoice-print-wrapper {
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .invoice-print-table thead {
+    display: table-header-group;
+  }
+
+  .invoice-print-table tr,
+  .invoice-print-keep {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

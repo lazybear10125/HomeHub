@@ -48,4 +48,7 @@ public class InvoiceItem {
 
     @Column(length = 255)
     private String note;
+
+    @Column(name = "calculation_detail_json", columnDefinition = "TEXT")
+    private String calculationDetailJson;
 }

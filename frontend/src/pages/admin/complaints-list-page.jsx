@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, Plus } from 'lucide-react';
+import { Bot, Eye, Plus } from 'lucide-react';
 import { complaintsApi } from '../../services/endpoints';
 import { useDebounce } from '../../hooks/use-debounce';
 import {
@@ -55,7 +55,7 @@ export function ComplaintsListPage({ residentMode = false }) {
 
   useEffect(() => {
     load(0);
-  }, [debouncedKeyword, statusFilter, categoryId]);
+  }, [debouncedKeyword, statusFilter, categoryId, residentMode]);
 
   return (
     <div className="space-y-6">
@@ -69,11 +69,18 @@ export function ComplaintsListPage({ residentMode = false }) {
           </p>
         </div>
         {residentMode && (
-          <Link to="/resident/complaints/create">
-            <Button>
-              <Plus className="h-4 w-4" /> Gửi phản ánh mới
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/resident/complaints/ai-assistant">
+              <Button variant="secondary">
+                <Bot className="h-4 w-4" /> Gửi phản ánh bằng AI
+              </Button>
+            </Link>
+            <Link to="/resident/complaints/create">
+              <Button>
+                <Plus className="h-4 w-4" /> Gửi phản ánh mới
+              </Button>
+            </Link>
+          </div>
         )}
       </div>
 

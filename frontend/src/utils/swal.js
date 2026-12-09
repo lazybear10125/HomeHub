@@ -133,3 +133,38 @@ export const authToast = {
     });
   },
 };
+
+export async function confirmAction({
+  title,
+  text,
+  confirmText = "Xác nhận",
+  cancelText = "Hủy",
+}) {
+  return authAlert.confirm({
+    title,
+    text,
+    confirmButtonText: confirmText,
+    cancelButtonText: cancelText,
+  });
+}
+
+export async function confirmDanger({
+  title,
+  text,
+  confirmText = "Xác nhận xóa",
+  cancelText = "Hủy",
+}) {
+  const result = await Swal.fire({
+    icon: "warning",
+    iconColor: "#DC2626",
+    title,
+    text,
+    showCancelButton: true,
+    confirmButtonText: confirmText,
+    cancelButtonText: cancelText,
+    reverseButtons: true,
+    buttonsStyling: false,
+    customClass: BASE_POPUP_CLASSES,
+  });
+  return Boolean(result.isConfirmed);
+}

@@ -44,7 +44,7 @@ services:
       - key: JWT_COOKIE_SAME_SITE
         value: None
       - key: CORS_ALLOWED_ORIGINS
-        value: https://frontend-tiktok-ui.vercel.app,https://*.vercel.app,http://localhost:5173
+        value: https://frontend-tiktok-ui.vercel.app,https://frontend-tiktok-ui-*.vercel.app
       - key: FRONTEND_URL
         value: https://frontend-tiktok-ui.vercel.app
       - key: UPLOAD_DIR
@@ -52,6 +52,54 @@ services:
       - key: PRIVATE_UPLOAD_DIR
         value: /app/private-uploads
       - key: APP_SEED_ENABLED
+        value: "false"
+      - key: APP_DEMO_ACCOUNTS_ENABLED
+        value: "false"
+      - key: APP_BOOTSTRAP_ADMIN_USERNAME
+        sync: false
+      - key: APP_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: APP_BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: AI_ENABLED
         value: "true"
-      - key: APP_SEED_PASSWORD
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-2.5-flash-lite
+      - key: AI_TIMEOUT_MS
+        value: "20000"
+      - key: AI_MAX_RETRIES
         value: "1"
+      - key: AI_RATE_LIMIT_MAX_REQUESTS
+        value: "20"
+      - key: AI_RATE_LIMIT_WINDOW_SECONDS
+        value: "60"
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: GOOGLE_SHEETS_ENABLED
+        value: "false"
+      - key: GOOGLE_SHEETS_SPREADSHEET_ID
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_EMAIL
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: GOOGLE_SHEETS_SYNC_INTERVAL
+        value: "300"
+      - key: GOOGLE_SHEETS_BATCH_SIZE
+        value: "100"
+      - key: GOOGLE_SHEETS_RETRY_LIMIT
+        value: "3"

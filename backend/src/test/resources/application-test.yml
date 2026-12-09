@@ -33,3 +33,16 @@ app:
     dir: ${java.io.tmpdir}/buildingcare-test-private-uploads
   seed:
     enabled: false
+  ai:
+    enabled: false
+    provider: gemini
+    api-key: ""
+    base-url: https://generativelanguage.googleapis.com/v1beta
+    model: test-primary-model
+    fallback-model: test-fallback-model
+    timeout-ms: 5000
+    max-retries: 1
+    rate-limit-max-requests: 20
+    rate-limit-window-seconds: 60
+    max-message-length: 1000
+    max-history-messages: 20

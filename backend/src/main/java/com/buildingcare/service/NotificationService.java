@@ -11,8 +11,11 @@ import com.buildingcare.exception.BusinessException;
 import com.buildingcare.exception.ForbiddenException;
 import com.buildingcare.exception.ResourceNotFoundException;
 import com.buildingcare.repository.*;
+import com.buildingcare.security.CustomUserDetails;
 import com.buildingcare.security.SecurityUtils;
+import com.buildingcare.service.integrations.SyncChangeEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -22,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -34,16 +38,24 @@ public class NotificationService {
     private final ApartmentOwnerRepository apartmentOwnerRepository;
     private final UserRepository userRepository;
     private final ActivityLogService activityLogService;
+    private final BuildingService buildingService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public void notifyUser(User user, String title, String content, NotificationType type, String refType, Long refId) {
         if (user == null) {
             return;
         }
+        String safeTitle = title != null && title.length() > 200
+                ? title.substring(0, 197) + "..."
+                : title;
+        String safeContent = content != null && content.length() > 500
+                ? content.substring(0, 497) + "..."
+                : content;
         Notification notification = Notification.builder()
                 .user(user)
-                .title(title)
-                .content(content)
+                .title(safeTitle)
+                .content(safeContent)
                 .type(type)
                 .referenceType(refType)
                 .referenceId(refId)
@@ -110,8 +122,56 @@ public class NotificationService {
                                                                                    AnnouncementType type,
                                                                                    Pageable pageable) {
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        Page<Announcement> page = announcementRepository.searchAnnouncements(kw, type, pageable);
+        CustomUserDetails currentUser = SecurityUtils.getCurrentUser();
+        Page<Announcement> page;
+        if (isManagementUser(currentUser)) {
+            page = announcementRepository.searchAnnouncements(kw, type, pageable);
+        } else {
+            List<Long> apartmentIds = resolveApartmentIdsForAnnouncements(currentUser);
+            Set<String> roleNames = currentUser.getRoles().stream()
+                    .map(Enum::name)
+                    .collect(Collectors.toSet());
+            page = announcementRepository.searchVisibleAnnouncements(kw, type, apartmentIds, roleNames, pageable);
+        }
         return PageResponse.from(page, this::toAnnouncementDto);
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationDtos.AnnouncementResponse getAnnouncementDetail(Long announcementId) {
+        Announcement announcement = announcementRepository.findByIdWithDetails(announcementId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông báo"));
+        CustomUserDetails currentUser = SecurityUtils.getCurrentUser();
+        if (!isManagementUser(currentUser)) {
+            List<Long> apartmentIds = resolveApartmentIdsForAnnouncements(currentUser);
+            if (!canViewAnnouncement(announcement, currentUser, apartmentIds)) {
+                throw new ForbiddenException("Bạn không có quyền xem thông báo này");
+            }
+        }
+        return toAnnouncementDto(announcement);
+    }
+
+    private boolean isManagementUser(CustomUserDetails user) {
+        return user.getRoles().contains(RoleCode.ADMIN) || user.getRoles().contains(RoleCode.MANAGER);
+    }
+
+    private List<Long> resolveApartmentIdsForAnnouncements(CustomUserDetails user) {
+        if (!user.getRoles().contains(RoleCode.RESIDENT)) {
+            return List.of();
+        }
+        return buildingService.getResidentActiveApartmentIds(user.getId());
+    }
+
+    private boolean canViewAnnouncement(Announcement announcement,
+                                        CustomUserDetails user,
+                                        List<Long> residentApartmentIds) {
+        return switch (announcement.getTargetType()) {
+            case ALL_RESIDENTS -> true;
+            case ROLE -> announcement.getTargetRole() != null
+                    && user.getRoles().stream().anyMatch(r -> r.name().equalsIgnoreCase(announcement.getTargetRole().trim()));
+            case APARTMENT -> user.getRoles().contains(RoleCode.RESIDENT)
+                    && announcement.getTargetApartment() != null
+                    && residentApartmentIds.contains(announcement.getTargetApartment().getId());
+        };
     }
 
     @Transactional
@@ -128,19 +188,29 @@ public class NotificationService {
                 : AnnouncementType.GENERAL;
 
         Apartment targetApartment = null;
+        String normalizedTargetRole = null;
         if (targetType == AnnouncementTargetType.APARTMENT) {
             if (req.getTargetApartmentId() == null) {
                 throw new BusinessException("Vui lòng chọn căn hộ nhận thông báo");
             }
             targetApartment = apartmentRepository.findByIdAndDeletedAtIsNull(req.getTargetApartmentId())
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy căn hộ"));
+        } else if (targetType == AnnouncementTargetType.ROLE) {
+            if (req.getTargetRole() == null || req.getTargetRole().isBlank()) {
+                throw new BusinessException("Vui lòng chọn vai trò nhận thông báo");
+            }
+            try {
+                normalizedTargetRole = RoleCode.valueOf(req.getTargetRole().trim().toUpperCase()).name();
+            } catch (IllegalArgumentException ex) {
+                throw new BusinessException("Vai trò nhận thông báo không hợp lệ");
+            }
         }
 
         Announcement announcement = Announcement.builder()
                 .title(req.getTitle().trim())
                 .content(req.getContent().trim())
                 .targetType(targetType)
-                .targetRole(req.getTargetRole())
+                .targetRole(normalizedTargetRole)
                 .targetApartment(targetApartment)
                 .announcementType(announcementType)
                 .createdBy(creator)
@@ -151,6 +221,7 @@ public class NotificationService {
         fanOutAnnouncementNotifications(announcement);
         activityLogService.log(currentUserId, creator.getUsername(), "CREATE_ANNOUNCEMENT",
                 "ANNOUNCEMENT", announcement.getId(), "Phát hành thông báo: " + announcement.getTitle());
+        eventPublisher.publishEvent(new SyncChangeEvent("ANNOUNCEMENTS", announcement.getId(), "UPSERT"));
 
         return toAnnouncementDto(announcement);
     }

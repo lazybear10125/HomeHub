@@ -60,13 +60,11 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         seedReferenceData();
         bootstrapAdminIfConfigured();
-        ensureDemoAccountsIfConfigured();
-        boolean isProd = Arrays.stream(environment.getActiveProfiles())
-                .anyMatch(p -> "prod".equalsIgnoreCase(p) || "production".equalsIgnoreCase(p));
-        if (isProd) {
-            log.info("Skipping full demo building dataset because production profile is active.");
+        if (isProductionProfile()) {
+            log.info("Skipping demo accounts and demo dataset because production profile is active.");
             return;
         }
+        ensureDemoAccountsIfConfigured();
         if (seedEnabled && seedDefaultPassword != null && !seedDefaultPassword.isBlank()) {
             DemoDataSeeder seeder = demoDataSeederProvider.getIfAvailable();
             if (seeder != null) {
@@ -75,11 +73,22 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
+    private boolean isProductionProfile() {
+        return Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(p -> "prod".equalsIgnoreCase(p)
+                        || "production".equalsIgnoreCase(p)
+                        || "render".equalsIgnoreCase(p));
+    }
+
     /**
      * Ensures canonical DEMO_ACCOUNTS exist idempotently (with BCrypt passwords and exact roles)
      * without overwriting existing user passwords or deleting any production data.
      */
     public void ensureDemoAccountsIfConfigured() {
+        if (isProductionProfile()) {
+            log.warn("Refusing to initialize demo accounts because production profile is active.");
+            return;
+        }
         if (!demoAccountsEnabled || demoAccountsPassword == null || demoAccountsPassword.isBlank()) {
             return;
         }
@@ -155,13 +164,21 @@ public class DataInitializer implements CommandLineRunner {
 
     private record DemoAccountSpec(String username, String fullName, String email, String phone, RoleCode roleCode) {}
 
-    private void bootstrapAdminIfConfigured() {
+    public void bootstrapAdminIfConfigured() {
         if (bootstrapAdminUsername == null || bootstrapAdminUsername.isBlank()
                 || bootstrapAdminPassword == null || bootstrapAdminPassword.isBlank()) {
             return;
         }
+        if (isProductionProfile() && !isStrongPassword(bootstrapAdminPassword)) {
+            throw new IllegalStateException("APP_BOOTSTRAP_ADMIN_PASSWORD does not meet minimum strength requirements (at least 12 characters with uppercase, lowercase, and digit) in production profile.");
+        }
         String username = bootstrapAdminUsername.trim();
-        if (userRepository.findByUsernameWithRoles(username).isPresent()) {
+        String normalizedEmail = (bootstrapAdminEmail != null && !bootstrapAdminEmail.isBlank())
+                ? bootstrapAdminEmail.trim().toLowerCase()
+                : null;
+        if (!userRepository.findActiveByRole(RoleCode.ADMIN).isEmpty()
+                || userRepository.existsByUsernameIgnoreCase(username)
+                || (normalizedEmail != null && userRepository.existsByEmailIgnoreCase(normalizedEmail))) {
             return;
         }
         Role adminRole = roleRepository.findByCode(RoleCode.ADMIN)
@@ -170,14 +187,22 @@ public class DataInitializer implements CommandLineRunner {
                 .username(username)
                 .passwordHash(passwordEncoder.encode(bootstrapAdminPassword))
                 .fullName("Quản trị viên hệ thống")
-                .email(bootstrapAdminEmail != null && !bootstrapAdminEmail.isBlank()
-                        ? bootstrapAdminEmail.trim().toLowerCase()
-                        : null)
+                .email(normalizedEmail)
                 .status(UserStatus.ACTIVE)
                 .build();
         admin.getUserRoles().add(UserRole.builder().user(admin).role(adminRole).build());
         userRepository.save(admin);
         log.info("Bootstrapped initial ADMIN account '{}' from environment variables.", username);
+    }
+
+    private boolean isStrongPassword(String rawPassword) {
+        if (rawPassword == null || rawPassword.length() < 12) {
+            return false;
+        }
+        boolean hasUpper = rawPassword.chars().anyMatch(Character::isUpperCase);
+        boolean hasLower = rawPassword.chars().anyMatch(Character::isLowerCase);
+        boolean hasDigit = rawPassword.chars().anyMatch(Character::isDigit);
+        return hasUpper && hasLower && hasDigit;
     }
 
     public void seedReferenceData() {
@@ -203,11 +228,14 @@ public class DataInitializer implements CommandLineRunner {
 
         ensureSetting("BUILDING_NAME", "BuildingCare Residence — Tòa A", "Tên tòa nhà hiển thị trên hệ thống");
         ensureSetting("BUILDING_ADDRESS", "128 Nguyễn Văn Cừ, Quận Long Biên, Hà Nội", "Địa chỉ tòa nhà");
+        ensureSetting("BUILDING_PHONE", "024-3888-6688", "Số điện thoại Ban quản lý tòa nhà");
+        ensureSetting("BUILDING_LOGO_URL", "/logo-homehub.svg", "Logo tòa nhà hiển thị trên hóa đơn");
         ensureSetting("ALLOW_PARTIAL_PAYMENT", "true", "Cho phép thanh toán một phần hóa đơn");
         ensureSetting("INVOICE_DUE_DAYS", "15", "Số ngày hạn thanh toán mặc định kể từ ngày lập hóa đơn");
         ensureSetting("MAX_UPLOAD_SIZE_MB", "5", "Dung lượng tối đa của mỗi tệp đính kèm (MB)");
+        ensureSetting("CONTRACT_ALERT_DAYS", "30,15,7", "Các mốc ngày cảnh báo hợp đồng sắp hết hạn (phân tách bằng dấu phẩy)");
 
-        if (paymentAccountRepository.count() == 0) {
+        if (!isProductionProfile() && paymentAccountRepository.count() == 0) {
             paymentAccountRepository.save(PaymentAccount.builder()
                     .bankName("Vietcombank")
                     .bankCode("VCB")

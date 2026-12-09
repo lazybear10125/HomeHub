@@ -84,6 +84,7 @@ const initialRequestForm = (type = 'OWNERSHIP') => ({
   alsoResiding: false,
   ownershipType: 'SOLE',
   ownershipPercentage: '100',
+  ownershipCertificateNo: '',
   landlordName: '',
   landlordPhone: '',
   sponsorName: '',
@@ -214,6 +215,7 @@ export function ResidentApartmentPage() {
       alsoResiding: Boolean(req.alsoResiding),
       ownershipType: req.ownershipType || 'SOLE',
       ownershipPercentage: req.ownershipPercentage != null ? String(req.ownershipPercentage) : '100',
+      ownershipCertificateNo: req.ownershipCertificateNo || '',
       landlordName: req.landlordName || '',
       landlordPhone: req.landlordPhone || '',
       sponsorName: req.sponsorName || '',
@@ -343,6 +345,8 @@ export function ResidentApartmentPage() {
           ownershipType:
             reqForm.requestType === 'OWNERSHIP' ? reqForm.ownershipType : null,
           ownershipPercentage: ownershipPctPayload,
+          ownershipCertificateNo:
+            reqForm.requestType === 'OWNERSHIP' ? (reqForm.ownershipCertificateNo.trim() || null) : null,
           landlordName: reqForm.landlordName.trim() || null,
           landlordPhone: reqForm.landlordPhone.trim() || null,
           sponsorName: reqForm.sponsorName.trim() || null,
@@ -360,6 +364,8 @@ export function ResidentApartmentPage() {
           ownershipType:
             reqForm.requestType === 'OWNERSHIP' ? reqForm.ownershipType : null,
           ownershipPercentage: ownershipPctPayload,
+          ownershipCertificateNo:
+            reqForm.requestType === 'OWNERSHIP' ? (reqForm.ownershipCertificateNo.trim() || null) : null,
           landlordName: reqForm.landlordName.trim() || null,
           landlordPhone: reqForm.landlordPhone.trim() || null,
           sponsorName: reqForm.sponsorName.trim() || null,
@@ -710,6 +716,7 @@ export function ResidentApartmentPage() {
                           <div className="text-xs text-ocean-text/70">
                             Từ ngày: {formatDate(own.startDate)}
                             {own.endDate ? ` · Đến: ${formatDate(own.endDate)}` : ''}
+                            {own.ownershipCertificateNo ? ` · Số sổ: ${own.ownershipCertificateNo}` : ''}
                           </div>
                         </div>
                       ))
@@ -1233,6 +1240,17 @@ export function ResidentApartmentPage() {
                   }
                 />
               </div>
+              <Input
+                label="Số Giấy chứng nhận / Sổ hồng (nếu có)"
+                placeholder="VD: CS 123456"
+                value={reqForm.ownershipCertificateNo}
+                onChange={(e) =>
+                  setReqForm((prev) => ({
+                    ...prev,
+                    ownershipCertificateNo: e.target.value,
+                  }))
+                }
+              />
               <Checkbox
                 label="Tôi cũng trực tiếp sinh sống tại căn hộ này"
                 checked={reqForm.alsoResiding}

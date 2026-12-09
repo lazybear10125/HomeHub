@@ -2,8 +2,11 @@ package com.buildingcare.service;
 
 import com.buildingcare.exception.BusinessException;
 import com.buildingcare.exception.ResourceNotFoundException;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -21,6 +24,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.Set;
@@ -46,6 +50,14 @@ public class FileStorageService {
             ".jpg", ".jpeg", ".png", ".webp", ".pdf"
     );
 
+    private static final Set<String> ALLOWED_CONTRACT_CONTENT_TYPES = Set.of(
+            "image/jpeg", "image/jpg", "image/png", "application/pdf"
+    );
+
+    private static final Set<String> ALLOWED_CONTRACT_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".pdf"
+    );
+
     @Value("${app.upload.dir:./uploads}")
     private String uploadDir;
 
@@ -64,15 +76,52 @@ public class FileStorageService {
     @Value("${app.cloudinary.api-secret:}")
     private String cloudinaryApiSecret;
 
+    @Autowired(required = false)
+    private Environment environment;
+
+    @Autowired(required = false)
+    private SettingService settingService;
+
+    private long resolveMaxUploadBytes() {
+        if (settingService != null) {
+            try {
+                int mb = Integer.parseInt(settingService.getValue("MAX_UPLOAD_SIZE_MB", "").trim());
+                if (mb > 0) {
+                    return mb * 1024L * 1024L;
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+        return maxSizeBytes;
+    }
+
+    @PostConstruct
+    public void warnIfEphemeralInProduction() {
+        if (environment == null) {
+            return;
+        }
+        boolean prod = Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(p -> "prod".equalsIgnoreCase(p)
+                        || "production".equalsIgnoreCase(p)
+                        || "render".equalsIgnoreCase(p));
+        if (prod && !isCloudinaryConfigured()) {
+            log.warn("Production profile is active without Cloudinary credentials (CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET). "
+                    + "Uploaded images and residency documents will be stored on local disk and lost on container restart.");
+        }
+    }
+
     public StoredFile storeImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException("Tệp tải lên không được để trống");
         }
-        if (file.getSize() > maxSizeBytes) {
-            throw new BusinessException("Dung lượng tệp vượt quá 5MB");
+        long effectiveLimit = resolveMaxUploadBytes();
+        if (file.getSize() > effectiveLimit) {
+            throw new BusinessException("Dung lượng tệp vượt quá " + (effectiveLimit / (1024 * 1024)) + "MB");
         }
 
-        String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "image.jpg";
+        String originalName = file.getOriginalFilename() != null
+                ? Paths.get(file.getOriginalFilename()).getFileName().toString()
+                : "image.jpg";
         String ext = extractExtension(originalName);
         String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
 
@@ -80,22 +129,26 @@ public class FileStorageService {
             throw new BusinessException("Chỉ chấp nhận tệp hình ảnh định dạng JPG, JPEG, PNG hoặc WEBP");
         }
 
+        byte[] bytes = readBytesSafely(file, "Không thể đọc tệp tải lên");
+        validateMagicBytes(bytes, ext, false);
+
         if (isCloudinaryConfigured()) {
-            String cloudinaryUrl = uploadToCloudinary(file, originalName);
+            String cloudinaryUrl = uploadToCloudinary(bytes, originalName, "buildingcare");
             if (cloudinaryUrl != null) {
                 return new StoredFile(cloudinaryUrl, originalName, contentType, file.getSize());
             }
         }
 
-        return storeLocally(file, originalName, ext, contentType);
+        return storeLocally(bytes, originalName, ext, contentType, file.getSize());
     }
 
     public StoredProtectedFile storeProtectedResidencyDocument(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException("Tài liệu tải lên không được để trống");
         }
-        if (file.getSize() > maxSizeBytes) {
-            throw new BusinessException("Dung lượng tài liệu vượt quá 5MB");
+        long effectiveLimit = resolveMaxUploadBytes();
+        if (file.getSize() > effectiveLimit) {
+            throw new BusinessException("Dung lượng tài liệu vượt quá " + (effectiveLimit / (1024 * 1024)) + "MB");
         }
 
         String originalName = file.getOriginalFilename() != null
@@ -108,6 +161,16 @@ public class FileStorageService {
             throw new BusinessException("Chỉ chấp nhận tài liệu định dạng PDF, JPG, JPEG, PNG hoặc WEBP");
         }
 
+        byte[] bytes = readBytesSafely(file, "Không thể đọc tài liệu xác minh");
+        validateMagicBytes(bytes, ext, true);
+
+        if (isCloudinaryConfigured()) {
+            String cloudinaryUrl = uploadToCloudinary(bytes, originalName, "buildingcare-private");
+            if (cloudinaryUrl != null) {
+                return new StoredProtectedFile(cloudinaryUrl, originalName, contentType, file.getSize());
+            }
+        }
+
         try {
             Path root = Paths.get(privateUploadDir).resolve("residency").toAbsolutePath().normalize();
             Files.createDirectories(root);
@@ -116,7 +179,7 @@ public class FileStorageService {
             if (!target.startsWith(root)) {
                 throw new BusinessException("Đường dẫn tệp không hợp lệ");
             }
-            Files.write(target, file.getBytes());
+            Files.write(target, bytes);
             return new StoredProtectedFile(storedFilename, originalName, contentType, file.getSize());
         } catch (IOException ex) {
             log.error("Failed to save protected residency document", ex);
@@ -125,18 +188,97 @@ public class FileStorageService {
     }
 
     public Resource loadProtectedResidencyDocument(String storedPath) {
+        return loadProtectedFile(storedPath, "residency");
+    }
+
+    public StoredProtectedFile storeProtectedContractDocument(MultipartFile file) {
+        return storeProtectedFile(file, "contracts", ALLOWED_CONTRACT_EXTENSIONS, ALLOWED_CONTRACT_CONTENT_TYPES,
+                "Chỉ chấp nhận file hợp đồng định dạng PDF, JPG, JPEG hoặc PNG", "buildingcare-contracts");
+    }
+
+    public Resource loadProtectedContractDocument(String storedPath) {
+        return loadProtectedFile(storedPath, "contracts");
+    }
+
+    private StoredProtectedFile storeProtectedFile(MultipartFile file,
+                                                     String subFolder,
+                                                     Set<String> allowedExts,
+                                                     Set<String> allowedTypes,
+                                                     String formatErrorMsg,
+                                                     String cloudinaryFolder) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException("Tệp tải lên không được để trống");
+        }
+        long effectiveLimit = resolveMaxUploadBytes();
+        if (file.getSize() > effectiveLimit) {
+            throw new BusinessException("Dung lượng tệp vượt quá " + (effectiveLimit / (1024 * 1024)) + "MB");
+        }
+
+        String originalName = file.getOriginalFilename() != null
+                ? Paths.get(file.getOriginalFilename()).getFileName().toString()
+                : "document.pdf";
+        String ext = extractExtension(originalName);
+        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
+
+        if (!allowedExts.contains(ext) || !allowedTypes.contains(contentType)) {
+            throw new BusinessException(formatErrorMsg);
+        }
+
+        byte[] bytes = readBytesSafely(file, "Không thể đọc tệp tài liệu");
+        validateMagicBytes(bytes, ext, true);
+
+        if (isCloudinaryConfigured()) {
+            String cloudinaryUrl = uploadToCloudinary(bytes, originalName, cloudinaryFolder);
+            if (cloudinaryUrl != null) {
+                return new StoredProtectedFile(cloudinaryUrl, originalName, contentType, file.getSize());
+            }
+        }
+
+        try {
+            Path root = Paths.get(privateUploadDir).resolve(subFolder).toAbsolutePath().normalize();
+            Files.createDirectories(root);
+            String storedFilename = UUID.randomUUID() + ext;
+            Path target = root.resolve(storedFilename).normalize();
+            if (!target.startsWith(root)) {
+                throw new BusinessException("Đường dẫn tệp không hợp lệ");
+            }
+            Files.write(target, bytes);
+            return new StoredProtectedFile(storedFilename, originalName, contentType, file.getSize());
+        } catch (IOException ex) {
+            log.error("Failed to save protected file in {}", subFolder, ex);
+            throw new BusinessException("Không thể lưu tài liệu bảo mật");
+        }
+    }
+
+    private Resource loadProtectedFile(String storedPath, String subFolder) {
         if (storedPath == null || storedPath.isBlank()) {
             throw new ResourceNotFoundException("Không tìm thấy tài liệu");
         }
-        Path root = Paths.get(privateUploadDir).resolve("residency").toAbsolutePath().normalize();
-        Path target = root.resolve(storedPath).normalize();
+        String trimmed = storedPath.trim();
+        if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+            try {
+                ResponseEntity<byte[]> response = buildRestTemplate().getForEntity(trimmed, byte[].class);
+                byte[] body = response.getBody();
+                if (!response.getStatusCode().is2xxSuccessful() || body == null || body.length == 0) {
+                    throw new ResourceNotFoundException("Không thể tải tài liệu từ kho lưu trữ");
+                }
+                return new ByteArrayResource(body);
+            } catch (ResourceNotFoundException ex) {
+                throw ex;
+            } catch (RuntimeException ex) {
+                log.error("Failed to load protected document from remote storage", ex);
+                throw new ResourceNotFoundException("Tệp tài liệu không tồn tại hoặc tạm thời không khả dụng");
+            }
+        }
+        Path root = Paths.get(privateUploadDir).resolve(subFolder).toAbsolutePath().normalize();
+        Path target = root.resolve(trimmed).normalize();
         if (!target.startsWith(root) || !Files.exists(target) || !Files.isRegularFile(target)) {
             throw new ResourceNotFoundException("Tệp tài liệu không tồn tại hoặc đã bị xóa");
         }
         return new FileSystemResource(target);
     }
 
-    private StoredFile storeLocally(MultipartFile file, String originalName, String ext, String contentType) {
+    private StoredFile storeLocally(byte[] bytes, String originalName, String ext, String contentType, long size) {
         try {
             Path root = Paths.get(uploadDir).toAbsolutePath().normalize();
             Files.createDirectories(root);
@@ -145,30 +287,74 @@ public class FileStorageService {
             if (!target.startsWith(root)) {
                 throw new BusinessException("Đường dẫn tệp không hợp lệ");
             }
-            Files.write(target, file.getBytes());
-            return new StoredFile("/uploads/" + storedFilename, originalName, contentType, file.getSize());
+            Files.write(target, bytes);
+            return new StoredFile("/uploads/" + storedFilename, originalName, contentType, size);
         } catch (IOException ex) {
             log.error("Failed to save uploaded file locally", ex);
             throw new BusinessException("Không thể lưu tệp tải lên");
         }
     }
 
-    private boolean isCloudinaryConfigured() {
+    private byte[] readBytesSafely(MultipartFile file, String errorMessage) {
+        try {
+            byte[] bytes = file.getBytes();
+            if (bytes.length == 0) {
+                throw new BusinessException("Tệp tải lên không được để trống");
+            }
+            return bytes;
+        } catch (IOException ex) {
+            throw new BusinessException(errorMessage);
+        }
+    }
+
+    private void validateMagicBytes(byte[] bytes, String ext, boolean allowPdf) {
+        boolean matches = switch (ext) {
+            case ".jpg", ".jpeg" -> bytes.length >= 3
+                    && (bytes[0] & 0xFF) == 0xFF
+                    && (bytes[1] & 0xFF) == 0xD8
+                    && (bytes[2] & 0xFF) == 0xFF;
+            case ".png" -> bytes.length >= 8
+                    && (bytes[0] & 0xFF) == 0x89
+                    && bytes[1] == 0x50
+                    && bytes[2] == 0x4E
+                    && bytes[3] == 0x47
+                    && bytes[4] == 0x0D
+                    && bytes[5] == 0x0A
+                    && bytes[6] == 0x1A
+                    && bytes[7] == 0x0A;
+            case ".webp" -> bytes.length >= 12
+                    && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+                    && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
+            case ".pdf" -> allowPdf
+                    && bytes.length >= 5
+                    && bytes[0] == '%' && bytes[1] == 'P' && bytes[2] == 'D' && bytes[3] == 'F' && bytes[4] == '-';
+            default -> false;
+        };
+        if (!matches) {
+            throw new BusinessException("Nội dung tệp không khớp với định dạng khai báo (" + ext + ")");
+        }
+    }
+
+    public boolean isCloudinaryConfigured() {
         return cloudinaryCloudName != null && !cloudinaryCloudName.isBlank()
                 && cloudinaryApiKey != null && !cloudinaryApiKey.isBlank()
                 && cloudinaryApiSecret != null && !cloudinaryApiSecret.isBlank();
     }
 
+    protected RestTemplate buildRestTemplate() {
+        return new RestTemplate();
+    }
+
     @SuppressWarnings("unchecked")
-    private String uploadToCloudinary(MultipartFile file, String originalName) {
+    private String uploadToCloudinary(byte[] bytes, String originalName, String folder) {
         try {
             long timestamp = System.currentTimeMillis() / 1000L;
-            String signaturePayload = "folder=buildingcare&timestamp=" + timestamp + cloudinaryApiSecret;
+            String signaturePayload = "folder=" + folder + "&timestamp=" + timestamp + cloudinaryApiSecret;
             String signature = HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-1").digest(signaturePayload.getBytes(StandardCharsets.UTF_8)));
 
             MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-            body.add("file", new ByteArrayResource(file.getBytes()) {
+            body.add("file", new ByteArrayResource(bytes) {
                 @Override
                 public String getFilename() {
                     return originalName;
@@ -176,14 +362,13 @@ public class FileStorageService {
             });
             body.add("api_key", cloudinaryApiKey);
             body.add("timestamp", String.valueOf(timestamp));
-            body.add("folder", "buildingcare");
+            body.add("folder", folder);
             body.add("signature", signature);
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-            RestTemplate restTemplate = new RestTemplate();
-            ResponseEntity<Map> resp = restTemplate.postForEntity(
-                    "https://api.cloudinary.com/v1_1/" + cloudinaryCloudName + "/image/upload",
+            ResponseEntity<Map> resp = buildRestTemplate().postForEntity(
+                    "https://api.cloudinary.com/v1_1/" + cloudinaryCloudName + "/auto/upload",
                     new HttpEntity<>(body, headers),
                     Map.class);
             if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
@@ -192,7 +377,7 @@ public class FileStorageService {
                     return secureUrl.toString();
                 }
             }
-        } catch (IOException | NoSuchAlgorithmException | RuntimeException ex) {
+        } catch (NoSuchAlgorithmException | RuntimeException ex) {
             log.warn("Cloudinary upload failed, falling back to local storage: {}", ex.getMessage());
         }
         return null;
@@ -204,6 +389,48 @@ public class FileStorageService {
             return "";
         }
         return filename.substring(idx).toLowerCase();
+    }
+
+    /**
+     * Writes an idempotent demo image into public upload dir (dev/demo seeding only).
+     */
+    public String ensurePublicDemoImage(String fileName, byte[] bytes) {
+        try {
+            Path root = Paths.get(uploadDir).toAbsolutePath().normalize();
+            Files.createDirectories(root);
+            Path target = root.resolve(fileName).normalize();
+            if (!target.startsWith(root)) {
+                throw new BusinessException("Đường dẫn tệp minh họa không hợp lệ");
+            }
+            if (!Files.exists(target)) {
+                Files.write(target, bytes);
+            }
+            return "/uploads/" + fileName;
+        } catch (IOException ex) {
+            log.warn("Could not write demo public image {}: {}", fileName, ex.getMessage());
+            return "/uploads/" + fileName;
+        }
+    }
+
+    /**
+     * Writes an idempotent demo file into protected upload subFolder (dev/demo seeding only).
+     */
+    public String ensurePrivateDemoFile(String subFolder, String fileName, byte[] bytes) {
+        try {
+            Path root = Paths.get(privateUploadDir).resolve(subFolder).toAbsolutePath().normalize();
+            Files.createDirectories(root);
+            Path target = root.resolve(fileName).normalize();
+            if (!target.startsWith(root)) {
+                throw new BusinessException("Đường dẫn tệp bảo mật minh họa không hợp lệ");
+            }
+            if (!Files.exists(target)) {
+                Files.write(target, bytes);
+            }
+            return fileName;
+        } catch (IOException ex) {
+            log.warn("Could not write demo private file {}/{}: {}", subFolder, fileName, ex.getMessage());
+            return fileName;
+        }
     }
 
     public record StoredFile(String url, String fileName, String contentType, long size) {}

@@ -37,6 +37,7 @@ export function ResidentNotificationsPage() {
     try {
       await communicationApi.markRead(id);
       setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+      window.dispatchEvent(new Event('homehub:notifications-updated'));
     } catch (err) {
       toast.error(extractApiError(err));
     }
@@ -46,6 +47,7 @@ export function ResidentNotificationsPage() {
     try {
       await communicationApi.markAllRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      window.dispatchEvent(new Event('homehub:notifications-updated'));
       toast.success('Đã đánh dấu tất cả thông báo là đã đọc');
     } catch (err) {
       toast.error(extractApiError(err));
@@ -102,7 +104,11 @@ export function ResidentNotificationsPage() {
                 <div key={a.id} className="rounded-lg border border-ocean-border/15 p-4 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-ocean-text">{a.title}</span>
-                    <Badge variant="info">{a.announcementType}</Badge>
+                    <div className="flex items-center gap-1.5">
+                      {a.targetApartmentCode && <Badge variant="neutral">Căn hộ {a.targetApartmentCode}</Badge>}
+                      {a.targetType === 'ROLE' && a.targetRole && <Badge variant="warning">{a.targetRole}</Badge>}
+                      <Badge variant="info">{a.announcementType}</Badge>
+                    </div>
                   </div>
                   <p className="text-ocean-text/85 mt-2 whitespace-pre-line">{a.content}</p>
                   <div className="text-xs text-ocean-text/55 mt-2">

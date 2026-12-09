@@ -24,6 +24,7 @@ export function AnnouncementsPage() {
     title: '',
     content: '',
     targetType: 'ALL_RESIDENTS',
+    targetRole: 'RESIDENT',
     targetApartmentId: '',
     announcementType: 'GENERAL',
   });
@@ -62,10 +63,11 @@ export function AnnouncementsPage() {
       await communicationApi.createAnnouncement({
         ...form,
         targetApartmentId: form.targetType === 'APARTMENT' ? Number(form.targetApartmentId) : null,
+        targetRole: form.targetType === 'ROLE' ? form.targetRole : null,
       });
       toast.success('Đã phát hành thông báo');
       setModalOpen(false);
-      setForm({ title: '', content: '', targetType: 'ALL_RESIDENTS', targetApartmentId: '', announcementType: 'GENERAL' });
+      setForm({ title: '', content: '', targetType: 'ALL_RESIDENTS', targetRole: 'RESIDENT', targetApartmentId: '', announcementType: 'GENERAL' });
       load(0);
     } catch (err) {
       toast.error(extractApiError(err));
@@ -99,7 +101,12 @@ export function AnnouncementsPage() {
             {
               key: 'targetType',
               title: 'Đối tượng nhận',
-              render: (a) => (a.targetApartmentCode ? `Căn hộ ${a.targetApartmentCode}` : a.targetType),
+              render: (a) => {
+                if (a.targetApartmentCode) return `Căn hộ ${a.targetApartmentCode}`;
+                if (a.targetType === 'ROLE' && a.targetRole) return `Vai trò: ${a.targetRole}`;
+                if (a.targetType === 'ALL_RESIDENTS') return 'Toàn bộ cư dân';
+                return a.targetType;
+              },
             },
             { key: 'createdByName', title: 'Người phát hành' },
             { key: 'publishedAt', title: 'Thời gian', render: (a) => formatDateTime(a.publishedAt) },
@@ -121,6 +128,7 @@ export function AnnouncementsPage() {
             <Select label="Đối tượng nhận" value={form.targetType} onChange={(e) => setForm({ ...form, targetType: e.target.value })}>
               <option value="ALL_RESIDENTS">Toàn bộ cư dân</option>
               <option value="APARTMENT">Theo căn hộ</option>
+              <option value="ROLE">Theo vai trò</option>
             </Select>
           </div>
           {form.targetType === 'APARTMENT' && (
@@ -129,6 +137,15 @@ export function AnnouncementsPage() {
               {apartments.map((a) => (
                 <option key={a.id} value={a.id}>{a.apartmentCode}</option>
               ))}
+            </Select>
+          )}
+          {form.targetType === 'ROLE' && (
+            <Select label="Chọn vai trò" required value={form.targetRole} onChange={(e) => setForm({ ...form, targetRole: e.target.value })}>
+              <option value="RESIDENT">Cư dân (RESIDENT)</option>
+              <option value="TECHNICIAN">Kỹ thuật viên (TECHNICIAN)</option>
+              <option value="ACCOUNTANT">Kế toán (ACCOUNTANT)</option>
+              <option value="MANAGER">Quản lý (MANAGER)</option>
+              <option value="ADMIN">Quản trị viên (ADMIN)</option>
             </Select>
           )}
           <Textarea label="Nội dung thông báo" rows={4} required value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} />

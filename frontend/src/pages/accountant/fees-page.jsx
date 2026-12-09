@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Edit2, Plus } from 'lucide-react';
 import { financeApi } from '../../services/endpoints';
 import { feeTypeSchema } from '../../schemas/forms';
+import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError, formatCurrency } from '../../utils/formatters';
 import { Badge, Button, Card, Checkbox, Input, Select, Textarea } from '../../components/ui';
@@ -12,6 +13,8 @@ import { Modal } from '../../components/modal';
 
 export function FeesPage() {
   const toast = useToast();
+  const { hasAnyRole } = useAuth();
+  const canManageFees = hasAnyRole(['ADMIN', 'ACCOUNTANT']);
   const [fees, setFees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -96,9 +99,11 @@ export function FeesPage() {
           <h1 className="text-2xl font-semibold text-ocean-text">Danh mục phí & Đơn giá</h1>
           <p className="text-sm text-ocean-text/65 mt-1">Thiết lập biểu phí dịch vụ (hóa đơn cũ vẫn giữ nguyên đơn giá tại thời điểm lập)</p>
         </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" /> Thêm loại phí
-        </Button>
+        {canManageFees && (
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" /> Thêm loại phí
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -119,15 +124,19 @@ export function FeesPage() {
               title: 'Trạng thái',
               render: (f) => <Badge variant={f.active ? 'success' : 'neutral'}>{f.active ? 'Đang áp dụng' : 'Ngừng áp dụng'}</Badge>,
             },
-            {
-              key: 'actions',
-              title: 'Thao tác',
-              render: (f) => (
-                <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
-                  <Edit2 className="h-4 w-4" />
-                </Button>
-              ),
-            },
+            ...(canManageFees
+              ? [
+                  {
+                    key: 'actions',
+                    title: 'Thao tác',
+                    render: (f) => (
+                      <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
+                        <Edit2 className="h-4 w-4" />
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       </Card>

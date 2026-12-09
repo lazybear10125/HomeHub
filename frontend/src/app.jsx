@@ -16,6 +16,8 @@ import { ForgotPasswordPage } from "./pages/auth/forgot-password-page";
 import { ResetPasswordPage } from "./pages/auth/reset-password-page";
 import { ProfilePage } from "./pages/shared/profile-page";
 import { ComplaintDetailPage } from "./pages/shared/complaint-detail-page";
+import { DocumentsPage } from "./pages/shared/documents-page";
+import { HomeHubAiAssistantPage } from "./pages/shared/homehub-ai-assistant-page";
 
 import { AdminDashboardPage } from "./pages/admin/admin-dashboard-page";
 import { UsersPage } from "./pages/admin/users-page";
@@ -23,24 +25,31 @@ import { FloorsPage } from "./pages/admin/floors-page";
 import { ApartmentsPage } from "./pages/admin/apartments-page";
 import { ResidentsPage } from "./pages/admin/residents-page";
 import { ResidencyRequestsPage } from "./pages/admin/residency-requests-page";
+import { ContractsPage } from "./pages/admin/contracts-page";
 import { VehiclesPage } from "./pages/admin/vehicles-page";
 import { TechniciansPage } from "./pages/admin/technicians-page";
+import { MaintenancePage } from "./pages/admin/maintenance-page";
 import { ComplaintsListPage } from "./pages/admin/complaints-list-page";
 import { AnnouncementsPage } from "./pages/admin/announcements-page";
 import { SettingsLogsPage } from "./pages/admin/settings-logs-page";
+import { GoogleSheetsPage } from "./pages/admin/google-sheets-page";
 
 import { AccountantDashboardPage } from "./pages/accountant/accountant-dashboard-page";
 import { FeesPage } from "./pages/accountant/fees-page";
+import { UtilityReadingsPage } from "./pages/accountant/utility-readings-page";
 import { InvoicesPage } from "./pages/accountant/invoices-page";
 import { PaymentsPage } from "./pages/accountant/payments-page";
 import { ReportsPage } from "./pages/accountant/reports-page";
 
 import { TechnicianDashboardPage } from "./pages/technician/technician-dashboard-page";
 import { TechnicianTasksPage } from "./pages/technician/technician-tasks-page";
+import { TechnicianUtilityPage } from "./pages/technician/technician-utility-page";
 
 import { ResidentDashboardPage } from "./pages/resident/resident-dashboard-page";
 import { ResidentApartmentPage } from "./pages/resident/resident-apartment-page";
+import { ResidentUtilityPage } from "./pages/resident/resident-utility-page";
 import { CreateComplaintPage } from "./pages/resident/create-complaint-page";
+import { AiComplaintAssistantPage } from "./pages/resident/ai-complaint-assistant-page";
 import { ResidentNotificationsPage } from "./pages/resident/resident-notifications-page";
 
 function RootRedirect() {
@@ -99,14 +108,27 @@ export default function App() {
                   path="/admin/technicians"
                   element={<TechniciansPage />}
                 />
+                <Route
+                  path="/admin/maintenance"
+                  element={<MaintenancePage />}
+                />
                 <Route path="/admin/fees" element={<FeesPage />} />
+                <Route path="/admin/utility-readings" element={<UtilityReadingsPage />} />
                 <Route path="/admin/invoices" element={<InvoicesPage />} />
+                <Route path="/admin/contracts" element={<ContractsPage />} />
                 <Route path="/admin/payments" element={<PaymentsPage />} />
+                <Route path="/admin/integrations/google-sheets" element={<GoogleSheetsPage />} />
                 <Route
                   path="/admin/announcements"
                   element={<AnnouncementsPage />}
                 />
+                <Route path="/admin/documents" element={<DocumentsPage />} />
+                <Route
+                  path="/admin/notifications"
+                  element={<ResidentNotificationsPage />}
+                />
                 <Route path="/admin/reports" element={<ReportsPage />} />
+                <Route path="/admin/ai-assistant" element={<HomeHubAiAssistantPage />} />
                 <Route path="/admin/profile" element={<ProfilePage />} />
               </Route>
             </Route>
@@ -131,9 +153,16 @@ export default function App() {
                   element={<AccountantDashboardPage />}
                 />
                 <Route path="/accountant/fees" element={<FeesPage />} />
+                <Route path="/accountant/utility-readings" element={<UtilityReadingsPage />} />
                 <Route path="/accountant/invoices" element={<InvoicesPage />} />
                 <Route path="/accountant/payments" element={<PaymentsPage />} />
                 <Route path="/accountant/reports" element={<ReportsPage />} />
+                <Route path="/accountant/integrations/google-sheets" element={<GoogleSheetsPage />} />
+                <Route path="/accountant/ai-assistant" element={<HomeHubAiAssistantPage />} />
+                <Route
+                  path="/accountant/notifications"
+                  element={<ResidentNotificationsPage />}
+                />
                 <Route path="/accountant/profile" element={<ProfilePage />} />
               </Route>
             </Route>
@@ -153,6 +182,23 @@ export default function App() {
                   path="/technician/tasks/:id"
                   element={<ComplaintDetailPage />}
                 />
+                <Route
+                  path="/technician/maintenance"
+                  element={<MaintenancePage />}
+                />
+                <Route
+                  path="/technician/utility-readings"
+                  element={<TechnicianUtilityPage />}
+                />
+                <Route
+                  path="/technician/integrations/google-sheets"
+                  element={<GoogleSheetsPage />}
+                />
+                <Route path="/technician/ai-assistant" element={<HomeHubAiAssistantPage />} />
+                <Route
+                  path="/technician/notifications"
+                  element={<ResidentNotificationsPage />}
+                />
                 <Route path="/technician/profile" element={<ProfilePage />} />
               </Route>
             </Route>
@@ -169,12 +215,20 @@ export default function App() {
                   element={<ResidentApartmentPage />}
                 />
                 <Route
+                  path="/resident/contracts"
+                  element={<ContractsPage residentMode />}
+                />
+                <Route
                   path="/resident/vehicles"
                   element={<VehiclesPage residentMode />}
                 />
                 <Route
                   path="/resident/invoices"
                   element={<InvoicesPage residentMode />}
+                />
+                <Route
+                  path="/resident/utility-readings"
+                  element={<ResidentUtilityPage />}
                 />
                 <Route
                   path="/resident/complaints"
@@ -185,9 +239,15 @@ export default function App() {
                   element={<CreateComplaintPage />}
                 />
                 <Route
+                  path="/resident/complaints/ai-assistant"
+                  element={<AiComplaintAssistantPage />}
+                />
+                <Route
                   path="/resident/complaints/:id"
                   element={<ComplaintDetailPage />}
                 />
+                <Route path="/resident/documents" element={<DocumentsPage />} />
+                <Route path="/resident/ai-assistant" element={<HomeHubAiAssistantPage />} />
                 <Route
                   path="/resident/notifications"
                   element={<ResidentNotificationsPage />}

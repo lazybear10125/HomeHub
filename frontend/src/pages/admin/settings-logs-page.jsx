@@ -1,20 +1,27 @@
 import { useEffect, useState } from 'react';
 import { usersApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
+import { useDebounce } from '../../hooks/use-debounce';
 import { extractApiError, formatDateTime } from '../../utils/formatters';
-import { Button, Card, Input } from '../../components/ui';
-import { DataTable, Pagination } from '../../components/data-table';
+import { Button, Card, Input, Select } from '../../components/ui';
+import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 
 export function SettingsLogsPage() {
   const toast = useToast();
   const [settings, setSettings] = useState([]);
   const [edits, setEdits] = useState({});
   const [logs, setLogs] = useState([]);
+  const [keyword, setKeyword] = useState('');
+  const [entityType, setEntityType] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const debouncedKeyword = useDebounce(keyword);
 
   const load = async (targetPage = page) => {
     setLoading(true);
@@ -22,7 +29,14 @@ export function SettingsLogsPage() {
     try {
       const [sList, logPage] = await Promise.all([
         usersApi.settings(),
-        usersApi.activityLogs({ page: targetPage, size: 15 }),
+        usersApi.activityLogs({
+          keyword: debouncedKeyword || undefined,
+          entityType: entityType || undefined,
+          from: fromDate || undefined,
+          to: toDate || undefined,
+          page: targetPage,
+          size: 15,
+        }),
       ]);
       setSettings(sList || []);
       const map = {};
@@ -43,7 +57,7 @@ export function SettingsLogsPage() {
 
   useEffect(() => {
     load(0);
-  }, []);
+  }, [debouncedKeyword, entityType, fromDate, toDate]);
 
   const handleSaveSetting = async (key) => {
     try {
@@ -85,6 +99,24 @@ export function SettingsLogsPage() {
       </Card>
 
       <Card title="Nhật ký hoạt động">
+        <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm tài khoản, hành động, chi tiết...">
+          <Select value={entityType} onChange={(e) => setEntityType(e.target.value)} className="w-44">
+            <option value="">Mọi đối tượng</option>
+            <option value="USER">Tài khoản</option>
+            <option value="APARTMENT">Căn hộ</option>
+            <option value="RESIDENT">Cư dân</option>
+            <option value="INVOICE">Hóa đơn</option>
+            <option value="PAYMENT">Thanh toán</option>
+            <option value="COMPLAINT">Phản ánh</option>
+            <option value="ANNOUNCEMENT">Thông báo</option>
+            <option value="BUILDING_DOCUMENT">Tài liệu</option>
+            <option value="MAINTENANCE_SCHEDULE">Bảo trì</option>
+            <option value="SYSTEM_SETTING">Cấu hình</option>
+          </Select>
+          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="w-40" />
+          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="w-40" />
+        </SearchFilterBar>
+
         <DataTable
           data={logs}
           loading={loading}
@@ -95,6 +127,7 @@ export function SettingsLogsPage() {
             { key: 'username', title: 'Tài khoản', render: (l) => l.username || '—' },
             { key: 'action', title: 'Hành động', render: (l) => <span className="font-semibold">{l.action}</span> },
             { key: 'entityType', title: 'Đối tượng', render: (l) => l.entityType || '—' },
+            { key: 'ipAddress', title: 'IP', render: (l) => l.ipAddress || '—' },
             { key: 'details', title: 'Chi tiết' },
           ]}
         />

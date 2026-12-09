@@ -1,6 +1,7 @@
 package com.buildingcare.repository;
 
 import com.buildingcare.entity.ComplaintAssignment;
+import com.buildingcare.entity.enums.ComplaintStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,6 +16,12 @@ public interface ComplaintAssignmentRepository extends JpaRepository<ComplaintAs
 
     Optional<ComplaintAssignment> findByComplaintIdAndCurrentTrue(Long complaintId);
 
+    default Page<ComplaintAssignment> findTechnicianAssignments(Long technicianId,
+                                                                boolean onlyCurrent,
+                                                                Pageable pageable) {
+        return findTechnicianAssignments(technicianId, onlyCurrent, null, pageable);
+    }
+
     @Query(value = """
             SELECT ca FROM ComplaintAssignment ca
             JOIN FETCH ca.complaint c
@@ -23,14 +30,18 @@ public interface ComplaintAssignmentRepository extends JpaRepository<ComplaintAs
             JOIN FETCH ca.technician t
             WHERE ca.technician.id = :technicianId
               AND (:onlyCurrent = false OR ca.current = true)
+              AND (:status IS NULL OR c.status = :status)
             """,
             countQuery = """
             SELECT COUNT(ca) FROM ComplaintAssignment ca
+            JOIN ca.complaint c
             WHERE ca.technician.id = :technicianId
               AND (:onlyCurrent = false OR ca.current = true)
+              AND (:status IS NULL OR c.status = :status)
             """)
     Page<ComplaintAssignment> findTechnicianAssignments(@Param("technicianId") Long technicianId,
                                                         @Param("onlyCurrent") boolean onlyCurrent,
+                                                        @Param("status") ComplaintStatus status,
                                                         Pageable pageable);
 
     @Query("SELECT ca FROM ComplaintAssignment ca JOIN FETCH ca.complaint c JOIN FETCH ca.technician t WHERE ca.current = true")

@@ -3,21 +3,33 @@ package com.buildingcare.repository;
 import com.buildingcare.entity.Complaint;
 import com.buildingcare.entity.enums.ComplaintPriority;
 import com.buildingcare.entity.enums.ComplaintStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
     boolean existsByApartmentId(Long apartmentId);
 
     boolean existsByCode(String code);
 
+    Optional<Complaint> findByResidentIdAndClientRequestId(Long residentId, String clientRequestId);
+
     long countByStatus(ComplaintStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Complaint c JOIN FETCH c.apartment a JOIN FETCH c.resident r WHERE c.id = :id")
+    Optional<Complaint> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("SELECT c FROM Complaint c JOIN FETCH c.apartment a JOIN FETCH c.resident r WHERE c.status IN :statuses")
+    List<Complaint> findOpenWithDetails(@Param("statuses") List<ComplaintStatus> statuses);
 
     default Page<Complaint> searchComplaints(String keyword,
                                              ComplaintStatus status,

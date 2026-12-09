@@ -33,11 +33,13 @@ public class ResidencyController {
     // --- Apartment Directory for Authenticated Residents ---
 
     @GetMapping("/apartments/directory")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'RESIDENT')")
     public ApiResponse<List<ResidencyDtos.ApartmentDirectoryItemDto>> getApartmentDirectory() {
         return ApiResponse.ok(residencyService.getApartmentDirectory());
     }
 
     @GetMapping("/apartments/lookup")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'RESIDENT')")
     public ApiResponse<ResidencyDtos.ApartmentLookupDto> lookupApartmentByCode(
             @RequestParam("code") String code,
             @RequestParam(required = false) Integer floorNumber) {
@@ -45,6 +47,7 @@ public class ResidencyController {
     }
 
     @GetMapping("/apartments/lookup-by-location")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'RESIDENT')")
     public ApiResponse<ResidencyDtos.ApartmentLookupDto> lookupApartmentByLocation(
             @RequestParam("buildingId") Long buildingId,
             @RequestParam("floorNumber") Integer floorNumber,
@@ -154,6 +157,12 @@ public class ResidencyController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(dl.resource());
+    }
+
+    @PostMapping("/residents/{id}/send-activation")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ApiResponse<Map<String, Object>> sendResidentActivation(@PathVariable Long id) {
+        return ApiResponse.ok("Đã tạo liên kết kích hoạt tài khoản", residencyService.issueResidentActivation(id));
     }
 
     // --- Manager Verification & Lifecycle Endpoints ---

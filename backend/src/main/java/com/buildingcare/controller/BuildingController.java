@@ -26,6 +26,7 @@ public class BuildingController {
     // --- Buildings ---
 
     @GetMapping("/buildings")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<List<BuildingDtos.BuildingResponse>> listBuildings() {
         return ApiResponse.ok(buildingService.getAllBuildings());
     }
@@ -42,6 +43,13 @@ public class BuildingController {
     public ApiResponse<BuildingDtos.BuildingResponse> updateBuilding(@PathVariable Long id,
                                                                      @Valid @RequestBody BuildingDtos.BuildingRequest req) {
         return ApiResponse.ok("Cập nhật tòa nhà thành công", buildingService.updateBuilding(id, req));
+    }
+
+    @DeleteMapping("/buildings/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ApiResponse<Void> deleteBuilding(@PathVariable Long id) {
+        buildingService.deleteBuilding(id);
+        return ApiResponse.ok("Xóa tòa nhà thành công", null);
     }
 
     // --- Floors ---
@@ -67,6 +75,13 @@ public class BuildingController {
     public ApiResponse<BuildingDtos.FloorResponse> updateFloor(@PathVariable Long id,
                                                                @Valid @RequestBody BuildingDtos.FloorRequest req) {
         return ApiResponse.ok("Cập nhật tầng thành công", buildingService.updateFloor(id, req));
+    }
+
+    @DeleteMapping("/floors/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ApiResponse<Void> deleteFloor(@PathVariable Long id) {
+        buildingService.deleteFloor(id);
+        return ApiResponse.ok("Xóa tầng thành công", null);
     }
 
     @GetMapping("/floors/{id}/apartments")

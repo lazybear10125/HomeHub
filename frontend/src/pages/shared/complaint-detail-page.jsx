@@ -9,11 +9,13 @@ import {
   extractApiError,
   formatDateTime,
   PRIORITY_META,
+  resolveMediaUrl,
   ROLE_LABELS,
 } from '../../utils/formatters';
 import { Badge, Button, Card, ErrorState, Input, LoadingState, Select, Textarea } from '../../components/ui';
 import { ImagePreviewModal, Modal } from '../../components/modal';
 import { FileUpload } from '../../components/file-upload';
+import { ComplaintAiAssistantPanel } from '../../components/ai/complaint-ai-assistant-panel';
 
 export function ComplaintDetailPage() {
   const { id } = useParams();
@@ -319,26 +321,48 @@ export function ComplaintDetailPage() {
             )}
 
             {complaint.attachments?.length > 0 && (
-              <div className="mt-5">
-                <h4 className="text-sm font-semibold text-ocean-text mb-2">Hình ảnh đính kèm</h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {complaint.attachments.map((att) => (
-                    <button
-                      key={att.id}
-                      type="button"
-                      onClick={() => setPreviewUrl(att.fileUrl)}
-                      className="group relative rounded-lg border border-ocean-border/15 overflow-hidden text-left"
-                    >
-                      <img src={att.fileUrl} alt={att.fileName} className="h-24 w-full object-cover" />
-                      <span className="block px-2 py-1 text-[11px] bg-white text-ocean-text/75 truncate">
-                        {att.attachmentStage}
-                      </span>
-                    </button>
+              <div className="mt-5 space-y-4">
+                {[
+                  { key: 'REPORT', label: 'Hình ảnh cư dân gửi ban đầu' },
+                  { key: 'BEFORE_FIX', label: 'Ảnh hiện trường trước sửa chữa' },
+                  { key: 'AFTER_FIX', label: 'Ảnh nghiệm thu sau sửa chữa' },
+                  { key: 'COMMENT', label: 'Ảnh đính kèm trao đổi' },
+                ]
+                  .map((group) => ({
+                    ...group,
+                    items: complaint.attachments.filter((att) => (att.attachmentStage || 'REPORT') === group.key),
+                  }))
+                  .filter((group) => group.items.length > 0)
+                  .map((group) => (
+                    <div key={group.key}>
+                      <h4 className="text-sm font-semibold text-ocean-text mb-2">{group.label}</h4>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {group.items.map((att) => (
+                          <button
+                            key={att.id}
+                            type="button"
+                            onClick={() => setPreviewUrl(resolveMediaUrl(att.fileUrl))}
+                            className="group relative rounded-lg border border-ocean-border/15 overflow-hidden text-left"
+                          >
+                            <img src={resolveMediaUrl(att.fileUrl)} alt={att.fileName} className="h-24 w-full object-cover" />
+                            <span className="block px-2 py-1 text-[11px] bg-white text-ocean-text/75 truncate">
+                              {group.label}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   ))}
-                </div>
               </div>
             )}
           </Card>
+
+          {(isManager || isTech) && (
+            <ComplaintAiAssistantPanel
+              complaint={complaint}
+              onUseReply={(text) => setCommentText(text)}
+            />
+          )}
 
           <Card title="Trao đổi & Bình luận" subtitle="Lịch sử trao đổi giữa cư dân, ban quản lý và kỹ thuật viên">
             <div className="space-y-3 mb-4">

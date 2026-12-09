@@ -18,7 +18,9 @@ import com.buildingcare.repository.ApartmentResidentRepository;
 import com.buildingcare.repository.ResidentRepository;
 import com.buildingcare.repository.VehicleRepository;
 import com.buildingcare.security.SecurityUtils;
+import com.buildingcare.service.integrations.SyncChangeEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,7 @@ public class VehicleService {
     private final ApartmentResidentRepository apartmentResidentRepository;
     private final BuildingService buildingService;
     private final ActivityLogService activityLogService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public PageResponse<BuildingDtos.VehicleResponse> searchVehicles(String keyword,
@@ -89,7 +92,7 @@ public class VehicleService {
             }
         }
 
-        String plate = normalizePlate(req.getLicensePlate());
+        String plate = normalizeAndValidatePlate(req.getLicensePlate(), req.getVehicleType());
         if (vehicleRepository.existsByLicensePlateIgnoreCaseAndStatus(plate, VehicleStatus.ACTIVE)) {
             throw new ConflictException("Biển số xe " + plate + " đang được đăng ký hoạt động trên hệ thống");
         }
@@ -110,6 +113,7 @@ public class VehicleService {
 
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "REGISTER_VEHICLE", "VEHICLE", vehicle.getId(), "Đăng ký phương tiện " + plate);
+        eventPublisher.publishEvent(new SyncChangeEvent("VEHICLES", vehicle.getId(), "UPSERT"));
         return toDto(vehicle);
     }
 
@@ -124,7 +128,7 @@ public class VehicleService {
             buildingService.requireResidentApartmentAccess(SecurityUtils.getCurrentUserId(), vehicle.getApartment().getId());
         }
 
-        String plate = normalizePlate(req.getLicensePlate());
+        String plate = normalizeAndValidatePlate(req.getLicensePlate(), req.getVehicleType());
         if (vehicle.getStatus() == VehicleStatus.ACTIVE
                 && vehicleRepository.existsByLicensePlateIgnoreCaseAndStatusAndIdNot(plate, VehicleStatus.ACTIVE, id)) {
             throw new ConflictException("Biển số xe " + plate + " đã tồn tại ở phương tiện đang hoạt động");
@@ -136,7 +140,9 @@ public class VehicleService {
         vehicle.setModel(req.getModel());
         vehicle.setColor(req.getColor());
         vehicle.setNote(req.getNote());
-        return toDto(vehicleRepository.save(vehicle));
+        Vehicle saved = vehicleRepository.save(vehicle);
+        eventPublisher.publishEvent(new SyncChangeEvent("VEHICLES", saved.getId(), "UPSERT"));
+        return toDto(saved);
     }
 
     @Transactional
@@ -160,11 +166,22 @@ public class VehicleService {
 
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "DEACTIVATE_VEHICLE", "VEHICLE", vehicle.getId(), "Ngừng đăng ký phương tiện " + vehicle.getLicensePlate());
+        eventPublisher.publishEvent(new SyncChangeEvent("VEHICLES", vehicle.getId(), "UPSERT"));
         return toDto(vehicle);
     }
 
-    private String normalizePlate(String plate) {
-        return plate.trim().toUpperCase().replaceAll("\\s+", "");
+    private String normalizeAndValidatePlate(String plate, VehicleType vehicleType) {
+        String normalized = plate.trim().toUpperCase().replaceAll("\\s+", "");
+        if (vehicleType == VehicleType.OTHER) {
+            if (!normalized.matches("^[A-Z0-9.-]{3,20}$")) {
+                throw new BusinessException("Biển số / mã định danh phương tiện phải từ 3-20 ký tự chữ, số, dấu '-' hoặc '.'");
+            }
+            return normalized;
+        }
+        if (!normalized.matches("^[0-9]{2}[A-Z][A-Z0-9]{0,2}-?[0-9]{3,5}(\\.[0-9]{2})?$")) {
+            throw new BusinessException("Biển số xe không đúng định dạng Việt Nam (VD: 29A-12345, 30G-123.45, 29B1-56789)");
+        }
+        return normalized;
     }
 
     private BuildingDtos.VehicleResponse toDto(Vehicle v) {

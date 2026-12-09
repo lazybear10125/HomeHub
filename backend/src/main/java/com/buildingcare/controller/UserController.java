@@ -7,6 +7,7 @@ import com.buildingcare.dto.user.UserDtos;
 import com.buildingcare.entity.enums.RoleCode;
 import com.buildingcare.entity.enums.UserStatus;
 import com.buildingcare.service.ActivityLogService;
+import com.buildingcare.service.AuthService;
 import com.buildingcare.service.SettingService;
 import com.buildingcare.service.UserService;
 import jakarta.validation.Valid;
@@ -19,6 +20,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
@@ -26,6 +28,7 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final AuthService authService;
     private final ActivityLogService activityLogService;
     private final SettingService settingService;
 
@@ -75,6 +78,12 @@ public class UserController {
         return ApiResponse.ok("Cập nhật vai trò thành công", userService.assignRoles(id, req.getRoles()));
     }
 
+    @PostMapping("/users/{id}/send-reset")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<Map<String, Object>> sendPasswordReset(@PathVariable Long id) {
+        return ApiResponse.ok("Đã tạo liên kết đặt lại mật khẩu", userService.issuePasswordResetForUser(id, authService));
+    }
+
     @GetMapping("/users/technicians")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ApiResponse<List<UserDtos.UserResponse>> listTechnicians() {
@@ -92,10 +101,21 @@ public class UserController {
     public ApiResponse<PageResponse<UserDtos.ActivityLogResponse>> listLogs(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String entityType,
+            @RequestParam(required = false) java.time.LocalDate from,
+            @RequestParam(required = false) java.time.LocalDate to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        return ApiResponse.ok(PageResponse.from(activityLogService.search(keyword, entityType, pageable), x -> x));
+        return ApiResponse.ok(PageResponse.from(activityLogService.search(keyword, entityType, from, to, pageable), x -> x));
+    }
+
+    @GetMapping("/settings/public")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<Map<String, String>> getPublicBuildingInfo() {
+        Map<String, String> info = new java.util.LinkedHashMap<>();
+        info.put("buildingName", settingService.getValue("BUILDING_NAME", "HomeHub BuildingCare"));
+        info.put("buildingAddress", settingService.getValue("BUILDING_ADDRESS", ""));
+        return ApiResponse.ok(info);
     }
 
     @GetMapping("/settings")

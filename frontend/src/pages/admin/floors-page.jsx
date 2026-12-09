@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Building2, Edit2, Plus } from 'lucide-react';
+import { Building2, Edit2, Plus, Trash2 } from 'lucide-react';
 import { buildingApi } from '../../services/endpoints';
 import { floorSchema } from '../../schemas/forms';
 import { authAlert, authToast, mapAuthApiError } from '../../utils/swal';
@@ -21,6 +21,7 @@ export function FloorsPage() {
   const [selectedFloorApts, setSelectedFloorApts] = useState(null);
 
   const [buildingModalOpen, setBuildingModalOpen] = useState(false);
+  const [editingBuilding, setEditingBuilding] = useState(null);
   const [buildingForm, setBuildingForm] = useState({ code: '', name: '', address: '', description: '' });
   const [savingBuilding, setSavingBuilding] = useState(false);
 
@@ -55,10 +56,15 @@ export function FloorsPage() {
   const openCreate = () => {
     setEditing(null);
     const defaultBuildingId = buildingFilter || buildings[0]?.id || '';
+    const buildingFloors = defaultBuildingId
+      ? floors.filter((f) => String(f.buildingId) === String(defaultBuildingId))
+      : floors;
+    const maxFloorNum = buildingFloors.reduce((max, f) => Math.max(max, Number(f.floorNumber) || 0), 0);
+    const nextFloorNum = maxFloorNum + 1;
     reset({
       buildingId: defaultBuildingId,
-      floorNumber: floors.length + 1,
-      name: `Tầng ${floors.length + 1}`,
+      floorNumber: nextFloorNum,
+      name: `Tầng ${nextFloorNum}`,
       description: '',
       status: 'ACTIVE',
     });
@@ -93,22 +99,57 @@ export function FloorsPage() {
     }
   };
 
-  const handleCreateBuilding = async (e) => {
+  const handleSaveBuilding = async (e) => {
     e.preventDefault();
     setSavingBuilding(true);
     try {
-      await buildingApi.createBuilding({
-        ...buildingForm,
-        code: buildingForm.code.trim().toUpperCase(),
-      });
+      const payload = { ...buildingForm, code: buildingForm.code.trim().toUpperCase() };
+      if (editingBuilding) {
+        await buildingApi.updateBuilding(editingBuilding.id, payload);
+        authToast.success('Đã cập nhật tòa nhà');
+      } else {
+        await buildingApi.createBuilding(payload);
+        authToast.success('Đã thêm tòa nhà mới');
+      }
       setBuildingModalOpen(false);
+      setEditingBuilding(null);
       setBuildingForm({ code: '', name: '', address: '', description: '' });
-      authToast.success('Đã thêm tòa nhà mới');
       load(buildingFilter);
     } catch (err) {
-      await authAlert.error({ title: 'Không thể thêm tòa nhà', text: mapAuthApiError(err) });
+      await authAlert.error({ title: 'Không thể lưu tòa nhà', text: mapAuthApiError(err) });
     } finally {
       setSavingBuilding(false);
+    }
+  };
+
+  const handleDeleteFloor = async (floor) => {
+    const confirmed = await authAlert.confirm({
+      title: `Xóa ${floor.name}?`,
+      text: 'Chỉ xóa được tầng khi không còn căn hộ trực thuộc.',
+    });
+    if (!confirmed) return;
+    try {
+      await buildingApi.deleteFloor(floor.id);
+      authToast.success('Đã xóa tầng');
+      load(buildingFilter);
+    } catch (err) {
+      await authAlert.error({ title: 'Không thể xóa tầng', text: mapAuthApiError(err) });
+    }
+  };
+
+  const handleDeleteBuilding = async (b) => {
+    const confirmed = await authAlert.confirm({
+      title: `Xóa tòa nhà ${b.name}?`,
+      text: 'Chỉ xóa được tòa nhà khi chưa có tầng nào trực thuộc.',
+    });
+    if (!confirmed) return;
+    try {
+      await buildingApi.deleteBuilding(b.id);
+      authToast.success('Đã xóa tòa nhà');
+      if (String(buildingFilter) === String(b.id)) setBuildingFilter('');
+      load('');
+    } catch (err) {
+      await authAlert.error({ title: 'Không thể xóa tòa nhà', text: mapAuthApiError(err) });
     }
   };
 
@@ -135,7 +176,14 @@ export function FloorsPage() {
               <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
             ))}
           </Select>
-          <Button variant="secondary" onClick={() => setBuildingModalOpen(true)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setEditingBuilding(null);
+              setBuildingForm({ code: '', name: '', address: '', description: '' });
+              setBuildingModalOpen(true);
+            }}
+          >
             <Building2 className="h-4 w-4" /> Thêm tòa nhà
           </Button>
           <Button onClick={openCreate}>
@@ -143,6 +191,37 @@ export function FloorsPage() {
           </Button>
         </div>
       </div>
+
+      {buildings.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {buildings.map((b) => (
+            <Card key={b.id} className="p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold text-ocean-text">{b.name} ({b.code})</div>
+                  <div className="text-xs text-ocean-text/60 mt-0.5">{b.floorCount} tầng · {b.apartmentCount} căn hộ</div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditingBuilding(b);
+                      setBuildingForm({ code: b.code, name: b.name, address: b.address || '', description: b.description || '' });
+                      setBuildingModalOpen(true);
+                    }}
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => handleDeleteBuilding(b)}>
+                    <Trash2 className="h-3.5 w-3.5 text-semantic-danger" />
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
 
       <Card>
         <DataTable
@@ -171,6 +250,9 @@ export function FloorsPage() {
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
                     <Edit2 className="h-4 w-4" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => handleDeleteFloor(f)} title="Xóa tầng">
+                    <Trash2 className="h-4 w-4 text-semantic-danger" />
                   </Button>
                 </div>
               ),
@@ -201,8 +283,8 @@ export function FloorsPage() {
         </form>
       </Modal>
 
-      <Modal open={buildingModalOpen} onClose={() => setBuildingModalOpen(false)} title="Thêm tòa nhà mới">
-        <form onSubmit={handleCreateBuilding} className="space-y-4">
+      <Modal open={buildingModalOpen} onClose={() => setBuildingModalOpen(false)} title={editingBuilding ? 'Cập nhật tòa nhà' : 'Thêm tòa nhà mới'}>
+        <form onSubmit={handleSaveBuilding} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Mã tòa nhà (VD: A, B, C)"

@@ -181,29 +181,50 @@ public class AuthService {
         userRepository.findByEmailWithRoles(email)
                 .filter(user -> user.getStatus() == UserStatus.ACTIVE)
                 .ifPresent(user -> {
-                    LocalDateTime now = LocalDateTime.now();
-                    passwordResetTokenRepository.invalidateActiveTokensByUserId(user.getId(), now);
-
-                    String rawToken = jwtService.generateOpaqueRefreshToken();
-                    PasswordResetToken resetToken = PasswordResetToken.builder()
-                            .user(user)
-                            .tokenHash(jwtService.hashToken(rawToken))
-                            .expiresAt(now.plusMinutes(passwordResetExpirationMinutes))
-                            .used(false)
-                            .build();
-                    passwordResetTokenRepository.save(resetToken);
-
-                    String baseFrontend = frontendUrl.replaceAll("/+$", "");
-                    String resetLink = baseFrontend + "/reset-password?token=" + rawToken;
-                    emailService.sendPasswordResetEmail(
-                            user.getEmail(),
-                            user.getFullName(),
-                            resetLink,
-                            passwordResetExpirationMinutes);
-
+                    createAndEmailResetLink(user, true);
                     activityLogService.log(user.getId(), user.getUsername(), "FORGOT_PASSWORD_REQUEST", "USER",
                             user.getId(), "Yêu cầu đặt lại mật khẩu qua email");
                 });
+    }
+
+    public record ResetLinkDispatch(String resetLink, boolean emailDelivered) {}
+
+    /**
+     * Generates a single-use password setup/reset link for a user (used both by forgot-password
+     * and offline resident onboarding) and emails it when SMTP is configured.
+     */
+    @Transactional
+    public ResetLinkDispatch createAndEmailResetLink(User user, boolean requireSmtpSuccess) {
+        LocalDateTime now = LocalDateTime.now();
+        passwordResetTokenRepository.invalidateActiveTokensByUserId(user.getId(), now);
+
+        String rawToken = jwtService.generateOpaqueRefreshToken();
+        PasswordResetToken resetToken = PasswordResetToken.builder()
+                .user(user)
+                .tokenHash(jwtService.hashToken(rawToken))
+                .expiresAt(now.plusMinutes(passwordResetExpirationMinutes))
+                .used(false)
+                .build();
+        passwordResetTokenRepository.save(resetToken);
+
+        String baseFrontend = frontendUrl.replaceAll("/+$", "");
+        String resetLink = baseFrontend + "/reset-password?token=" + rawToken;
+        boolean emailDelivered = false;
+        if (user.getEmail() != null && !user.getEmail().isBlank() && emailService.isSmtpConfigured()) {
+            try {
+                emailService.sendPasswordResetEmail(
+                        user.getEmail(),
+                        user.getFullName(),
+                        resetLink,
+                        passwordResetExpirationMinutes);
+                emailDelivered = true;
+            } catch (RuntimeException ex) {
+                if (requireSmtpSuccess) {
+                    throw ex;
+                }
+            }
+        }
+        return new ResetLinkDispatch(resetLink, emailDelivered);
     }
 
     @Transactional
