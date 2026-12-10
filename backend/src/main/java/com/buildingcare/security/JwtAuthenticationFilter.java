@@ -39,7 +39,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return true;
         }
         String path = request.getServletPath();
-        return path != null && PUBLIC_AUTH_PATHS.contains(path);
+        return path != null && (PUBLIC_AUTH_PATHS.contains(path) || path.equals("/ws-chat") || path.startsWith("/ws-chat/"));
     }
 
     @Override

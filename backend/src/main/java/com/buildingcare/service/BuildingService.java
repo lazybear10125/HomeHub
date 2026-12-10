@@ -11,6 +11,7 @@ import com.buildingcare.entity.enums.ResidencyRequestStatus;
 import com.buildingcare.entity.enums.ResidencyStatus;
 import com.buildingcare.entity.enums.RoleCode;
 import com.buildingcare.entity.enums.VehicleStatus;
+import com.buildingcare.event.ChatMembershipSyncEvent;
 import com.buildingcare.exception.BusinessException;
 import com.buildingcare.exception.ConflictException;
 import com.buildingcare.exception.ForbiddenException;
@@ -480,6 +481,9 @@ public class BuildingService {
                 "Gán cư dân " + resident.getFullName() + " vào căn hộ " + apartment.getApartmentCode());
         eventPublisher.publishEvent(new SyncChangeEvent("APARTMENT_RELATIONSHIPS", link.getId(), "UPSERT"));
         eventPublisher.publishEvent(new SyncChangeEvent("APARTMENTS", apartment.getId(), "UPSERT"));
+        if (resident.getUser() != null) {
+            eventPublisher.publishEvent(new ChatMembershipSyncEvent(resident.getUser().getId()));
+        }
         return toResidencyDto(link);
     }
 
@@ -506,6 +510,9 @@ public class BuildingService {
                 "Tự động ngừng đăng ký xe do kết thúc cư trú tại " + link.getApartment().getApartmentCode());
         eventPublisher.publishEvent(new SyncChangeEvent("APARTMENT_RELATIONSHIPS", link.getId(), "UPSERT"));
         eventPublisher.publishEvent(new SyncChangeEvent("APARTMENTS", link.getApartment().getId(), "UPSERT"));
+        if (link.getResident().getUser() != null) {
+            eventPublisher.publishEvent(new ChatMembershipSyncEvent(link.getResident().getUser().getId()));
+        }
         return toResidencyDto(link);
     }
 
@@ -549,6 +556,9 @@ public class BuildingService {
         if (newApartment.getStatus() == ApartmentStatus.EMPTY) {
             newApartment.setStatus(ApartmentStatus.OCCUPIED);
             apartmentRepository.save(newApartment);
+        }
+        if (currentLink.getResident().getUser() != null) {
+            eventPublisher.publishEvent(new ChatMembershipSyncEvent(currentLink.getResident().getUser().getId()));
         }
         return toResidencyDto(newLink);
     }

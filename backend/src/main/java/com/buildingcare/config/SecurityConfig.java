@@ -86,6 +86,7 @@ public class SecurityConfig {
                                 "/api/auth/logout")
                         .permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers("/ws-chat", "/ws-chat/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .anyRequest().authenticated())
@@ -97,24 +98,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        Set<String> originPatterns = new LinkedHashSet<>();
-
-        Arrays.stream(allowedOrigins.split(","))
-                .map(SecurityConfig::normalizeOriginPattern)
-                .filter(SecurityConfig::isSafeOriginPattern)
-                .forEach(originPatterns::add);
-
-        String normalizedFrontend = normalizeOriginPattern(frontendUrl);
-        if (isSafeOriginPattern(normalizedFrontend)) {
-            originPatterns.add(normalizedFrontend);
-        }
-
-        // Always allow the official HomeHub Vercel frontends and local development origins
-        originPatterns.addAll(OFFICIAL_VERCEL_ORIGINS);
-        originPatterns.add("http://localhost:*");
-        originPatterns.add("http://127.0.0.1:*");
-
-        config.setAllowedOriginPatterns(List.copyOf(originPatterns));
+        config.setAllowedOriginPatterns(resolveAllowedOriginPatterns());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of(
                 "Authorization",
@@ -134,6 +118,27 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    public List<String> resolveAllowedOriginPatterns() {
+        Set<String> originPatterns = new LinkedHashSet<>();
+
+        Arrays.stream(allowedOrigins.split(","))
+                .map(SecurityConfig::normalizeOriginPattern)
+                .filter(SecurityConfig::isSafeOriginPattern)
+                .forEach(originPatterns::add);
+
+        String normalizedFrontend = normalizeOriginPattern(frontendUrl);
+        if (isSafeOriginPattern(normalizedFrontend)) {
+            originPatterns.add(normalizedFrontend);
+        }
+
+        // Always allow the official HomeHub Vercel frontends and local development origins
+        originPatterns.addAll(OFFICIAL_VERCEL_ORIGINS);
+        originPatterns.add("http://localhost:*");
+        originPatterns.add("http://127.0.0.1:*");
+
+        return List.copyOf(originPatterns);
     }
 
     private static String normalizeOriginPattern(String raw) {

@@ -58,6 +58,26 @@ public class FileStorageService {
             ".jpg", ".jpeg", ".png", ".pdf"
     );
 
+    private static final Set<String> ALLOWED_CHAT_IMAGE_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".webp"
+    );
+
+    private static final Set<String> ALLOWED_CHAT_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".webp",
+            ".pdf", ".txt", ".csv",
+            ".doc", ".docx", ".xls", ".xlsx"
+    );
+
+    private static final Set<String> ALLOWED_CHAT_CONTENT_TYPES = Set.of(
+            "image/jpeg", "image/jpg", "image/png", "image/webp",
+            "application/pdf", "text/plain", "text/csv", "application/csv",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/octet-stream"
+    );
+
     @Value("${app.upload.dir:./uploads}")
     private String uploadDir;
 
@@ -97,17 +117,20 @@ public class FileStorageService {
 
     @PostConstruct
     public void warnIfEphemeralInProduction() {
-        if (environment == null) {
-            return;
-        }
-        boolean prod = Arrays.stream(environment.getActiveProfiles())
-                .anyMatch(p -> "prod".equalsIgnoreCase(p)
-                        || "production".equalsIgnoreCase(p)
-                        || "render".equalsIgnoreCase(p));
-        if (prod && !isCloudinaryConfigured()) {
+        if (isProductionProfile() && !isCloudinaryConfigured()) {
             log.warn("Production profile is active without Cloudinary credentials (CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET). "
                     + "Uploaded images and residency documents will be stored on local disk and lost on container restart.");
         }
+    }
+
+    private boolean isProductionProfile() {
+        if (environment == null) {
+            return false;
+        }
+        return Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(p -> "prod".equalsIgnoreCase(p)
+                        || "production".equalsIgnoreCase(p)
+                        || "render".equalsIgnoreCase(p));
     }
 
     public StoredFile storeImage(MultipartFile file) {
@@ -198,6 +221,138 @@ public class FileStorageService {
 
     public Resource loadProtectedContractDocument(String storedPath) {
         return loadProtectedFile(storedPath, "contracts");
+    }
+
+    /**
+     * Validates and stores an image or document attachment for Floating Chat in private storage.
+     */
+    public StoredProtectedFile storeChatAttachment(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException("Tệp đính kèm không được để trống");
+        }
+        long effectiveLimit = resolveMaxUploadBytes();
+        if (file.getSize() > effectiveLimit) {
+            throw new BusinessException("Dung lượng tệp vượt quá " + (effectiveLimit / (1024 * 1024)) + "MB");
+        }
+
+        String originalName = file.getOriginalFilename() != null
+                ? Paths.get(file.getOriginalFilename()).getFileName().toString()
+                : "attachment";
+        String ext = extractExtension(originalName);
+        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "application/octet-stream";
+
+        if (!ALLOWED_CHAT_EXTENSIONS.contains(ext)
+                || (!contentType.isBlank() && !ALLOWED_CHAT_CONTENT_TYPES.contains(contentType))
+                || !isCompatibleChatContentType(ext, contentType)) {
+            throw new BusinessException("Định dạng tệp không được hỗ trợ hoặc MIME type không khớp với phần mở rộng tệp");
+        }
+
+        byte[] bytes = readBytesSafely(file, "Không thể đọc tệp đính kèm");
+        validateChatMagicBytes(bytes, ext);
+
+        String resolvedContentType = normalizeChatContentType(ext, contentType);
+        if (isCloudinaryConfigured()) {
+            String cloudinaryUrl = uploadToCloudinary(bytes, originalName, "buildingcare-chat");
+            if (cloudinaryUrl != null) {
+                return new StoredProtectedFile(cloudinaryUrl, originalName, resolvedContentType, file.getSize());
+            }
+            if (isProductionProfile()) {
+                throw new BusinessException("Không thể lưu tệp đính kèm lên kho lưu trữ đám mây. Vui lòng thử lại.");
+            }
+        } else if (isProductionProfile()) {
+            log.warn("Chat attachment uploaded in production/render profile without Cloudinary credentials");
+        }
+
+        try {
+            Path root = Paths.get(privateUploadDir).resolve("chat").toAbsolutePath().normalize();
+            Files.createDirectories(root);
+            String storedFilename = UUID.randomUUID() + ext;
+            Path target = root.resolve(storedFilename).normalize();
+            if (!target.startsWith(root)) {
+                throw new BusinessException("Đường dẫn tệp không hợp lệ");
+            }
+            Files.write(target, bytes);
+            return new StoredProtectedFile(storedFilename, originalName, resolvedContentType, file.getSize());
+        } catch (IOException ex) {
+            log.error("Failed to save chat attachment", ex);
+            throw new BusinessException("Không thể lưu tệp đính kèm");
+        }
+    }
+
+    public Resource loadChatAttachment(String storedPath) {
+        return loadProtectedFile(storedPath, "chat");
+    }
+
+    public boolean isChatImageExtension(String fileName, String contentType) {
+        String ext = fileName != null ? extractExtension(fileName) : "";
+        return ALLOWED_CHAT_IMAGE_EXTENSIONS.contains(ext)
+                || (contentType != null && contentType.toLowerCase().startsWith("image/"));
+    }
+
+    private void validateChatMagicBytes(byte[] bytes, String ext) {
+        switch (ext) {
+            case ".jpg", ".jpeg", ".png", ".webp", ".pdf" -> validateMagicBytes(bytes, ext, true);
+            case ".docx", ".xlsx" -> {
+                if (bytes.length < 4 || bytes[0] != 'P' || bytes[1] != 'K' || bytes[2] != 0x03 || bytes[3] != 0x04) {
+                    throw new BusinessException("Nội dung tệp không khớp với định dạng " + ext);
+                }
+            }
+            case ".doc", ".xls" -> {
+                if (bytes.length < 4
+                        || (bytes[0] & 0xFF) != 0xD0
+                        || (bytes[1] & 0xFF) != 0xCF
+                        || (bytes[2] & 0xFF) != 0x11
+                        || (bytes[3] & 0xFF) != 0xE0) {
+                    throw new BusinessException("Nội dung tệp không khớp với định dạng " + ext);
+                }
+            }
+            case ".txt", ".csv" -> {
+                for (int i = 0; i < Math.min(bytes.length, 512); i++) {
+                    if (bytes[i] == 0) {
+                        throw new BusinessException("Tệp văn bản không hợp lệ (" + ext + ")");
+                    }
+                }
+            }
+            default -> throw new BusinessException("Định dạng tệp không được hỗ trợ (" + ext + ")");
+        }
+    }
+
+    private boolean isCompatibleChatContentType(String ext, String contentType) {
+        if (contentType == null || contentType.isBlank() || "application/octet-stream".equals(contentType)) {
+            return true;
+        }
+        return switch (ext) {
+            case ".jpg", ".jpeg" -> "image/jpeg".equals(contentType) || "image/jpg".equals(contentType);
+            case ".png" -> "image/png".equals(contentType);
+            case ".webp" -> "image/webp".equals(contentType);
+            case ".pdf" -> "application/pdf".equals(contentType);
+            case ".txt" -> contentType.startsWith("text/plain");
+            case ".csv" -> contentType.startsWith("text/csv") || "application/csv".equals(contentType) || contentType.startsWith("text/plain");
+            case ".doc" -> "application/msword".equals(contentType);
+            case ".docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(contentType);
+            case ".xls" -> "application/vnd.ms-excel".equals(contentType);
+            case ".xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(contentType);
+            default -> false;
+        };
+    }
+
+    private String normalizeChatContentType(String ext, String contentType) {
+        if (!"application/octet-stream".equals(contentType) && !contentType.isBlank()) {
+            return contentType;
+        }
+        return switch (ext) {
+            case ".jpg", ".jpeg" -> "image/jpeg";
+            case ".png" -> "image/png";
+            case ".webp" -> "image/webp";
+            case ".pdf" -> "application/pdf";
+            case ".txt" -> "text/plain; charset=utf-8";
+            case ".csv" -> "text/csv; charset=utf-8";
+            case ".doc" -> "application/msword";
+            case ".docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            case ".xls" -> "application/vnd.ms-excel";
+            case ".xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            default -> "application/octet-stream";
+        };
     }
 
     private StoredProtectedFile storeProtectedFile(MultipartFile file,

@@ -59,6 +59,13 @@ class PostgresQueryCompatibilityTest {
     @Autowired private GoogleSheetsSyncQueueRepository syncQueueRepository;
     @Autowired private UtilityTariffRepository utilityTariffRepository;
     @Autowired private UtilityBillingPeriodRepository utilityBillingPeriodRepository;
+    @Autowired private ChatRoomRepository chatRoomRepository;
+    @Autowired private ChatMemberRepository chatMemberRepository;
+    @Autowired private ChatMessageRepository chatMessageRepository;
+    @Autowired private ChatMessageReadRepository chatMessageReadRepository;
+    @Autowired private ChatPinnedMessageRepository chatPinnedMessageRepository;
+    @Autowired private ChatUserBlockRepository chatUserBlockRepository;
+    @Autowired private NotificationRepository notificationRepository;
 
     @Test
     void verifyAllSearchAndLookupQueriesAvoidUntypedLowerParametersUnderPostgresDialect() {
@@ -117,5 +124,22 @@ class PostgresQueryCompatibilityTest {
         residentInvitationRepository.findMyInvitations(1L, -1L, "Test@BuildingCare.vn", "0901000001");
         residentInvitationRepository.findPendingMatchingInvitee(InvitationStatus.PENDING, null, null);
         residentInvitationRepository.findPendingMatchingInvitee(InvitationStatus.PENDING, "Test@BuildingCare.vn", "0901000001");
+
+        chatRoomRepository.findActiveRoomsForUser(1L);
+        chatMemberRepository.findActiveWithUsersByRoomId(1L);
+        chatMemberRepository.findBannedWithUsersByRoomId(1L);
+        chatMemberRepository.countActiveMembersByRoomIds(java.util.List.of(1L));
+        chatMessageRepository.findRoomMessagesBefore(1L, null, page);
+        chatMessageRepository.findRoomMessagesBefore(1L, 10L, page);
+        chatMessageRepository.findLatestNonDeletedMessages(1L, page);
+        chatMessageRepository.findUnreadIncomingMessages(1L, 0L, 1L);
+        chatMessageRepository.findLatestIncomingMessageId(1L, 1L);
+        chatMessageRepository.countUnreadMessages(1L, 0L, 1L);
+        chatMessageReadRepository.findReadMessageIdsByUser(1L, 1L, java.util.List.of(1L));
+        chatPinnedMessageRepository.findActivePinnedByRoomId(1L);
+        chatUserBlockRepository.existsBlockBetween(1L, 2L);
+        chatUserBlockRepository.findByBlockerUserIdWithBlockedUser(1L);
+        notificationRepository.existsByUserIdAndTypeAndReferenceTypeAndReferenceIdAndReadFalseAndCreatedAtAfter(
+                1L, com.buildingcare.entity.enums.NotificationType.CHAT, "CHAT_ROOM", 1L, java.time.LocalDateTime.now().minusMinutes(1));
     }
 }

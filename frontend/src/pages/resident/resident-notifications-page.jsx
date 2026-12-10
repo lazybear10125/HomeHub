@@ -78,7 +78,16 @@ export function ResidentNotificationsPage() {
               {notifications.map((n) => (
                 <div
                   key={n.id}
-                  onClick={() => !n.read && handleMarkRead(n.id)}
+                  onClick={() => {
+                    if (!n.read) handleMarkRead(n.id);
+                    if (n.type === 'CHAT' && n.referenceType === 'CHAT_ROOM' && n.referenceId) {
+                      window.dispatchEvent(
+                        new CustomEvent('homehub:open-chat-room', {
+                          detail: { roomId: n.referenceId },
+                        })
+                      );
+                    }
+                  }}
                   className={`rounded-lg border p-3.5 text-sm cursor-pointer transition-colors ${
                     n.read ? 'border-ocean-border/15 bg-white' : 'border-ocean-primary/30 bg-ocean-surface-muted/60'
                   }`}

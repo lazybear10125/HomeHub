@@ -17,6 +17,14 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     long countByUserIdAndReadFalse(Long userId);
 
+    boolean existsByUserIdAndTypeAndReferenceTypeAndReferenceIdAndReadFalseAndCreatedAtAfter(
+            Long userId,
+            com.buildingcare.entity.enums.NotificationType type,
+            String referenceType,
+            Long referenceId,
+            LocalDateTime after
+    );
+
     @Modifying
     @Query("UPDATE Notification n SET n.read = true, n.readAt = :now WHERE n.user.id = :userId AND n.read = false")
     void markAllReadByUserId(@Param("userId") Long userId, @Param("now") LocalDateTime now);

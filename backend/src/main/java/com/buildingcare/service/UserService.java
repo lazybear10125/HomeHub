@@ -8,6 +8,7 @@ import com.buildingcare.entity.User;
 import com.buildingcare.entity.UserRole;
 import com.buildingcare.entity.enums.RoleCode;
 import com.buildingcare.entity.enums.UserStatus;
+import com.buildingcare.event.ChatMembershipSyncEvent;
 import com.buildingcare.exception.BusinessException;
 import com.buildingcare.exception.ConflictException;
 import com.buildingcare.exception.ResourceNotFoundException;
@@ -17,6 +18,7 @@ import com.buildingcare.repository.RoleRepository;
 import com.buildingcare.repository.UserRepository;
 import com.buildingcare.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,6 +39,7 @@ public class UserService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final ActivityLogService activityLogService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public PageResponse<UserDtos.UserResponse> searchUsers(String keyword, UserStatus status, RoleCode roleCode, Pageable pageable) {
@@ -80,6 +83,7 @@ public class UserService {
 
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "CREATE_USER", "USER", user.getId(), "Tạo tài khoản " + user.getUsername());
+        eventPublisher.publishEvent(new ChatMembershipSyncEvent(user.getId()));
         return toUserDto(user);
     }
 
@@ -129,6 +133,7 @@ public class UserService {
         }
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "UPDATE_USER_STATUS", "USER", user.getId(), "Đổi trạng thái thành " + status.name());
+        eventPublisher.publishEvent(new ChatMembershipSyncEvent(user.getId()));
         return toUserDto(user);
     }
 
@@ -146,6 +151,7 @@ public class UserService {
 
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "ASSIGN_ROLES", "USER", user.getId(), "Cập nhật vai trò: " + roleCodes);
+        eventPublisher.publishEvent(new ChatMembershipSyncEvent(user.getId()));
         return toUserDto(user);
     }
 

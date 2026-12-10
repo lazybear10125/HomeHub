@@ -81,7 +81,8 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     /**
-     * Ensures canonical DEMO_ACCOUNTS exist idempotently (with BCrypt passwords and exact roles)
+     * Ensures canonical DEMO_ACCOUNTS exist idempotently (with BCrypt passwords and
+     * exact roles)
      * without overwriting existing user passwords or deleting any production data.
      */
     public void ensureDemoAccountsIfConfigured() {
@@ -94,13 +95,18 @@ public class DataInitializer implements CommandLineRunner {
         }
         List<DemoAccountSpec> specs = List.of(
                 new DemoAccountSpec("admin", "Nguyễn Quản Trị", "admin@buildingcare.vn", "0901000001", RoleCode.ADMIN),
-                new DemoAccountSpec("manager", "Trần Ban Quản Lý", "manager@buildingcare.vn", "0901000002", RoleCode.MANAGER),
-                new DemoAccountSpec("accountant", "Lê Kế Toán", "accountant@buildingcare.vn", "0901000003", RoleCode.ACCOUNTANT),
-                new DemoAccountSpec("tech1", "Phạm Kỹ Thuật", "tech1@buildingcare.vn", "0901000004", RoleCode.TECHNICIAN),
-                new DemoAccountSpec("tech2", "Hoàng Bảo Trì", "tech2@buildingcare.vn", "0901000005", RoleCode.TECHNICIAN),
-                new DemoAccountSpec("resident1", "Nguyễn Văn An", "resident1@buildingcare.vn", "0902000001", RoleCode.RESIDENT),
-                new DemoAccountSpec("resident2", "Trần Thị Bình", "resident2@buildingcare.vn", "0902000002", RoleCode.RESIDENT)
-        );
+                new DemoAccountSpec("manager", "Trần Ban Quản Lý", "manager@buildingcare.vn", "0901000002",
+                        RoleCode.MANAGER),
+                new DemoAccountSpec("accountant", "Lê Kế Toán", "accountant@buildingcare.vn", "0901000003",
+                        RoleCode.ACCOUNTANT),
+                new DemoAccountSpec("tech1", "Phạm Kỹ Thuật", "tech1@buildingcare.vn", "0901000004",
+                        RoleCode.TECHNICIAN),
+                new DemoAccountSpec("tech2", "Hoàng Bảo Trì", "tech2@buildingcare.vn", "0901000005",
+                        RoleCode.TECHNICIAN),
+                new DemoAccountSpec("resident1", "Nguyễn Văn An", "resident1@buildingcare.vn", "0902000001",
+                        RoleCode.RESIDENT),
+                new DemoAccountSpec("resident2", "Trần Thị Bình", "resident2@buildingcare.vn", "0902000002",
+                        RoleCode.RESIDENT));
         int createdCount = 0;
         for (DemoAccountSpec spec : specs) {
             Optional<User> existingOpt = userRepository.findByUsernameWithRoles(spec.username())
@@ -142,7 +148,8 @@ public class DataInitializer implements CommandLineRunner {
         if (residentRepository.findByUserIdAndDeletedAtIsNull(user.getId()).isPresent()) {
             return;
         }
-        Optional<Resident> orphanByEmail = residentRepository.findFirstByEmailIgnoreCaseAndUserIsNullAndDeletedAtIsNull(spec.email());
+        Optional<Resident> orphanByEmail = residentRepository
+                .findFirstByEmailIgnoreCaseAndUserIsNullAndDeletedAtIsNull(spec.email());
         if (orphanByEmail.isPresent()) {
             Resident existing = orphanByEmail.get();
             existing.setUser(user);
@@ -162,7 +169,8 @@ public class DataInitializer implements CommandLineRunner {
                 .build());
     }
 
-    private record DemoAccountSpec(String username, String fullName, String email, String phone, RoleCode roleCode) {}
+    private record DemoAccountSpec(String username, String fullName, String email, String phone, RoleCode roleCode) {
+    }
 
     public void bootstrapAdminIfConfigured() {
         if (bootstrapAdminUsername == null || bootstrapAdminUsername.isBlank()
@@ -170,7 +178,8 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
         if (isProductionProfile() && !isStrongPassword(bootstrapAdminPassword)) {
-            throw new IllegalStateException("APP_BOOTSTRAP_ADMIN_PASSWORD does not meet minimum strength requirements (at least 12 characters with uppercase, lowercase, and digit) in production profile.");
+            throw new IllegalStateException(
+                    "APP_BOOTSTRAP_ADMIN_PASSWORD does not meet minimum strength requirements (at least 12 characters with uppercase, lowercase, and digit) in production profile.");
         }
         String username = bootstrapAdminUsername.trim();
         String normalizedEmail = (bootstrapAdminEmail != null && !bootstrapAdminEmail.isBlank())
@@ -208,7 +217,8 @@ public class DataInitializer implements CommandLineRunner {
     public void seedReferenceData() {
         ensureRole(RoleCode.ADMIN, "Quản trị hệ thống", "Toàn quyền quản trị tài khoản, vai trò, cấu hình và nhật ký");
         ensureRole(RoleCode.MANAGER, "Ban quản lý", "Quản lý tầng, căn hộ, cư dân, phương tiện, phản ánh và thông báo");
-        ensureRole(RoleCode.ACCOUNTANT, "Kế toán", "Quản lý biểu phí, hóa đơn, thanh toán, công nợ và báo cáo tài chính");
+        ensureRole(RoleCode.ACCOUNTANT, "Kế toán",
+                "Quản lý biểu phí, hóa đơn, thanh toán, công nợ và báo cáo tài chính");
         ensureRole(RoleCode.TECHNICIAN, "Nhân viên kỹ thuật", "Tiếp nhận và xử lý sự cố, phản ánh được phân công");
         ensureRole(RoleCode.RESIDENT, "Cư dân", "Xem căn hộ, hóa đơn, thanh toán, phản ánh và thông báo cá nhân");
 
@@ -219,21 +229,27 @@ public class DataInitializer implements CommandLineRunner {
         ensureCategory("UTILITIES", "Điện nước", "Mất điện, rò rỉ nước, chiếu sáng, cấp thoát nước");
         ensureCategory("OTHER", "Dịch vụ khác", "Các yêu cầu và phản ánh dịch vụ khác");
 
-        ensureFee("MANAGEMENT_FEE", "Phí quản lý chung cư", "m2", CalculationMethod.PER_SQM, "12000.00", FeeCategory.MANAGEMENT);
-        ensureFee("MOTORBIKE_PARKING", "Phí gửi xe máy", "xe/tháng", CalculationMethod.PER_VEHICLE, "120000.00", FeeCategory.MOTORBIKE_PARKING);
-        ensureFee("CAR_PARKING", "Phí gửi ô tô", "xe/tháng", CalculationMethod.PER_VEHICLE, "1200000.00", FeeCategory.CAR_PARKING);
-        ensureFee("ELECTRICITY", "Phí điện sinh hoạt", "kWh", CalculationMethod.USAGE, "3000.00", FeeCategory.ELECTRICITY);
+        ensureFee("MANAGEMENT_FEE", "Phí quản lý chung cư", "m2", CalculationMethod.PER_SQM, "12000.00",
+                FeeCategory.MANAGEMENT);
+        ensureFee("MOTORBIKE_PARKING", "Phí gửi xe máy", "xe/tháng", CalculationMethod.PER_VEHICLE, "120000.00",
+                FeeCategory.MOTORBIKE_PARKING);
+        ensureFee("CAR_PARKING", "Phí gửi ô tô", "xe/tháng", CalculationMethod.PER_VEHICLE, "1200000.00",
+                FeeCategory.CAR_PARKING);
+        ensureFee("ELECTRICITY", "Phí điện sinh hoạt", "kWh", CalculationMethod.USAGE, "3000.00",
+                FeeCategory.ELECTRICITY);
         ensureFee("WATER", "Phí nước sinh hoạt", "m3", CalculationMethod.USAGE, "18000.00", FeeCategory.WATER);
-        ensureFee("CLEANING_SERVICE", "Phí vệ sinh công cộng", "căn hộ/tháng", CalculationMethod.FIXED, "50000.00", FeeCategory.OTHER);
+        ensureFee("CLEANING_SERVICE", "Phí vệ sinh công cộng", "căn hộ/tháng", CalculationMethod.FIXED, "50000.00",
+                FeeCategory.OTHER);
 
         ensureSetting("BUILDING_NAME", "BuildingCare Residence — Tòa A", "Tên tòa nhà hiển thị trên hệ thống");
-        ensureSetting("BUILDING_ADDRESS", "128 Nguyễn Văn Cừ, Quận Long Biên, Hà Nội", "Địa chỉ tòa nhà");
-        ensureSetting("BUILDING_PHONE", "024-3888-6688", "Số điện thoại Ban quản lý tòa nhà");
+        ensureSetting("BUILDING_ADDRESS", "Vĩnh Ninh Đại Thanh Hà Nội", "Địa chỉ tòa nhà");
+        ensureSetting("BUILDING_PHONE", "038-255-4066", "Số điện thoại Ban quản lý tòa nhà");
         ensureSetting("BUILDING_LOGO_URL", "/logo-homehub.svg", "Logo tòa nhà hiển thị trên hóa đơn");
         ensureSetting("ALLOW_PARTIAL_PAYMENT", "true", "Cho phép thanh toán một phần hóa đơn");
         ensureSetting("INVOICE_DUE_DAYS", "15", "Số ngày hạn thanh toán mặc định kể từ ngày lập hóa đơn");
         ensureSetting("MAX_UPLOAD_SIZE_MB", "5", "Dung lượng tối đa của mỗi tệp đính kèm (MB)");
-        ensureSetting("CONTRACT_ALERT_DAYS", "30,15,7", "Các mốc ngày cảnh báo hợp đồng sắp hết hạn (phân tách bằng dấu phẩy)");
+        ensureSetting("CONTRACT_ALERT_DAYS", "30,15,7",
+                "Các mốc ngày cảnh báo hợp đồng sắp hết hạn (phân tách bằng dấu phẩy)");
 
         if (!isProductionProfile() && paymentAccountRepository.count() == 0) {
             paymentAccountRepository.save(PaymentAccount.builder()
@@ -255,11 +271,13 @@ public class DataInitializer implements CommandLineRunner {
 
     private void ensureCategory(String code, String name, String desc) {
         if (categoryRepository.findByCode(code).isEmpty()) {
-            categoryRepository.save(ComplaintCategory.builder().code(code).name(name).description(desc).active(true).build());
+            categoryRepository
+                    .save(ComplaintCategory.builder().code(code).name(name).description(desc).active(true).build());
         }
     }
 
-    private void ensureFee(String code, String name, String unit, CalculationMethod method, String price, FeeCategory category) {
+    private void ensureFee(String code, String name, String unit, CalculationMethod method, String price,
+            FeeCategory category) {
         if (feeTypeRepository.findByCode(code).isEmpty()) {
             feeTypeRepository.save(FeeType.builder()
                     .code(code).name(name).unit(unit).calculationMethod(method)
@@ -269,7 +287,8 @@ public class DataInitializer implements CommandLineRunner {
 
     private void ensureSetting(String key, String value, String desc) {
         if (settingRepository.findBySettingKey(key).isEmpty()) {
-            settingRepository.save(SystemSetting.builder().settingKey(key).settingValue(value).description(desc).build());
+            settingRepository
+                    .save(SystemSetting.builder().settingKey(key).settingValue(value).description(desc).build());
         }
     }
 }

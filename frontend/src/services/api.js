@@ -44,6 +44,49 @@ export function getAccessToken() {
   return inMemoryAccessToken;
 }
 
+export function isAccessTokenExpiringSoon(token = inMemoryAccessToken, bufferSeconds = 30) {
+  if (!token) return true;
+  try {
+    const parts = String(token).split('.');
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    if (!payload?.exp) return false;
+    return Date.now() >= (payload.exp - bufferSeconds) * 1000;
+  } catch {
+    return false;
+  }
+}
+
+export async function refreshAccessToken() {
+  if (isLoggingOut) return null;
+  if (!isAccessTokenExpiringSoon(inMemoryAccessToken, 20)) {
+    return inMemoryAccessToken;
+  }
+  if (isRefreshing) {
+    return new Promise((resolve, reject) => {
+      failedQueue.push({ resolve, reject });
+    });
+  }
+  isRefreshing = true;
+  try {
+    const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 30000 });
+    const newToken = res.data?.data?.accessToken;
+    if (!newToken || isLoggingOut) {
+      throw new Error('Refresh failed');
+    }
+    setAccessToken(newToken);
+    processQueue(null, newToken);
+    return newToken;
+  } catch (err) {
+    processQueue(err, null);
+    return null;
+  } finally {
+    isRefreshing = false;
+  }
+}
+
 export function registerUnauthorizedHandler(cb) {
   onUnauthorizedCallback = cb;
 }
@@ -141,5 +184,22 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+export function buildChatWebSocketUrl(apiBaseUrl = API_BASE_URL, loc = typeof window !== 'undefined' ? window.location : null) {
+  const base = String(apiBaseUrl || '').trim().replace(/\/+$/, '').replace(/\/api$/i, '');
+  if (/^https:\/\//i.test(base)) {
+    return `${base.replace(/^https:\/\//i, 'wss://')}/ws-chat`;
+  }
+  if (/^http:\/\//i.test(base)) {
+    return `${base.replace(/^http:\/\//i, 'ws://')}/ws-chat`;
+  }
+  const protocol = loc?.protocol === 'https:' ? 'wss:' : 'ws:';
+  const host = loc?.host || 'localhost:8080';
+  return `${protocol}//${host}/ws-chat`;
+}
+
+export function getChatWebSocketUrl() {
+  return buildChatWebSocketUrl(API_BASE_URL);
+}
 
 export default api;

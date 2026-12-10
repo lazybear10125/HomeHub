@@ -5,6 +5,7 @@ import com.buildingcare.dto.building.BuildingDtos;
 import com.buildingcare.dto.residency.ResidencyDtos;
 import com.buildingcare.entity.*;
 import com.buildingcare.entity.enums.*;
+import com.buildingcare.event.ChatMembershipSyncEvent;
 import com.buildingcare.exception.BusinessException;
 import com.buildingcare.exception.ConflictException;
 import com.buildingcare.exception.ForbiddenException;
@@ -14,6 +15,7 @@ import com.buildingcare.security.JwtService;
 import com.buildingcare.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -58,6 +60,7 @@ public class ResidencyVerificationService {
     private final JwtService jwtService;
     private final AuthService authService;
     private final EmailService emailService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<ResidencyDtos.ApartmentDirectoryItemDto> getApartmentDirectory() {
@@ -628,6 +631,10 @@ public class ResidencyVerificationService {
                 "RESIDENCY_REQUEST",
                 req.getId());
 
+        if (resident.getUser() != null) {
+            eventPublisher.publishEvent(new ChatMembershipSyncEvent(resident.getUser().getId()));
+        }
+
         return toRequestResponse(req, true);
     }
 
@@ -926,6 +933,9 @@ public class ResidencyVerificationService {
                     NotificationType.RESIDENCY,
                     "APARTMENT_RESIDENT",
                     link.getId());
+            if (link.getResident().getUser() != null) {
+                eventPublisher.publishEvent(new ChatMembershipSyncEvent(link.getResident().getUser().getId()));
+            }
         }
         return overdue.size();
     }
@@ -990,6 +1000,10 @@ public class ResidencyVerificationService {
                 "APARTMENT_RESIDENT",
                 renewed.getId());
 
+        if (current.getResident().getUser() != null) {
+            eventPublisher.publishEvent(new ChatMembershipSyncEvent(current.getResident().getUser().getId()));
+        }
+
         return toResidencyDto(renewed);
     }
 
@@ -1017,6 +1031,10 @@ public class ResidencyVerificationService {
         recordLog(owner.getApartment(), owner.getResident(), owner.getSourceRequestId(), "OWNERSHIP",
                 "OWNERSHIP_ENDED", manager,
                 "Kết thúc quyền sở hữu căn hộ " + owner.getApartment().getApartmentCode());
+
+        if (owner.getResident().getUser() != null) {
+            eventPublisher.publishEvent(new ChatMembershipSyncEvent(owner.getResident().getUser().getId()));
+        }
 
         return toOwnerDto(owner);
     }

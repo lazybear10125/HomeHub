@@ -33,7 +33,9 @@ public class PostgresSchemaHardener implements ApplicationRunner {
             "V3__building_documents.sql",
             "V4__contracts_invoices_google_sheets.sql",
             "V5__nullable_resident_phone.sql",
-            "V6__ai_utility_meter_and_tariffs.sql"
+            "V6__ai_utility_meter_and_tariffs.sql",
+            "V7__floating_realtime_chat.sql",
+            "V8__chat_enhancements.sql"
     );
 
     private final DataSource dataSource;

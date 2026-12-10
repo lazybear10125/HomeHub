@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { authApi } from '../services/endpoints';
 import { registerUnauthorizedHandler, setAccessToken, setLoggingOut } from '../services/api';
 import { clearAiDraftSession, clearHomeHubAiSession } from '../utils/ai-complaint-helpers';
+import { clearChatSessionState } from '../utils/chat-helpers';
 
 const AuthContext = createContext(null);
 const SESSION_HINT_KEY = 'bc_has_session';
@@ -42,6 +43,7 @@ export function AuthProvider({ children }) {
   const clearSession = useCallback(() => {
     clearAiDraftSession(userIdRef.current);
     clearHomeHubAiSession(userIdRef.current);
+    clearChatSessionState(userIdRef.current);
     setAccessToken(null);
     setUser(null);
     setSessionHint(false);
