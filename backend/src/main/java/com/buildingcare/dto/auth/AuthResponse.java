@@ -15,6 +15,9 @@ public class AuthResponse {
     private String accessToken;
     @com.fasterxml.jackson.annotation.JsonIgnore
     private String refreshToken;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @com.fasterxml.jackson.annotation.JsonProperty("refreshToken")
+    private String mobileRefreshToken;
     private String tokenType;
     private long expiresInMs;
     private UserProfileDto user;

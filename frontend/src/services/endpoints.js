@@ -9,8 +9,8 @@ export const authApi = {
     unwrap(api.post("/auth/forgot-password", payload)),
   resetPassword: (payload) =>
     unwrap(api.post("/auth/reset-password", payload)),
-  refresh: () => unwrap(api.post("/auth/refresh", {})),
-  logout: () => unwrap(api.post("/auth/logout", {})),
+  refresh: (payload = {}) => unwrap(api.post("/auth/refresh", payload)),
+  logout: (payload = {}) => unwrap(api.post("/auth/logout", payload)),
   me: () => unwrap(api.get("/auth/me")),
   changePassword: (payload) =>
     unwrap(api.post("/auth/change-password", payload)),

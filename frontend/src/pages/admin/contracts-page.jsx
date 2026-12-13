@@ -17,6 +17,7 @@ import { buildingApi, contractsApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { confirmDanger, confirmAction } from '../../utils/swal';
+import { fileAdapter } from '../../platform';
 import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
 import { Badge, Button, Card, Checkbox, Input, Select, StatCard, Textarea } from '../../components/ui';
 import { DataTable, Pagination } from '../../components/data-table';
@@ -117,6 +118,7 @@ export function ContractsPage({ residentMode = false }) {
 
   const [detail, setDetail] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
+  const [previewBlob, setPreviewBlob] = useState(null);
   const [previewMime, setPreviewMime] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
 
@@ -289,6 +291,7 @@ export function ContractsPage({ residentMode = false }) {
       window.URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
     }
+    setPreviewBlob(null);
     try {
       const data = await contractsApi.get(id);
       setDetail(data);
@@ -296,10 +299,13 @@ export function ContractsPage({ residentMode = false }) {
         setPreviewLoading(true);
         try {
           const resp = await contractsApi.downloadDocumentBlob(data.id, false);
+          const mime = data.documentContentType || resp.headers?.['content-type'] || 'application/pdf';
+          setPreviewBlob(new Blob([resp.data], { type: mime }));
           const url = window.URL.createObjectURL(resp.data);
           setPreviewUrl(url);
-          setPreviewMime(data.documentContentType || resp.headers?.['content-type'] || 'application/pdf');
+          setPreviewMime(mime);
         } catch {
+          setPreviewBlob(null);
           setPreviewUrl(null);
         } finally {
           setPreviewLoading(false);
@@ -313,12 +319,16 @@ export function ContractsPage({ residentMode = false }) {
   const handleDownloadFile = async (c) => {
     try {
       const resp = await contractsApi.downloadDocumentBlob(c.id, true);
-      const url = window.URL.createObjectURL(resp.data);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = c.documentFileName || `${c.contractCode}.pdf`;
-      a.click();
-      window.URL.revokeObjectURL(url);
+      const mime = c.documentContentType || resp.headers?.['content-type'] || 'application/pdf';
+      const result = await fileAdapter.downloadBlobFile({
+        blob: resp.data,
+        fileName: c.documentFileName || `${c.contractCode}.pdf`,
+        contentType: mime,
+        openPrompt: fileAdapter.isNativeFileHandler(),
+      });
+      if (result.mode === 'native' && result.savedToDocuments) {
+        toast.success(`Đã lưu hợp đồng vào ${result.savedLocation}`);
+      }
     } catch (err) {
       toast.error(extractApiError(err));
     }
@@ -858,11 +868,40 @@ export function ContractsPage({ residentMode = false }) {
                 <div className="text-xs text-ocean-text/60">Đang tải bản xem trước bảo mật...</div>
               ) : previewUrl ? (
                 previewMime.includes('pdf') ? (
-                  <iframe
-                    src={previewUrl}
-                    title={`Xem trước ${detail.contractCode}`}
-                    className="w-full h-80 rounded-lg border border-ocean-border/20"
-                  />
+                  fileAdapter.isNativeFileHandler() ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ocean-border/20 bg-ocean-surface/60 p-3.5 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-ocean-text truncate">
+                          {detail.documentFileName || `${detail.contractCode}.pdf`}
+                        </div>
+                        <div className="text-ocean-text/65 mt-0.5">
+                          Tài liệu PDF bảo mật — mở bằng trình xem PDF trên thiết bị
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={async () => {
+                          try {
+                            await fileAdapter.openBlobFile({
+                              blob: previewBlob,
+                              fileName: detail.documentFileName || `${detail.contractCode}.pdf`,
+                              contentType: 'application/pdf',
+                            });
+                          } catch (err) {
+                            toast.error(extractApiError(err, 'Không thể mở file PDF'));
+                          }
+                        }}
+                      >
+                        <Eye className="h-3.5 w-3.5" /> Mở xem PDF
+                      </Button>
+                    </div>
+                  ) : (
+                    <iframe
+                      src={previewUrl}
+                      title={`Xem trước ${detail.contractCode}`}
+                      className="w-full h-80 rounded-lg border border-ocean-border/20"
+                    />
+                  )
                 ) : (
                   <img
                     src={previewUrl}

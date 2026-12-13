@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { utilityApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
+import { fileAdapter } from '../../platform';
 import { extractApiError, formatCurrency } from '../../utils/formatters';
 import { Badge, Button, Card, ErrorState, LoadingState, StatCard } from '../ui';
 import { DataTable, Pagination } from '../data-table';
@@ -42,13 +43,17 @@ export function UtilityReportPanel({ year, month, utilityType }) {
     setExporting(true);
     try {
       const blob = await utilityApi.exportXlsx({ year, month, utilityType });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `bao-cao-chi-so-${utilityType.toLowerCase()}-${month}-${year}.xlsx`;
-      a.click();
-      window.URL.revokeObjectURL(url);
-      toast.success('Đã xuất báo cáo Excel');
+      const res = await fileAdapter.downloadBlobFile({
+        blob,
+        fileName: `bao-cao-chi-so-${utilityType.toLowerCase()}-${month}-${year}.xlsx`,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        openPrompt: fileAdapter.isNativeFileHandler(),
+      });
+      toast.success(
+        res?.mode === 'native' && res?.savedToDocuments
+          ? `Đã lưu Excel vào ${res.savedLocation}`
+          : 'Đã xuất báo cáo Excel'
+      );
     } catch (err) {
       toast.error(extractApiError(err));
     } finally {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { CheckCheck } from 'lucide-react';
+import { BellRing, CheckCheck } from 'lucide-react';
 import { communicationApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
+import { notificationAdapter } from '../../platform';
 import { extractApiError, formatDateTime } from '../../utils/formatters';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingState } from '../../components/ui';
 
@@ -11,6 +12,7 @@ export function ResidentNotificationsPage() {
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [permState, setPermState] = useState('prompt');
 
   const load = async () => {
     setLoading(true);
@@ -31,7 +33,18 @@ export function ResidentNotificationsPage() {
 
   useEffect(() => {
     load();
+    notificationAdapter.checkPermission().then(setPermState).catch(() => {});
   }, []);
+
+  const handleEnableDeviceNotifications = async () => {
+    const next = await notificationAdapter.requestPermission();
+    setPermState(next);
+    if (next === 'granted') {
+      toast.success('Đã bật thông báo đẩy trên thiết bị');
+    } else if (next === 'denied') {
+      toast.error('Quyền thông báo đang bị từ chối trong cài đặt thiết bị');
+    }
+  };
 
   const handleMarkRead = async (id) => {
     try {
@@ -64,9 +77,16 @@ export function ResidentNotificationsPage() {
           <h1 className="text-2xl font-semibold text-ocean-text">Thông báo của tôi</h1>
           <p className="text-sm text-ocean-text/65 mt-1">Cập nhật hóa đơn, thanh toán, phản ánh và thông báo từ ban quản lý</p>
         </div>
-        <Button variant="secondary" onClick={handleMarkAllRead}>
-          <CheckCheck className="h-4 w-4" /> Đánh dấu đã đọc tất cả
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {permState !== 'granted' && permState !== 'unavailable' && (
+            <Button variant="secondary" onClick={handleEnableDeviceNotifications}>
+              <BellRing className="h-4 w-4" /> Bật thông báo thiết bị
+            </Button>
+          )}
+          <Button variant="secondary" onClick={handleMarkAllRead}>
+            <CheckCheck className="h-4 w-4" /> Đánh dấu đã đọc tất cả
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

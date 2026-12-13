@@ -1,13 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './app.jsx';
+import { initializePlatformShell } from './platform/index.js';
 import './index.css';
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
-}
+initializePlatformShell();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

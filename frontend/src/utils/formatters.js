@@ -1,3 +1,5 @@
+import { getApiBaseUrl } from '../services/api.js';
+
 export const DEFAULT_QR_TEMPLATE_URL = '/img/QR.jpg';
 
 export function resolveMediaUrl(url) {
@@ -9,19 +11,7 @@ export function resolveMediaUrl(url) {
   if (/^\/(img|assets)\//i.test(trimmed) || /^\/(favicon\.svg|logo-homehub\.svg)$/i.test(trimmed)) {
     return trimmed;
   }
-  const env = import.meta?.env || {};
-  let rawApiBase = (env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
-  if (rawApiBase && !rawApiBase.startsWith('/') && !/^https?:\/\//i.test(rawApiBase)) {
-    rawApiBase = `https://${rawApiBase}`;
-  }
-  if (
-    env.PROD &&
-    typeof window !== 'undefined' &&
-    !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname) &&
-    (!rawApiBase || rawApiBase === '/api' || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(rawApiBase))
-  ) {
-    rawApiBase = 'https://buildingcare-backend.onrender.com/api';
-  }
+  const rawApiBase = getApiBaseUrl();
   if (/^https?:/i.test(rawApiBase)) {
     const backendOrigin = rawApiBase.replace(/\/api$/i, '');
     return trimmed.startsWith('/') ? `${backendOrigin}${trimmed}` : `${backendOrigin}/${trimmed}`;
@@ -76,6 +66,27 @@ export function formatDateTime(value) {
   });
 }
 
+export function isNetworkConnectionError(error) {
+  if (!error) return false;
+  if (error.response) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  const code = String(error.code || '').toUpperCase();
+  const msg = String(error.message || '').toLowerCase();
+  return (
+    code === 'ERR_NETWORK' ||
+    code === 'ECONNABORTED' ||
+    code === 'ETIMEDOUT' ||
+    msg.includes('network error') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('timeout')
+  );
+}
+
+export function isAuthExpiredError(error) {
+  const status = error?.response?.status;
+  return status === 401 || status === 403;
+}
+
 export function extractApiError(error, fallback = 'Đã xảy ra lỗi, vui lòng thử lại') {
   if (!error) return fallback;
   const data = error.response?.data;
@@ -84,6 +95,32 @@ export function extractApiError(error, fallback = 'Đã xảy ra lỗi, vui lòn
     if (firstMsg) return String(firstMsg);
   }
   if (data?.message) return data.message;
+
+  if (!error.response) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return 'Mất kết nối mạng. Vui lòng kiểm tra Wi-Fi hoặc 4G/5G và thử lại.';
+    }
+    const code = String(error.code || '').toUpperCase();
+    const msg = String(error.message || '').toLowerCase();
+    if (code === 'ECONNABORTED' || code === 'ETIMEDOUT' || msg.includes('timeout')) {
+      return 'Kết nối tới máy chủ quá thời gian phản hồi. Vui lòng thử lại.';
+    }
+    if (isNetworkConnectionError(error)) {
+      return 'Không thể kết nối tới máy chủ HomeHub. Vui lòng kiểm tra mạng và thử lại.';
+    }
+  }
+
+  const status = error.response?.status;
+  if (status === 401) {
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  }
+  if (status === 403) {
+    return 'Bạn không có quyền thực hiện thao tác này.';
+  }
+  if (status >= 500) {
+    return 'Máy chủ HomeHub đang bận hoặc gặp sự cố tạm thời. Vui lòng thử lại sau.';
+  }
+
   if (error.message) return error.message;
   return fallback;
 }

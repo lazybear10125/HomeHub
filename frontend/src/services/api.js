@@ -1,21 +1,44 @@
 import axios from 'axios';
+import {
+  getAppEnvironment,
+  getPlatform,
+  isNativePlatform,
+  secureAuthStorage,
+} from '../platform/index.js';
 
-const PRODUCTION_BACKEND_API_URL = 'https://buildingcare-backend.onrender.com/api';
+export const PRODUCTION_BACKEND_API_URL = 'https://buildingcare-backend.onrender.com/api';
+const DEFAULT_NATIVE_DEV_API_URL = 'http://10.0.2.2:8080/api';
 
 function isLocalHostname(hostname) {
   return /^(localhost|127\.0\.0\.1)$/i.test(String(hostname || '').trim());
 }
 
 export function normalizeApiBaseUrl(rawValue, options = {}) {
-  const env = import.meta?.env || {};
-  const isProd = options.isProd ?? Boolean(env.PROD);
+  const env = options.env ?? (import.meta?.env || {});
+  const isProd = options.isProd ?? getAppEnvironment(env) === 'production';
+  const isNative = options.isNative ?? isNativePlatform(options.platform);
   const hostname =
     options.hostname ??
     (typeof window !== 'undefined' ? window.location.hostname : '');
 
-  let base = String(rawValue || '').trim().replace(/\/+$/, '');
+  // On Native Android/iOS, window.location.hostname is 'localhost' inside the WebView,
+  // so it must NEVER be treated as a local backend host in production builds.
+  const effectiveLocalWebDev = !isNative && isLocalHostname(hostname);
+
+  const candidateRaw =
+    isNative && !isProd && env?.VITE_NATIVE_DEV_API_BASE_URL
+      ? env.VITE_NATIVE_DEV_API_BASE_URL
+      : rawValue;
+
+  let base = String(candidateRaw || '').trim().replace(/\/+$/, '');
   if (!base) {
-    return isProd && !isLocalHostname(hostname) ? PRODUCTION_BACKEND_API_URL : '/api';
+    if (isProd && !effectiveLocalWebDev) {
+      return PRODUCTION_BACKEND_API_URL;
+    }
+    if (isNative) {
+      return DEFAULT_NATIVE_DEV_API_URL;
+    }
+    return '/api';
   }
   if (!base.startsWith('/') && !/^https?:\/\//i.test(base)) {
     base = `https://${base}`;
@@ -23,14 +46,21 @@ export function normalizeApiBaseUrl(rawValue, options = {}) {
   let normalized = base === '/api' || base.endsWith('/api') ? base : `${base}/api`;
   normalized = normalized.replace(/\/api\/api$/i, '/api');
 
-  const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(normalized);
-  if (isProd && !isLocalHostname(hostname) && (pointsToLocalhost || normalized === '/api')) {
+  const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:|\/|$)/i.test(normalized);
+  if (isProd && !effectiveLocalWebDev && (pointsToLocalhost || normalized === '/api')) {
     return PRODUCTION_BACKEND_API_URL;
+  }
+  if (isNative && normalized === '/api') {
+    return isProd ? PRODUCTION_BACKEND_API_URL : DEFAULT_NATIVE_DEV_API_URL;
   }
   return normalized;
 }
 
 const API_BASE_URL = normalizeApiBaseUrl((import.meta?.env || {}).VITE_API_BASE_URL);
+
+export function getApiBaseUrl() {
+  return API_BASE_URL;
+}
 
 let inMemoryAccessToken = null;
 let onUnauthorizedCallback = null;
@@ -59,31 +89,82 @@ export function isAccessTokenExpiringSoon(token = inMemoryAccessToken, bufferSec
   }
 }
 
-export async function refreshAccessToken() {
+let isRefreshing = false;
+let failedQueue = [];
+
+function processQueue(error, authPayload = null) {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(authPayload);
+    }
+  });
+  failedQueue = [];
+}
+
+/**
+ * Unified, deduplicated session refresh for both Web (HttpOnly cookie) and Native (Secure Storage).
+ */
+export async function refreshAuthSession() {
   if (isLoggingOut) return null;
-  if (!isAccessTokenExpiringSoon(inMemoryAccessToken, 20)) {
-    return inMemoryAccessToken;
-  }
   if (isRefreshing) {
     return new Promise((resolve, reject) => {
       failedQueue.push({ resolve, reject });
     });
   }
+
   isRefreshing = true;
   try {
-    const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 30000 });
-    const newToken = res.data?.data?.accessToken;
+    const platform = getPlatform();
+    const native = isNativePlatform();
+    const body = {};
+    if (native) {
+      const storedRefreshToken = await secureAuthStorage.getRefreshToken();
+      if (!storedRefreshToken) {
+        throw new Error('No native refresh token available');
+      }
+      body.refreshToken = storedRefreshToken;
+    }
+
+    const res = await axios.post(`${API_BASE_URL}/auth/refresh`, body, {
+      withCredentials: true,
+      timeout: 30000,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Client-Platform': platform,
+      },
+    });
+    const authData = res.data?.data;
+    const newToken = authData?.accessToken;
     if (!newToken || isLoggingOut) {
       throw new Error('Refresh failed');
     }
+
     setAccessToken(newToken);
-    processQueue(null, newToken);
-    return newToken;
+    if (native && authData?.refreshToken) {
+      await secureAuthStorage.setRefreshToken(authData.refreshToken);
+    }
+    processQueue(null, authData);
+    return authData;
   } catch (err) {
     processQueue(err, null);
-    return null;
+    throw err;
   } finally {
     isRefreshing = false;
+  }
+}
+
+export async function refreshAccessToken() {
+  if (isLoggingOut) return null;
+  if (!isAccessTokenExpiringSoon(inMemoryAccessToken, 20)) {
+    return inMemoryAccessToken;
+  }
+  try {
+    const authData = await refreshAuthSession();
+    return authData?.accessToken || null;
+  } catch {
+    return null;
   }
 }
 
@@ -109,25 +190,12 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  config.headers['X-Client-Platform'] = getPlatform();
   if (inMemoryAccessToken) {
     config.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
   return config;
 });
-
-let isRefreshing = false;
-let failedQueue = [];
-
-function processQueue(error, token = null) {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-}
 
 api.interceptors.response.use(
   (response) => response,
@@ -143,41 +211,27 @@ api.interceptors.response.use(
       originalRequest?.url?.includes('/auth/logout');
 
     if (status === 401 && !originalRequest?._retry && !isAuthEndpoint && !isLoggingOut) {
-      if (isRefreshing) {
-        originalRequest._retry = true;
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then((token) => {
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          return api(originalRequest);
-        });
-      }
-
       originalRequest._retry = true;
-      isRefreshing = true;
-
       try {
-        const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 30000 });
-        const newToken = res.data?.data?.accessToken;
+        const authData = await refreshAuthSession();
+        const newToken = authData?.accessToken;
         if (!newToken) {
           throw new Error('Refresh failed');
         }
-        if (isLoggingOut) {
-          throw new Error('Logged out during refresh');
-        }
-        setAccessToken(newToken);
-        processQueue(null, newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return api(originalRequest);
       } catch (refreshError) {
-        processQueue(refreshError, null);
-        setAccessToken(null);
-        if (onUnauthorizedCallback) {
-          onUnauthorizedCallback();
+        const statusCode = refreshError?.response?.status;
+        const missingLocalSecret = refreshError?.message === 'No native refresh token available';
+        const isTokenInvalidated = statusCode === 401 || statusCode === 403 || missingLocalSecret;
+        if (isTokenInvalidated) {
+          setAccessToken(null);
+          await secureAuthStorage.clearAllAuthSecrets();
+          if (onUnauthorizedCallback) {
+            onUnauthorizedCallback({ expired: !missingLocalSecret });
+          }
         }
         return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
       }
     }
 
@@ -185,13 +239,19 @@ api.interceptors.response.use(
   }
 );
 
-export function buildChatWebSocketUrl(apiBaseUrl = API_BASE_URL, loc = typeof window !== 'undefined' ? window.location : null) {
+export function buildChatWebSocketUrl(
+  apiBaseUrl = API_BASE_URL,
+  loc = typeof window !== 'undefined' ? window.location : null
+) {
   const base = String(apiBaseUrl || '').trim().replace(/\/+$/, '').replace(/\/api$/i, '');
   if (/^https:\/\//i.test(base)) {
     return `${base.replace(/^https:\/\//i, 'wss://')}/ws-chat`;
   }
   if (/^http:\/\//i.test(base)) {
     return `${base.replace(/^http:\/\//i, 'ws://')}/ws-chat`;
+  }
+  if (isNativePlatform()) {
+    return `${PRODUCTION_BACKEND_API_URL.replace(/\/api$/i, '').replace(/^https:/i, 'wss:')}/ws-chat`;
   }
   const protocol = loc?.protocol === 'https:' ? 'wss:' : 'ws:';
   const host = loc?.host || 'localhost:8080';

@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- HomeHub Roof -->
+    <path
+        android:pathData="M31,51 L54,32 L77,51"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- HomeHub Cyan Beacon -->
+    <path
+        android:fillColor="#67e8f9"
+        android:pathData="M54,48.5 m-4.8,0 a4.8,4.8 0 1,0 9.6,0 a4.8,4.8 0 1,0 -9.6,0" />
+    <!-- HomeHub 'H' Left Pillar -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40.5,54 h8.2 a2.4,2.4 0 0 1 2.4,2.4 v20.2 a2.4,2.4 0 0 1 -2.4,2.4 h-8.2 a2.4,2.4 0 0 1 -2.4,-2.4 v-20.2 a2.4,2.4 0 0 1 2.4,-2.4 z" />
+    <!-- HomeHub 'H' Right Pillar -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62.1,54 h8.2 a2.4,2.4 0 0 1 2.4,2.4 v20.2 a2.4,2.4 0 0 1 -2.4,2.4 h-8.2 a2.4,2.4 0 0 1 -2.4,-2.4 v-20.2 a2.4,2.4 0 0 1 2.4,-2.4 z" />
+    <!-- HomeHub 'H' Crossbar -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M45,63.5 h18 a2,2 0 0 1 2,2 v2.5 a2,2 0 0 1 -2,2 h-18 a2,2 0 0 1 -2,-2 v-2.5 a2,2 0 0 1 2,-2 z" />
+</vector>

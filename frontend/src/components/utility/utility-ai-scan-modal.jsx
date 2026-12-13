@@ -4,6 +4,7 @@ import { utilityApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError, formatCurrency, resolveMediaUrl } from '../../utils/formatters';
 import { formatAiErrorMessage } from '../../utils/ai-complaint-helpers';
+import { mediaAdapter } from '../../platform';
 import { Badge, Button, Checkbox, Input, Textarea } from '../ui';
 import { Modal } from '../modal';
 import { parseBreakdownJson, READING_STATUS_META } from './utility-constants';
@@ -168,17 +169,35 @@ export function UtilityAiScanModal({
             <Sparkles className="h-4 w-4 text-ocean-primary" /> Nhận diện chỉ số từ ảnh (AI Vision)
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-ocean-border/25 bg-ocean-surface hover:bg-ocean-surface-muted cursor-pointer text-xs font-medium">
-              <Camera className="h-4 w-4 text-ocean-primary" />
-              <span>{file ? file.name : 'Chọn / Chụp ảnh đồng hồ'}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-              />
-            </label>
+            {mediaAdapter.isNativeMediaSupported() ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const picked = await mediaAdapter.captureOrPickSingleImage({ preferCamera: false });
+                    if (picked) setFile(picked);
+                  } catch (err) {
+                    toast.error(extractApiError(err, 'Không thể truy cập Camera'));
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-ocean-border/25 bg-ocean-surface hover:bg-ocean-surface-muted text-xs font-medium"
+              >
+                <Camera className="h-4 w-4 text-ocean-primary" />
+                <span>{file ? file.name : 'Chọn / Chụp ảnh đồng hồ'}</span>
+              </button>
+            ) : (
+              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-ocean-border/25 bg-ocean-surface hover:bg-ocean-surface-muted cursor-pointer text-xs font-medium">
+                <Camera className="h-4 w-4 text-ocean-primary" />
+                <span>{file ? file.name : 'Chọn / Chụp ảnh đồng hồ'}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => setFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            )}
             <Button size="sm" onClick={handleScan} loading={scanning} disabled={!file}>
               <Upload className="h-3.5 w-3.5" /> Tải ảnh & Nhận diện AI
             </Button>

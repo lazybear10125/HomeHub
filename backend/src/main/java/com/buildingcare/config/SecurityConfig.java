@@ -43,6 +43,13 @@ public class SecurityConfig {
             "https://home-hub-tiktok-ui-*.vercel.app"
     );
 
+    private static final List<String> CAPACITOR_NATIVE_ORIGINS = List.of(
+            "capacitor://localhost",
+            "ionic://localhost",
+            "https://localhost",
+            "https://localhost:*"
+    );
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
 
@@ -106,6 +113,7 @@ public class SecurityConfig {
                 "Accept",
                 "Origin",
                 "X-Requested-With",
+                "X-Client-Platform",
                 "Cache-Control",
                 "Pragma",
                 "Access-Control-Request-Method",
@@ -133,8 +141,9 @@ public class SecurityConfig {
             originPatterns.add(normalizedFrontend);
         }
 
-        // Always allow the official HomeHub Vercel frontends and local development origins
+        // Always allow the official HomeHub Vercel frontends, Capacitor Native origins, and local development origins
         originPatterns.addAll(OFFICIAL_VERCEL_ORIGINS);
+        originPatterns.addAll(CAPACITOR_NATIVE_ORIGINS);
         originPatterns.add("http://localhost:*");
         originPatterns.add("http://127.0.0.1:*");
 
@@ -164,9 +173,13 @@ public class SecurityConfig {
             String probe = pattern.replace("*", "sub");
             URI uri = URI.create(probe);
             String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if ("capacitor".equalsIgnoreCase(scheme) || "ionic".equalsIgnoreCase(scheme)) {
+                return "localhost".equalsIgnoreCase(host);
+            }
             return ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
-                    && uri.getHost() != null
-                    && !uri.getHost().isBlank();
+                    && host != null
+                    && !host.isBlank();
         } catch (IllegalArgumentException ex) {
             return false;
         }

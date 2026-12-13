@@ -110,6 +110,7 @@ export function Modal({ open, onClose, title, children, footer, maxWidth = 'max-
             <h3 className="text-base font-semibold text-ocean-text">{activeTitle}</h3>
             <button
               type="button"
+              data-hh-modal-close="true"
               onClick={onClose}
               aria-label="Đóng hộp thoại"
               className="rounded-lg p-1.5 text-ocean-text/60 hover:bg-ocean-surface-muted/70 hover:text-ocean-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary transition-colors duration-fast"
@@ -197,6 +198,7 @@ export function ImagePreviewModal({ imageUrl, onClose }) {
         >
           <button
             type="button"
+            data-hh-modal-close="true"
             onClick={onClose}
             aria-label="Đóng xem ảnh"
             className="absolute -top-3 -right-3 rounded-full border border-ocean-border/20 bg-white p-1.5 text-ocean-text shadow-md hover:bg-ocean-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary transition-colors duration-fast"

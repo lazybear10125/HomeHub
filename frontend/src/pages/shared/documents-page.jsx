@@ -3,6 +3,7 @@ import { Download, FileText, Plus, Trash2 } from 'lucide-react';
 import { documentsApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
+import { fileAdapter } from '../../platform';
 import { extractApiError, formatDateTime } from '../../utils/formatters';
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorState, Input, LoadingState, Select, Textarea } from '../../components/ui';
 import { Modal } from '../../components/modal';
@@ -74,14 +75,18 @@ export function DocumentsPage() {
   const handleDownload = async (doc) => {
     try {
       const resp = await documentsApi.downloadBlob(doc.id);
-      const url = window.URL.createObjectURL(resp.data);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = doc.fileName || `tai-lieu-${doc.id}`;
-      a.click();
-      window.URL.revokeObjectURL(url);
+      const contentType = resp.headers?.['content-type'] || doc.contentType || 'application/pdf';
+      const result = await fileAdapter.downloadBlobFile({
+        blob: resp.data,
+        fileName: doc.fileName || `tai-lieu-${doc.id}`,
+        contentType,
+        openPrompt: fileAdapter.isNativeFileHandler(),
+      });
+      if (result.mode === 'native' && result.savedToDocuments) {
+        toast.success(`Đã lưu tài liệu vào ${result.savedLocation}`);
+      }
     } catch (err) {
-      toast.error(extractApiError(err));
+      toast.error(extractApiError(err, 'Không thể tải tài liệu'));
     }
   };
 

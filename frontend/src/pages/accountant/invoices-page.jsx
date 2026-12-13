@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { confirmDanger } from '../../utils/swal';
 import { useDebounce } from '../../hooks/use-debounce';
+import { fileAdapter } from '../../platform';
 import {
   buildPaymentQrUrl,
   extractApiError,
@@ -137,21 +138,30 @@ export function InvoicesPage({ residentMode = false }) {
     }
   };
 
-  const triggerDownloadBlob = (blob, filename) => {
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    window.URL.revokeObjectURL(url);
+  const triggerDownloadBlob = async (blob, filename, contentType = 'application/pdf') => {
+    const result = await fileAdapter.downloadBlobFile({
+      blob,
+      fileName: filename,
+      contentType,
+      openPrompt: fileAdapter.isNativeFileHandler(),
+    });
+    return result;
   };
 
   const handleDownloadPdf = async (inv) => {
     setExporting(true);
     try {
       const blob = await financeApi.downloadInvoicePdf(inv.id);
-      triggerDownloadBlob(blob, `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.pdf`);
-      toast.success('Đã tải hóa đơn PDF');
+      const result = await triggerDownloadBlob(
+        blob,
+        `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.pdf`,
+        'application/pdf'
+      );
+      toast.success(
+        result?.mode === 'native' && result?.savedToDocuments
+          ? `Đã lưu PDF vào ${result.savedLocation}`
+          : 'Đã tải hóa đơn PDF'
+      );
     } catch (err) {
       toast.error(extractApiError(err));
     } finally {
@@ -163,8 +173,16 @@ export function InvoicesPage({ residentMode = false }) {
     setExporting(true);
     try {
       const blob = await financeApi.downloadInvoicePng(inv.id);
-      triggerDownloadBlob(blob, `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.png`);
-      toast.success('Đã tải ảnh PNG hóa đơn');
+      const result = await triggerDownloadBlob(
+        blob,
+        `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.png`,
+        'image/png'
+      );
+      toast.success(
+        result?.mode === 'native' && result?.savedToDocuments
+          ? `Đã lưu ảnh vào ${result.savedLocation}`
+          : 'Đã tải ảnh PNG hóa đơn'
+      );
     } catch (err) {
       toast.error(extractApiError(err));
     } finally {
@@ -176,15 +194,14 @@ export function InvoicesPage({ residentMode = false }) {
     setExporting(true);
     try {
       const blob = await financeApi.downloadInvoicePng(inv.id);
-      const file = new File([blob], `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.png`, { type: 'image/png' });
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          title: `Hóa đơn ${inv.invoiceCode} - ${inv.apartmentCode}`,
-          text: `Hóa đơn dịch vụ căn hộ ${inv.apartmentCode} kỳ ${inv.billingMonth}/${inv.billingYear}: ${formatCurrency(inv.totalAmount)}`,
-          files: [file],
-        });
-      } else {
-        triggerDownloadBlob(blob, `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.png`);
+      const result = await fileAdapter.shareBlobFile({
+        blob,
+        fileName: `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.png`,
+        contentType: 'image/png',
+        title: `Hóa đơn ${inv.invoiceCode} - ${inv.apartmentCode}`,
+        text: `Hóa đơn dịch vụ căn hộ ${inv.apartmentCode} kỳ ${inv.billingMonth}/${inv.billingYear}: ${formatCurrency(inv.totalAmount)}`,
+      });
+      if (result?.mode === 'web-download-fallback') {
         toast.info('Trình duyệt chưa hỗ trợ chia sẻ trực tiếp — đã tải ảnh PNG để bạn gửi nhanh');
       }
     } catch (err) {
@@ -545,12 +562,12 @@ export function InvoicesPage({ residentMode = false }) {
                           onClick={async () => {
                             try {
                               const blob = await financeApi.downloadPaymentReceiptPdf(p.id);
-                              const url = window.URL.createObjectURL(blob);
-                              const a = document.createElement('a');
-                              a.href = url;
-                              a.download = `phieu-thu-${p.paymentCode}.pdf`;
-                              a.click();
-                              window.URL.revokeObjectURL(url);
+                              await fileAdapter.downloadBlobFile({
+                                blob,
+                                fileName: `phieu-thu-${p.paymentCode}.pdf`,
+                                contentType: 'application/pdf',
+                                openPrompt: fileAdapter.isNativeFileHandler(),
+                              });
                             } catch (err) {
                               toast.error(extractApiError(err));
                             }

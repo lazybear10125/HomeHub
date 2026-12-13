@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Download, Eye, FileText, Loader2, X, ZoomIn } from 'lucide-react';
 import { chatApi } from '../../services/endpoints';
+import { fileAdapter } from '../../platform';
 import { formatFileSize, getFileExtensionBadge } from '../../utils/chat-helpers';
 
 function ChatImageAttachment({ attachment }) {
   const [objectUrl, setObjectUrl] = useState(null);
+  const [imageBlob, setImageBlob] = useState(null);
   const [error, setError] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
@@ -17,6 +19,7 @@ function ChatImageAttachment({ attachment }) {
       .downloadAttachmentBlob(attachment.id)
       .then((res) => {
         if (!active) return;
+        setImageBlob(res.data);
         createdUrl = URL.createObjectURL(res.data);
         setObjectUrl(createdUrl);
       })
@@ -32,14 +35,17 @@ function ChatImageAttachment({ attachment }) {
     };
   }, [attachment.id]);
 
-  const handleDownloadImage = () => {
-    if (!objectUrl) return;
-    const a = document.createElement('a');
-    a.href = objectUrl;
-    a.download = attachment.fileName || 'image';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+  const handleDownloadImage = async () => {
+    if (!imageBlob && !objectUrl) return;
+    try {
+      await fileAdapter.downloadBlobFile({
+        blob: imageBlob,
+        fileName: attachment.fileName || 'homehub-image.jpg',
+        contentType: attachment.contentType || 'image/jpeg',
+      });
+    } catch {
+      // Ignore user cancellation
+    }
   };
 
   if (error) {
@@ -98,6 +104,7 @@ function ChatImageAttachment({ attachment }) {
               </button>
               <button
                 type="button"
+                data-hh-modal-close="true"
                 onClick={() => setLightboxOpen(false)}
                 aria-label="Đóng ảnh xem lớn"
                 className="rounded-full bg-white p-1.5 text-slate-800 shadow-lg hover:bg-slate-100"
@@ -144,16 +151,13 @@ function ChatFileAttachment({ attachment, isMine }) {
     setDownloadError('');
     try {
       const res = await chatApi.downloadAttachmentBlob(attachment.id);
-      const url = URL.createObjectURL(res.data);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = attachment.fileName || 'tai-lieu';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      setDownloadError('Không thể tải tệp');
+      await fileAdapter.downloadBlobFile({
+        blob: res.data,
+        fileName: attachment.fileName || 'tai-lieu',
+        contentType: attachment.contentType || 'application/octet-stream',
+      });
+    } catch (err) {
+      setDownloadError(err?.message || 'Không thể tải tệp');
     } finally {
       setDownloading(false);
     }
@@ -167,10 +171,18 @@ function ChatFileAttachment({ attachment, isMine }) {
     try {
       const res = await chatApi.downloadAttachmentBlob(attachment.id);
       const blob = new Blob([res.data], { type: 'application/pdf' });
+      if (fileAdapter.isNativeFileHandler()) {
+        await fileAdapter.openBlobFile({
+          blob,
+          fileName: attachment.fileName || 'tai-lieu.pdf',
+          contentType: 'application/pdf',
+        });
+        return;
+      }
       const url = URL.createObjectURL(blob);
       setPreviewUrl(url);
-    } catch {
-      setDownloadError('Không thể xem trước PDF');
+    } catch (err) {
+      setDownloadError(err?.message || 'Không thể xem trước PDF');
     } finally {
       setDownloading(false);
     }
@@ -263,6 +275,7 @@ function ChatFileAttachment({ attachment, isMine }) {
                 </button>
                 <button
                   type="button"
+                  data-hh-modal-close="true"
                   onClick={() => {
                     URL.revokeObjectURL(previewUrl);
                     setPreviewUrl(null);

@@ -49,6 +49,7 @@ import {
 import { useAuth } from "../../contexts/auth-context";
 import { chatApi } from "../../services/endpoints";
 import { ChatSocketManager } from "../../services/chat-socket";
+import { isNativePlatform, mediaAdapter, notificationAdapter } from "../../platform";
 import {
   CHAT_FILTER_OPTIONS,
   CHAT_MAX_ATTACHMENTS,
@@ -90,7 +91,7 @@ function RoomIcon({ room }) {
         )}
         <span
           title={isOnline ? "Đang trực tuyến" : "Ngoại tuyến"}
-          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
+          className={`absolute  -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
             isOnline ? "bg-emerald-500" : "bg-slate-300"
           }`}
         />
@@ -307,10 +308,12 @@ export function FloatingChatWidget() {
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     window.addEventListener("resize", onResize);
+    window.addEventListener("homehub:app-resumed", onOnline);
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("homehub:app-resumed", onOnline);
     };
   }, []);
 
@@ -648,6 +651,15 @@ export function FloatingChatWidget() {
           Number(activeRoomIdRef.current) === Number(roomId);
         if (!viewingThisRoom) {
           setRooms((prev) => {
+            const matchedRoom = prev.find((r) => Number(r.id) === Number(roomId));
+            if (!matchedRoom?.muted) {
+              notificationAdapter.showAlertNotification({
+                title: matchedRoom?.name || "HomeHub Chat",
+                body: `${event.message.senderName}: ${event.message.content || "[Tệp đính kèm]"}`,
+                extra: { roomId },
+                onlyWhenBackground: true,
+              });
+            }
             const exists = prev.some((r) => Number(r.id) === Number(roomId));
             if (!exists) {
               loadRooms();
@@ -1256,6 +1268,8 @@ export function FloatingChatWidget() {
     return null;
   }
 
+  const isNative = isNativePlatform();
+
   const desktopFloatingStyle =
     !isMaximized && panelPos && isDesktopViewport
       ? {
@@ -1278,7 +1292,13 @@ export function FloatingChatWidget() {
     <>
       {/* Launcher button when closed or minimized */}
       {(!isOpen || isMinimized) && (
-        <div className="fixed bottom-5 right-5 z-[9000] flex items-center gap-2">
+        <div
+          className={
+            isNative
+              ? "hh-hide-on-keyboard fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4 z-[9000] flex items-center gap-2"
+              : "fixed bottom-5 right-5 z-[9000] flex items-center gap-2"
+          }
+        >
           {isOpen && isMinimized && activeRoom && (
             <button
               type="button"
@@ -1328,20 +1348,24 @@ export function FloatingChatWidget() {
         <section
           aria-label="Cửa sổ HomeHub Chat"
           style={desktopFloatingStyle}
-          className={`fixed z-[9000] flex flex-col overflow-hidden rounded-2xl border border-ocean-border/20 bg-white shadow-2xl transition-all duration-200 ease-out ${
+          className={`fixed z-[9000] flex flex-col overflow-hidden bg-white shadow-2xl transition-all duration-200 ease-out ${
             windowVisible
               ? "opacity-100 scale-100 translate-y-0"
               : "opacity-0 scale-95 translate-y-3"
           } ${
-            isMaximized
-              ? "inset-2 sm:inset-5"
-              : "bottom-2 right-2 h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] sm:bottom-5 sm:right-5 sm:h-[560px] sm:w-[800px] sm:max-h-[calc(100dvh-2.5rem)] sm:max-w-[calc(100vw-2.5rem)]"
+            isNative && !isDesktopViewport
+              ? "inset-0 h-[100dvh] w-screen rounded-none border-0 hh-safe-pb"
+              : isMaximized
+                ? "inset-2 sm:inset-5 rounded-2xl border border-ocean-border/20"
+                : "bottom-2 right-2 h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] rounded-2xl border border-ocean-border/20 sm:bottom-5 sm:right-5 sm:h-[560px] sm:w-[800px] sm:max-h-[calc(100dvh-2.5rem)] sm:max-w-[calc(100vw-2.5rem)]"
           }`}
         >
           {/* Floating Window Header */}
           <header
             onMouseDown={handleDragStart}
-            className={`flex shrink-0 items-center justify-between border-b border-ocean-border/15 bg-gradient-to-r from-ocean-primary to-sky-700 px-3.5 py-2.5 text-white select-none ${
+            className={`flex shrink-0 items-center justify-between border-b border-ocean-border/15 bg-gradient-to-r from-ocean-primary to-sky-700 px-3.5 text-white select-none ${
+              isNative && !isDesktopViewport ? "hh-safe-pt pb-2.5" : "py-2.5"
+            } ${
               !isMaximized ? "sm:cursor-grab sm:active:cursor-grabbing" : ""
             }`}
           >
@@ -2219,7 +2243,22 @@ export function FloatingChatWidget() {
                             <>
                               <button
                                 type="button"
-                                onClick={() => imageInputRef.current?.click()}
+                                onClick={async () => {
+                                  if (mediaAdapter.isNativeMediaSupported()) {
+                                    try {
+                                      const picked = await mediaAdapter.captureOrPickSingleImage({
+                                        preferCamera: false,
+                                      });
+                                      if (picked) handleFilesSelected([picked]);
+                                    } catch (err) {
+                                      setErrorBanner(
+                                        err?.message || "Không thể truy cập Camera hoặc Thư viện ảnh",
+                                      );
+                                    }
+                                    return;
+                                  }
+                                  imageInputRef.current?.click();
+                                }}
                                 title="Đính kèm ảnh"
                                 className="shrink-0 rounded-xl p-2 text-ocean-text/65 hover:bg-ocean-surface hover:text-ocean-primary"
                               >

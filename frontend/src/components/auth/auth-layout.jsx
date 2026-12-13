@@ -1,5 +1,6 @@
 import { AlertCircle } from "lucide-react";
 import { HomeHubLogo } from "../home-hub-logo";
+import { NetworkStatusBanner } from "../network-status-banner";
 import { LoginShowcase } from "./login-showcase";
 
 export function AuthLayout({
@@ -53,6 +54,10 @@ export function AuthLayout({
                 <span>{serverError}</span>
               </div>
             )}
+
+            <div className="mb-4 -mx-1 rounded-xl overflow-hidden">
+              <NetworkStatusBanner />
+            </div>
 
             {children}
 

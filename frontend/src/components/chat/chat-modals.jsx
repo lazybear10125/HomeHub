@@ -141,6 +141,7 @@ export function CreateConversationModal({ open, onClose, onRoomCreated }) {
           <h3 className="text-sm font-semibold text-ocean-text">Tạo hội thoại mới</h3>
           <button
             type="button"
+            data-hh-modal-close="true"
             onClick={onClose}
             className="rounded-lg p-1 text-ocean-text/60 hover:bg-white hover:text-ocean-text"
           >
@@ -557,6 +558,7 @@ export function RoomMembersModal({
           </div>
           <button
             type="button"
+            data-hh-modal-close="true"
             onClick={onClose}
             className="rounded-lg p-1 text-ocean-text/60 hover:bg-white hover:text-ocean-text"
           >

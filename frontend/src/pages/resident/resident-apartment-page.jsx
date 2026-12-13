@@ -33,6 +33,7 @@ import {
   formatDateTime,
 } from '../../utils/formatters';
 import { authAlert, authToast, mapAuthApiError } from '../../utils/swal';
+import { fileAdapter } from '../../platform';
 import {
   Badge,
   Button,
@@ -475,18 +476,16 @@ export function ResidentApartmentPage() {
   const handleDownloadProtectedDocument = async (doc) => {
     try {
       const response = await residencyApi.downloadDocumentBlob(doc.id);
-      const blob = new Blob([response.data], {
-        type: doc.contentType || 'application/octet-stream',
+      const contentType = doc.contentType || response.headers?.['content-type'] || 'application/pdf';
+      const result = await fileAdapter.downloadBlobFile({
+        blob: response.data,
+        fileName: doc.fileName || `document-${doc.id}`,
+        contentType,
+        openPrompt: fileAdapter.isNativeFileHandler(),
       });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.target = '_blank';
-      link.download = doc.fileName || `document-${doc.id}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
+      if (result.mode === 'native' && result.savedToDocuments) {
+        authToast.success(`Đã lưu vào ${result.savedLocation}`);
+      }
     } catch (err) {
       await authAlert.error({
         title: 'Không thể mở tài liệu',

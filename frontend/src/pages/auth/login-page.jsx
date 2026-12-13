@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { Lock, LogIn, User } from "lucide-react";
 import { loginSchema } from "../../schemas/forms";
 import { useAuth, getHomePathForUser } from "../../contexts/auth-context";
+import { appPreferences } from "../../platform";
 import { authAlert, authToast, mapAuthApiError } from "../../utils/swal";
 import { Checkbox } from "../../components/ui";
 import { AuthLayout } from "../../components/auth/auth-layout";
@@ -18,33 +19,38 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const savedUsername =
-    typeof window !== "undefined"
-      ? window.localStorage.getItem(REMEMBER_USERNAME_KEY) || ""
-      : "";
-  const [rememberMe, setRememberMe] = useState(Boolean(savedUsername));
+  const [rememberMe, setRememberMe] = useState(false);
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
-    defaultValues: { username: savedUsername, password: "" },
+    defaultValues: { username: "", password: "" },
   });
+
+  useEffect(() => {
+    let active = true;
+    appPreferences.get(REMEMBER_USERNAME_KEY).then((saved) => {
+      if (active && saved) {
+        setValue("username", saved);
+        setRememberMe(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [setValue]);
 
   const onSubmit = async (values) => {
     try {
       const user = await login(values);
-      if (typeof window !== "undefined") {
-        if (rememberMe) {
-          window.localStorage.setItem(
-            REMEMBER_USERNAME_KEY,
-            values.username.trim(),
-          );
-        } else {
-          window.localStorage.removeItem(REMEMBER_USERNAME_KEY);
-        }
+      if (rememberMe) {
+        await appPreferences.set(REMEMBER_USERNAME_KEY, values.username.trim());
+      } else {
+        await appPreferences.remove(REMEMBER_USERNAME_KEY);
       }
       authToast.success(`Đăng nhập thành công! Chào mừng ${user.fullName}`);
       navigate(getHomePathForUser(user), { replace: true });

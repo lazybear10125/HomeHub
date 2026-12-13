@@ -3,6 +3,7 @@ import { Download, FileSpreadsheet } from 'lucide-react';
 import { dashboardApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { useDebounce } from '../../hooks/use-debounce';
+import { fileAdapter } from '../../platform';
 import { extractApiError, formatCurrency } from '../../utils/formatters';
 import { Badge, Button, Card, ErrorState, Input, LoadingState, Select, StatCard } from '../../components/ui';
 import { DataTable } from '../../components/data-table';
@@ -46,20 +47,25 @@ export function ReportsPage() {
     load();
   }, [debouncedYear, month]);
 
-  const triggerDownload = (blob, filename) => {
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    window.URL.revokeObjectURL(url);
+  const triggerDownload = async (blob, filename, contentType) => {
+    const result = await fileAdapter.downloadBlobFile({
+      blob,
+      fileName: filename,
+      contentType,
+      openPrompt: fileAdapter.isNativeFileHandler(),
+    });
+    return result;
   };
 
   const handleExportCsv = async () => {
     try {
       const blob = await dashboardApi.exportInvoicesCsv(buildParams());
-      triggerDownload(blob, 'bao-cao-hoa-don.csv');
-      toast.success('Đã xuất báo cáo CSV');
+      const res = await triggerDownload(blob, 'bao-cao-hoa-don.csv', 'text/csv');
+      toast.success(
+        res?.mode === 'native' && res?.savedToDocuments
+          ? `Đã lưu CSV vào ${res.savedLocation}`
+          : 'Đã xuất báo cáo CSV'
+      );
     } catch (err) {
       toast.error(extractApiError(err));
     }
@@ -68,8 +74,16 @@ export function ReportsPage() {
   const handleExportXlsx = async () => {
     try {
       const blob = await dashboardApi.exportInvoicesXlsx(buildParams());
-      triggerDownload(blob, 'bao-cao-hoa-don.xlsx');
-      toast.success('Đã xuất báo cáo Excel (.xlsx)');
+      const res = await triggerDownload(
+        blob,
+        'bao-cao-hoa-don.xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      toast.success(
+        res?.mode === 'native' && res?.savedToDocuments
+          ? `Đã lưu Excel vào ${res.savedLocation}`
+          : 'Đã xuất báo cáo Excel (.xlsx)'
+      );
     } catch (err) {
       toast.error(extractApiError(err));
     }

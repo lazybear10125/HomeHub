@@ -338,4 +338,68 @@ class ProductionSecurityConfigTest {
                 .andExpect(header().string("Access-Control-Allow-Origin", vercelOrigin))
                 .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
     }
+
+    @Test
+    @DisplayName("Capacitor Android/iOS origins pass CORS preflight and support Secure Storage refresh token rotation without exposing token to Web")
+    void capacitorNativeOriginsAndMobileRefreshTokenFlow() throws Exception {
+        for (String nativeOrigin : List.of("capacitor://localhost", "https://localhost")) {
+            mockMvc.perform(options("/api/auth/login")
+                            .header("Origin", nativeOrigin)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "content-type,x-client-platform"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", nativeOrigin))
+                    .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+        }
+
+        // Web origin spoofing X-Client-Platform must still NOT receive refreshToken in JSON
+        mockMvc.perform(post("/api/auth/login")
+                        .header("Origin", "https://frontend-tiktok-ui.vercel.app")
+                        .header("X-Client-Platform", "android")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "prodadmin",
+                                "password", "ProdAdminPass123"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist());
+
+        // Genuine Capacitor iOS login receives refreshToken for Secure Storage and rotates via JSON body
+        MvcResult iosLogin = mockMvc.perform(post("/api/auth/login")
+                        .header("Origin", "capacitor://localhost")
+                        .header("X-Client-Platform", "ios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "prodadmin",
+                                "password", "ProdAdminPass123"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
+                .andReturn();
+
+        String mobileRefresh = objectMapper.readTree(iosLogin.getResponse().getContentAsString())
+                .path("data").path("refreshToken").asText();
+
+        MvcResult iosRefresh = mockMvc.perform(post("/api/auth/refresh")
+                        .header("Origin", "capacitor://localhost")
+                        .header("X-Client-Platform", "ios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", mobileRefresh))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
+                .andReturn();
+
+        String rotatedRefresh = objectMapper.readTree(iosRefresh.getResponse().getContentAsString())
+                .path("data").path("refreshToken").asText();
+        assertNotEquals(mobileRefresh, rotatedRefresh);
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .header("Origin", "capacitor://localhost")
+                        .header("X-Client-Platform", "ios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", rotatedRefresh))))
+                .andExpect(status().isOk());
+    }
 }

@@ -46,6 +46,7 @@ public class AuthController {
             HttpServletResponse response) {
         AuthResponse auth = authService.login(request);
         setRefreshCookie(httpRequest, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
+        attachMobileRefreshTokenIfEligible(httpRequest, auth);
         return ApiResponse.ok("Đăng nhập thành công", auth);
     }
 
@@ -55,6 +56,7 @@ public class AuthController {
             HttpServletResponse response) {
         AuthResponse auth = authService.register(request);
         setRefreshCookie(httpRequest, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
+        attachMobileRefreshTokenIfEligible(httpRequest, auth);
         return ApiResponse.ok("Đăng ký tài khoản thành công", auth);
     }
 
@@ -81,6 +83,7 @@ public class AuthController {
         try {
             AuthResponse auth = authService.refresh(rawToken);
             setRefreshCookie(request, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
+            attachMobileRefreshTokenIfEligible(request, auth);
             return ApiResponse.ok("Làm mới phiên đăng nhập thành công", auth);
         } catch (UnauthorizedException ex) {
             setRefreshCookie(request, response, "", 0);
@@ -153,6 +156,40 @@ public class AuthController {
                 .sameSite(sameSite)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private void attachMobileRefreshTokenIfEligible(HttpServletRequest request, AuthResponse auth) {
+        if (auth != null && isNativeMobileClient(request)) {
+            auth.setMobileRefreshToken(auth.getRefreshToken());
+        }
+    }
+
+    private boolean isNativeMobileClient(HttpServletRequest request) {
+        if (request == null) {
+            return false;
+        }
+        String platform = request.getHeader("X-Client-Platform");
+        if (!"android".equalsIgnoreCase(platform) && !"ios".equalsIgnoreCase(platform)) {
+            return false;
+        }
+        String origin = request.getHeader("Origin");
+        if (origin == null || origin.isBlank()) {
+            return true;
+        }
+        try {
+            URI uri = URI.create(origin.trim());
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if ("capacitor".equalsIgnoreCase(scheme) || "ionic".equalsIgnoreCase(scheme)) {
+                return "localhost".equalsIgnoreCase(host);
+            }
+            if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host);
+            }
+            return false;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     private boolean isCrossSiteRequest(HttpServletRequest request) {

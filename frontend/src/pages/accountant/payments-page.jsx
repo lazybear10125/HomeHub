@@ -4,6 +4,7 @@ import { financeApi } from "../../services/endpoints";
 import { useAuth } from "../../contexts/auth-context";
 import { useToast } from "../../contexts/toast-context";
 import { useDebounce } from "../../hooks/use-debounce";
+import { fileAdapter } from "../../platform";
 import {
   DEFAULT_QR_TEMPLATE_URL,
   extractApiError,
@@ -127,12 +128,15 @@ export function PaymentsPage() {
   const handleDownloadReceipt = async (id, code) => {
     try {
       const blob = await financeApi.downloadPaymentReceiptPdf(id);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `phieu-thu-${code || id}.pdf`;
-      a.click();
-      window.URL.revokeObjectURL(url);
+      const result = await fileAdapter.downloadBlobFile({
+        blob,
+        fileName: `phieu-thu-${code || id}.pdf`,
+        contentType: "application/pdf",
+        openPrompt: fileAdapter.isNativeFileHandler(),
+      });
+      if (result.mode === "native" && result.savedToDocuments) {
+        toast.success(`Đã lưu phiếu thu vào ${result.savedLocation}`);
+      }
     } catch (err) {
       toast.error(extractApiError(err));
     }

@@ -35,7 +35,10 @@ import { useAuth } from "../contexts/auth-context";
 import { communicationApi, usersApi } from "../services/endpoints";
 import { ROLE_LABELS } from "../utils/formatters";
 import { HomeHubLogo } from "../components/home-hub-logo";
+import { NetworkStatusBanner } from "../components/network-status-banner";
 import { FloatingChatWidget } from "../components/chat/floating-chat-widget";
+import { NativeBottomNav } from "../components/navigation/native-bottom-nav";
+import { isNativePlatform } from "../platform";
 
 function getMenuItems(roles = []) {
   if (roles.includes("ADMIN") || roles.includes("MANAGER")) {
@@ -194,7 +197,17 @@ export function PortalLayout() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   const roles = user?.roles || [];
+  const isNative = isNativePlatform();
   const menuItems = getMenuItems(roles);
+  const activeMenuItem = menuItems.find((item) => location.pathname.startsWith(item.to));
+  const profilePath =
+    roles.includes("ADMIN") || roles.includes("MANAGER")
+      ? "/admin/profile"
+      : roles.includes("ACCOUNTANT")
+        ? "/accountant/profile"
+        : roles.includes("TECHNICIAN")
+          ? "/technician/profile"
+          : "/resident/profile";
   const notificationsPath =
     roles.includes("ADMIN") || roles.includes("MANAGER")
       ? "/admin/notifications"
@@ -253,86 +266,102 @@ export function PortalLayout() {
 
   return (
     <div className="min-h-screen bg-ocean-surface text-ocean-text flex">
-      {sidebarOpen && (
+      {!isNative && sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm lg:hidden transition-opacity duration-normal"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-ocean-border/15 text-ocean-text flex flex-col transition-transform duration-normal lg:static lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-ocean-border/10">
-          <HomeHubLogo size={36} showText subtitle="BuildingCare" />
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Đóng thanh điều hướng"
-            className="lg:hidden rounded p-1.5 text-ocean-text/60 hover:bg-ocean-surface hover:text-ocean-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => setSidebarOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg border px-3 py-2.5 min-h-[40px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
-                    isActive
-                      ? "bg-ocean-surface-muted text-ocean-primary-strong border-ocean-primary/30 font-semibold"
-                      : "border-transparent text-ocean-text/80 hover:bg-ocean-surface hover:text-ocean-primary-strong"
-                  }`
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-ocean-border/10 p-4">
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 min-h-[40px] text-sm font-medium text-ocean-text/80 hover:bg-ocean-surface hover:text-semantic-danger disabled:opacity-60 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>{loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}</span>
-          </button>
-        </div>
-      </aside>
-
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 bg-white border-b border-ocean-border/15 px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+      {!isNative && (
+        <aside
+          className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-ocean-border/15 text-ocean-text flex flex-col transition-transform duration-normal lg:static lg:translate-x-0 ${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="flex items-center justify-between px-5 py-4 border-b border-ocean-border/10">
+            <HomeHubLogo size={36} showText subtitle="BuildingCare" />
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Mở thanh điều hướng"
-              className="lg:hidden rounded-lg p-2 text-ocean-text/75 hover:bg-ocean-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Đóng thanh điều hướng"
+              className="lg:hidden rounded p-1.5 text-ocean-text/60 hover:bg-ocean-surface hover:text-ocean-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
             >
-              <Menu className="h-5 w-5" />
+              <X className="h-5 w-5" />
             </button>
-            <span className="text-sm font-medium text-ocean-text/70 hidden sm:inline">
-              {buildingInfo?.buildingName || "HomeHub BuildingCare"}
-              {buildingInfo?.buildingAddress
-                ? ` · ${buildingInfo.buildingAddress}`
-                : " · Hệ thống quản lý vận hành"}
-            </span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setSidebarOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-lg border px-3 py-2.5 min-h-[40px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+                      isActive
+                        ? "bg-ocean-surface-muted text-ocean-primary-strong border-ocean-primary/30 font-semibold"
+                        : "border-transparent text-ocean-text/80 hover:bg-ocean-surface hover:text-ocean-primary-strong"
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
+
+          <div className="border-t border-ocean-border/10 p-4">
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 min-h-[40px] text-sm font-medium text-ocean-text/80 hover:bg-ocean-surface hover:text-semantic-danger disabled:opacity-60 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>{loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}</span>
+            </button>
+          </div>
+        </aside>
+      )}
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header
+          className={`sticky top-0 z-20 bg-white border-b border-ocean-border/15 px-4 sm:px-6 flex items-center justify-between gap-4 ${
+            isNative ? "hh-safe-pt pb-2.5" : "py-3"
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            {isNative ? (
+              <HomeHubLogo
+                size={32}
+                showText
+                subtitle={activeMenuItem?.label || buildingInfo?.buildingName || "BuildingCare"}
+              />
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  aria-label="Mở thanh điều hướng"
+                  className="lg:hidden rounded-lg p-2 text-ocean-text/75 hover:bg-ocean-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+                <span className="text-sm font-medium text-ocean-text/70 hidden sm:inline">
+                  {buildingInfo?.buildingName || "HomeHub BuildingCare"}
+                  {buildingInfo?.buildingAddress
+                    ? ` · ${buildingInfo.buildingAddress}`
+                    : " · Hệ thống quản lý vận hành"}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 sm:gap-4">
             {notificationsPath && (
               <Link
                 to={notificationsPath}
@@ -348,21 +377,39 @@ export function PortalLayout() {
               </Link>
             )}
 
-            <div className="text-right">
-              <div className="text-sm font-semibold text-ocean-text">
+            <Link
+              to={profilePath}
+              className="text-right hover:opacity-85 transition-opacity"
+            >
+              <div className="text-xs sm:text-sm font-semibold text-ocean-text max-w-[130px] sm:max-w-none truncate">
                 {user?.fullName}
               </div>
-              <div className="text-xs text-ocean-text/65">
+              <div className="text-[11px] sm:text-xs text-ocean-text/65 max-w-[130px] sm:max-w-none truncate">
                 {(user?.roles || []).map((r) => ROLE_LABELS[r] || r).join(", ")}
               </div>
-            </div>
+            </Link>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+        <NetworkStatusBanner />
+
+        <main
+          className={`flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto ${
+            isNative ? "hh-native-main-pb" : ""
+          }`}
+        >
           <Outlet />
         </main>
       </div>
+
+      {isNative && (
+        <NativeBottomNav
+          roles={roles}
+          allMenuItems={menuItems}
+          onLogout={handleLogout}
+          loggingOut={loggingOut}
+        />
+      )}
 
       <FloatingChatWidget />
     </div>

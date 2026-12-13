@@ -14,6 +14,40 @@
   --color-success: #16A34A;
   --color-warning: #D97706;
   --color-danger: #DC2626;
+  --hh-safe-top: env(safe-area-inset-top, 0px);
+  --hh-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --hh-safe-left: env(safe-area-inset-left, 0px);
+  --hh-safe-right: env(safe-area-inset-right, 0px);
+  --hh-keyboard-height: 0px;
+  --hh-bottom-nav-height: 64px;
+}
+
+/* Multi-platform Native Mobile Safe Area & Virtual Keyboard optimizations */
+[data-native="true"] {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+[data-platform="ios"] input,
+[data-platform="ios"] select,
+[data-platform="ios"] textarea {
+  font-size: 16px;
+}
+
+.hh-safe-pt {
+  padding-top: calc(var(--hh-safe-top) + 0.65rem);
+}
+
+.hh-safe-pb {
+  padding-bottom: var(--hh-safe-bottom);
+}
+
+.hh-native-main-pb {
+  padding-bottom: calc(var(--hh-bottom-nav-height) + var(--hh-safe-bottom) + 1.25rem);
+}
+
+[data-keyboard-open="true"] .hh-hide-on-keyboard {
+  display: none !important;
 }
 
 @layer base {

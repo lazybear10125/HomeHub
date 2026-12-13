@@ -1,44 +1,71 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { authApi } from '../services/endpoints';
-import { registerUnauthorizedHandler, setAccessToken, setLoggingOut } from '../services/api';
+import {
+  refreshAuthSession,
+  registerUnauthorizedHandler,
+  setAccessToken,
+  setLoggingOut,
+} from '../services/api';
+import {
+  isNativePlatform,
+  notificationAdapter,
+  secureAuthStorage,
+} from '../platform';
+import { extractApiError, isAuthExpiredError } from '../utils/formatters';
+import { authToast } from '../utils/swal';
 import { clearAiDraftSession, clearHomeHubAiSession } from '../utils/ai-complaint-helpers';
 import { clearChatSessionState } from '../utils/chat-helpers';
 
 const AuthContext = createContext(null);
-const SESSION_HINT_KEY = 'bc_has_session';
+const WEB_SESSION_HINT_KEY = 'bc_has_session';
 let inflightBootstrapRefresh = null;
 
 function refreshBootstrapOnce() {
   if (!inflightBootstrapRefresh) {
-    inflightBootstrapRefresh = authApi.refresh().finally(() => {
+    inflightBootstrapRefresh = refreshAuthSession().finally(() => {
       inflightBootstrapRefresh = null;
     });
   }
   return inflightBootstrapRefresh;
 }
 
-function setSessionHint(active) {
-  if (typeof window === 'undefined') return;
-  if (active) {
-    window.localStorage.setItem(SESSION_HINT_KEY, '1');
-  } else {
-    window.localStorage.removeItem(SESSION_HINT_KEY);
-  }
-}
-
-function hasSessionHint() {
-  if (typeof window === 'undefined') return false;
-  return window.localStorage.getItem(SESSION_HINT_KEY) === '1';
-}
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sessionBootstrapError, setSessionBootstrapError] = useState('');
   const userIdRef = useRef(null);
 
   useEffect(() => {
     userIdRef.current = user?.id ?? null;
   }, [user]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    notificationAdapter.initialize({
+      onNotificationTap: (data) => {
+        if (data?.roomId && typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('homehub:open-chat-room', {
+              detail: { roomId: Number(data.roomId) },
+            })
+          );
+        }
+      },
+    });
+  }, [user?.id]);
+
+  const persistAuthenticatedSession = useCallback(async (authData) => {
+    setAccessToken(authData.accessToken);
+    setUser(authData.user);
+    setSessionBootstrapError('');
+    if (isNativePlatform()) {
+      if (authData.refreshToken) {
+        await secureAuthStorage.setRefreshToken(authData.refreshToken);
+      }
+    } else {
+      await secureAuthStorage.markWebSessionHint(true);
+    }
+  }, []);
 
   const clearSession = useCallback(() => {
     clearAiDraftSession(userIdRef.current);
@@ -46,36 +73,57 @@ export function AuthProvider({ children }) {
     clearChatSessionState(userIdRef.current);
     setAccessToken(null);
     setUser(null);
-    setSessionHint(false);
+    setSessionBootstrapError('');
+    secureAuthStorage.clearAllAuthSecrets().catch(() => {});
+    notificationAdapter.dispose().catch(() => {});
   }, []);
 
-  useEffect(() => {
-    registerUnauthorizedHandler(clearSession);
-    let mounted = true;
+  const handleUnauthorizedExpired = useCallback(
+    (meta = {}) => {
+      const hadActiveUser = Boolean(userIdRef.current);
+      clearSession();
+      if (hadActiveUser && meta?.expired) {
+        authToast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      }
+    },
+    [clearSession]
+  );
 
-    async function bootstrapSession() {
-      if (!hasSessionHint()) {
-        if (mounted) setLoading(false);
-        return;
-      }
-      try {
-        const data = await refreshBootstrapOnce();
-        if (mounted && data?.accessToken) {
-          setAccessToken(data.accessToken);
-          setUser(data.user);
-          setSessionHint(true);
-        } else if (mounted) {
-          clearSession();
-        }
-      } catch {
-        if (mounted) clearSession();
-      } finally {
-        if (mounted) setLoading(false);
-      }
+  const bootstrapSession = useCallback(async () => {
+    const hasSession = await secureAuthStorage.hasActiveSession();
+    if (!hasSession) {
+      setSessionBootstrapError('');
+      setLoading(false);
+      return;
     }
+    setLoading(true);
+    try {
+      const data = await refreshBootstrapOnce();
+      if (data?.accessToken) {
+        await persistAuthenticatedSession(data);
+      } else {
+        clearSession();
+      }
+    } catch (err) {
+      if (isAuthExpiredError(err) || err?.message === 'No native refresh token available') {
+        clearSession();
+        authToast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      } else {
+        // Network or temporary server outage: keep Secure Storage refresh token intact for retry
+        setSessionBootstrapError(
+          extractApiError(err, 'Không thể kết nối máy chủ để khôi phục phiên đăng nhập.')
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [clearSession, persistAuthenticatedSession]);
+
+  useEffect(() => {
+    registerUnauthorizedHandler(handleUnauthorizedExpired);
 
     const handleStorageChange = (event) => {
-      if (event.key === SESSION_HINT_KEY && event.newValue !== '1') {
+      if (!isNativePlatform() && event.key === WEB_SESSION_HINT_KEY && event.newValue !== '1') {
         clearSession();
       }
     };
@@ -83,33 +131,40 @@ export function AuthProvider({ children }) {
 
     bootstrapSession();
     return () => {
-      mounted = false;
       window.removeEventListener('storage', handleStorageChange);
     };
-  }, [clearSession]);
+  }, [bootstrapSession, clearSession, handleUnauthorizedExpired]);
+
+  useEffect(() => {
+    if (!sessionBootstrapError) return undefined;
+    const onOnlineRetry = () => {
+      bootstrapSession();
+    };
+    window.addEventListener('online', onOnlineRetry);
+    return () => window.removeEventListener('online', onOnlineRetry);
+  }, [sessionBootstrapError, bootstrapSession]);
 
   const login = async (credentials) => {
     setLoggingOut(false);
     const data = await authApi.login(credentials);
-    setAccessToken(data.accessToken);
-    setUser(data.user);
-    setSessionHint(true);
+    await persistAuthenticatedSession(data);
     return data.user;
   };
 
   const register = async (payload) => {
     setLoggingOut(false);
     const data = await authApi.register(payload);
-    setAccessToken(data.accessToken);
-    setUser(data.user);
-    setSessionHint(true);
+    await persistAuthenticatedSession(data);
     return data.user;
   };
 
   const logout = async () => {
     setLoggingOut(true);
     try {
-      await authApi.logout();
+      const nativeRefresh = isNativePlatform()
+        ? await secureAuthStorage.getRefreshToken()
+        : null;
+      await authApi.logout(nativeRefresh ? { refreshToken: nativeRefresh } : {});
     } catch {
       // Clear local session state even if network/cookie revocation fails
     } finally {
@@ -139,6 +194,9 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
+        sessionBootstrapError,
+        retryBootstrapSession: bootstrapSession,
+        clearSession,
         isAuthenticated: Boolean(user),
         login,
         register,
