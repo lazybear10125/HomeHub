@@ -106,6 +106,7 @@ test.describe('HomeHub AI Utility Meter & Automated Billing E2E', () => {
     await uiLogin(page, 'tech1');
     await page.goto('/technician/utility-readings');
     await expect(page.getByRole('heading', { name: 'Ghi chỉ số Điện / Nước (Kỹ thuật)' })).toBeVisible();
+    await page.getByLabel('Tìm căn hộ').fill(targetAptCode);
 
     const targetTechRow = page.locator('tr', { hasText: targetAptCode }).first();
     await expect(targetTechRow).toBeVisible({ timeout: 10000 });
@@ -140,6 +141,7 @@ test.describe('HomeHub AI Utility Meter & Automated Billing E2E', () => {
     // 4. Accountant confirms reading (calculates tiered tariff + VAT), generates invoice, then updates tariff -> past reading/invoice remains immutable
     await uiLogin(page, 'accountant');
     await page.goto('/accountant/utility-readings');
+    await page.getByLabel('Tìm căn hộ').fill(targetAptCode);
     const accRow = page.locator('tr', { hasText: targetAptCode }).first();
     await expect(accRow).toBeVisible({ timeout: 10000 });
     await expect(accRow.getByText('Chờ xác nhận')).toBeVisible();

@@ -124,14 +124,18 @@ public class AuthController {
     }
 
     private String extractRefreshToken(HttpServletRequest request, Map<String, String> body) {
-        if (request.getCookies() != null) {
+        String bodyToken = body != null ? body.get("refreshToken") : null;
+        if (isNativeMobileClient(request) && bodyToken != null && !bodyToken.isBlank()) {
+            return bodyToken;
+        }
+        if (request != null && request.getCookies() != null) {
             for (Cookie c : request.getCookies()) {
                 if (REFRESH_COOKIE_NAME.equals(c.getName()) && c.getValue() != null && !c.getValue().isBlank()) {
                     return c.getValue();
                 }
             }
         }
-        return body != null ? body.get("refreshToken") : null;
+        return bodyToken;
     }
 
     private void setRefreshCookie(HttpServletRequest request,

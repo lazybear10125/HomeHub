@@ -16,7 +16,7 @@
     },
     "StatusBar": {
       "overlaysWebView": false,
-      "style": "LIGHT",
+      "style": "DARK",
       "backgroundColor": "#007d9c"
     },
     "Keyboard": {

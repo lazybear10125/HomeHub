@@ -16,6 +16,18 @@ import java.io.File;
 public class HomeHubDocumentPlugin extends Plugin {
 
     @PluginMethod
+    public void isPushConfigured(PluginCall call) {
+        int resId = getContext().getResources().getIdentifier(
+                "google_app_id",
+                "string",
+                getContext().getPackageName()
+        );
+        JSObject result = new JSObject();
+        result.put("configured", resId != 0);
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void openDocument(PluginCall call) {
         String rawUri = call.getString("uri");
         if (rawUri == null || rawUri.isBlank()) {

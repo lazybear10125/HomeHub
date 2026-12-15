@@ -401,5 +401,32 @@ class ProductionSecurityConfigTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("refreshToken", rotatedRefresh))))
                 .andExpect(status().isOk());
+
+        // Android Capacitor (https://localhost) prefers Secure Storage refreshToken over stale WebView cookie
+        MvcResult androidLogin = mockMvc.perform(post("/api/auth/login")
+                        .header("Origin", "https://localhost")
+                        .header("X-Client-Platform", "android")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "prodadmin",
+                                "password", "ProdAdminPass123"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
+                .andReturn();
+
+        String androidRefresh = objectMapper.readTree(androidLogin.getResponse().getContentAsString())
+                .path("data").path("refreshToken").asText();
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .header("Origin", "https://localhost")
+                        .header("X-Client-Platform", "android")
+                        .cookie(new Cookie("bc_refresh_token", "stale-revoked-cookie-token"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", androidRefresh))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty());
     }
 }

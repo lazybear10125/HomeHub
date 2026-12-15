@@ -5,6 +5,7 @@ import { buildingApi, maintenanceApi, usersApi } from '../../services/endpoints'
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
+import { isNativePlatform } from '../../platform';
 import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
 import { DataTable } from '../../components/data-table';
 import { Modal } from '../../components/modal';
@@ -235,7 +236,14 @@ export function MaintenancePage() {
     : null;
 
   const assetQrUrl = (asset) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const publicWebOrigin = import.meta.env.VITE_PUBLIC_WEB_URL?.trim().replace(/\/+$/, '');
+    const origin =
+      publicWebOrigin ||
+      (isNativePlatform()
+        ? 'https://home-hub-tiktok-ui.vercel.app'
+        : typeof window !== 'undefined'
+          ? window.location.origin
+          : '');
     return `${origin}/technician/maintenance?assetId=${asset.id}`;
   };
 
@@ -531,9 +539,11 @@ export function MaintenancePage() {
               >
                 <Copy className="h-3.5 w-3.5" /> Sao chép link
               </Button>
-              <Button size="sm" onClick={() => window.print()}>
-                In tem QR
-              </Button>
+              {!isNativePlatform() && (
+                <Button size="sm" onClick={() => window.print()}>
+                  In tem QR
+                </Button>
+              )}
             </div>
           </div>
         )}

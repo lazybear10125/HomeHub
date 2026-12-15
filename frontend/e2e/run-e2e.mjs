@@ -86,6 +86,38 @@ function startGoogleSheetsStub() {
           return;
         }
 
+        if (urlPath.match(/^\/v4\/spreadsheets\/[^/]+\/values:batchGet$/) && req.method === 'GET') {
+          const parsedUrl = new URL(req.url || '', `http://127.0.0.1:${GS_STUB_PORT}`);
+          const ranges = parsedUrl.searchParams.getAll('ranges');
+          const valueRanges = ranges.map((r) => {
+            const title = parseSheetTitleFromRange(r);
+            return { range: r, values: sheetsStore[title] || [] };
+          });
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ valueRanges }));
+          return;
+        }
+
+        if (urlPath.match(/^\/v4\/spreadsheets\/[^/]+\/values:batchUpdate$/) && req.method === 'POST') {
+          const body = JSON.parse(rawBody || '{}');
+          let totalUpdatedRows = 0;
+          for (const entry of body.data || []) {
+            const title = parseSheetTitleFromRange(entry.range || '');
+            const rowMatch = String(entry.range || '').match(/!A(\d+)/);
+            const startRow = rowMatch ? Number(rowMatch[1]) - 1 : 0;
+            const existing = sheetsStore[title] || [];
+            const incoming = entry.values || [];
+            for (let i = 0; i < incoming.length; i++) {
+              existing[startRow + i] = incoming[i].map((c) => String(c ?? ''));
+            }
+            sheetsStore[title] = existing;
+            totalUpdatedRows += incoming.length;
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ totalUpdatedRows }));
+          return;
+        }
+
         if (urlPath.endsWith(':batchUpdate') && req.method === 'POST') {
           const body = JSON.parse(rawBody || '{}');
           for (const r of body.requests || []) {

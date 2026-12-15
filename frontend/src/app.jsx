@@ -1,4 +1,6 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { RefreshCw, WifiOff } from "lucide-react";
 import {
   AuthProvider,
   getHomePathForUser,
@@ -8,7 +10,7 @@ import { ToastProvider } from "./contexts/toast-context";
 import { PortalLayout } from "./layouts/portal-layout";
 import { ProtectedRoute } from "./routes/protected-route";
 import { PublicOnlyRoute } from "./routes/public-only-route";
-import { LoadingState } from "./components/ui";
+import { Button, LoadingState } from "./components/ui";
 
 import { LoginPage } from "./pages/auth/login-page";
 import { RegisterPage } from "./pages/auth/register-page";
@@ -52,12 +54,61 @@ import { CreateComplaintPage } from "./pages/resident/create-complaint-page";
 import { AiComplaintAssistantPage } from "./pages/resident/ai-complaint-assistant-page";
 import { ResidentNotificationsPage } from "./pages/resident/resident-notifications-page";
 
+function DeepLinkListener() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onDeepLink = (event) => {
+      const targetPath = event?.detail?.path;
+      if (targetPath && typeof targetPath === "string" && targetPath.startsWith("/")) {
+        navigate(targetPath);
+      }
+    };
+    window.addEventListener("homehub:deep-link", onDeepLink);
+    return () => window.removeEventListener("homehub:deep-link", onDeepLink);
+  }, [navigate]);
+
+  return null;
+}
+
 function RootRedirect() {
-  const { user, loading, isAuthenticated } = useAuth();
+  const {
+    user,
+    loading,
+    isAuthenticated,
+    sessionBootstrapError,
+    retryBootstrapSession,
+    clearSession,
+  } = useAuth();
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-ocean-surface">
         <LoadingState message="Đang tải hệ thống..." />
+      </div>
+    );
+  }
+  if (!isAuthenticated && sessionBootstrapError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-ocean-surface p-4">
+        <div className="w-full max-w-md rounded-2xl border border-ocean-border/20 bg-white p-6 text-center shadow-lg space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+            <WifiOff className="h-6 w-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold text-ocean-text">
+              Không thể kết nối máy chủ
+            </h2>
+            <p className="text-sm text-ocean-text/70">{sessionBootstrapError}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <Button onClick={retryBootstrapSession}>
+              <RefreshCw className="h-4 w-4" /> Thử kết nối lại
+            </Button>
+            <Button variant="secondary" onClick={clearSession}>
+              Đăng nhập lại
+            </Button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -68,6 +119,7 @@ function RootRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
+      <DeepLinkListener />
       <ToastProvider>
         <AuthProvider>
           <Routes>

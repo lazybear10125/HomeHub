@@ -208,6 +208,22 @@ export async function initializePlatformShell() {
         },
       });
     });
+
+    await CapApp.addListener('appUrlOpen', ({ url }) => {
+      if (!url || typeof window === 'undefined') return;
+      try {
+        const parsed = new URL(url);
+        let path = `${parsed.pathname || ''}${parsed.search || ''}${parsed.hash || ''}`;
+        if (parsed.protocol === 'com.homehub.buildingcare:' && parsed.host) {
+          path = `/${parsed.host}${path === '/' ? '' : path}`;
+        }
+        if (path && path.startsWith('/')) {
+          window.dispatchEvent(new CustomEvent('homehub:deep-link', { detail: { path } }));
+        }
+      } catch {
+        // Ignore malformed deep link URLs
+      }
+    });
   } catch {
     // Ignore
   }

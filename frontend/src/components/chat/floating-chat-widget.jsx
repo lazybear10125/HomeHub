@@ -49,7 +49,11 @@ import {
 import { useAuth } from "../../contexts/auth-context";
 import { chatApi } from "../../services/endpoints";
 import { ChatSocketManager } from "../../services/chat-socket";
-import { isNativePlatform, mediaAdapter, notificationAdapter } from "../../platform";
+import {
+  isNativePlatform,
+  mediaAdapter,
+  notificationAdapter,
+} from "../../platform";
 import {
   CHAT_FILTER_OPTIONS,
   CHAT_MAX_ATTACHMENTS,
@@ -651,7 +655,9 @@ export function FloatingChatWidget() {
           Number(activeRoomIdRef.current) === Number(roomId);
         if (!viewingThisRoom) {
           setRooms((prev) => {
-            const matchedRoom = prev.find((r) => Number(r.id) === Number(roomId));
+            const matchedRoom = prev.find(
+              (r) => Number(r.id) === Number(roomId),
+            );
             if (!matchedRoom?.muted) {
               notificationAdapter.showAlertNotification({
                 title: matchedRoom?.name || "HomeHub Chat",
@@ -2246,13 +2252,17 @@ export function FloatingChatWidget() {
                                 onClick={async () => {
                                   if (mediaAdapter.isNativeMediaSupported()) {
                                     try {
-                                      const picked = await mediaAdapter.captureOrPickSingleImage({
-                                        preferCamera: false,
-                                      });
+                                      const picked =
+                                        await mediaAdapter.captureOrPickSingleImage(
+                                          {
+                                            preferCamera: false,
+                                          },
+                                        );
                                       if (picked) handleFilesSelected([picked]);
                                     } catch (err) {
                                       setErrorBanner(
-                                        err?.message || "Không thể truy cập Camera hoặc Thư viện ảnh",
+                                        err?.message ||
+                                          "Không thể truy cập Camera hoặc Thư viện ảnh",
                                       );
                                     }
                                     return;

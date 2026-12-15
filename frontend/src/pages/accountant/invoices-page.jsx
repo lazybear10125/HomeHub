@@ -148,6 +148,22 @@ export function InvoicesPage({ residentMode = false }) {
     return result;
   };
 
+  const handleOpenPdf = async (inv) => {
+    setExporting(true);
+    try {
+      const blob = await financeApi.downloadInvoicePdf(inv.id);
+      await fileAdapter.openBlobFile({
+        blob,
+        fileName: `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.pdf`,
+        contentType: 'application/pdf',
+      });
+    } catch (err) {
+      toast.error(extractApiError(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleDownloadPdf = async (inv) => {
     setExporting(true);
     try {
@@ -725,6 +741,7 @@ export function InvoicesPage({ residentMode = false }) {
           invoice={previewInvoice}
           exporting={exporting}
           onPrint={() => window.print()}
+          onOpenPdf={() => handleOpenPdf(previewInvoice)}
           onDownloadPdf={() => handleDownloadPdf(previewInvoice)}
           onDownloadPng={() => handleDownloadPng(previewInvoice)}
           onShare={() => handleShareInvoice(previewInvoice)}

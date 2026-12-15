@@ -1,16 +1,19 @@
-import { Download, Image as ImageIcon, Printer, Share2 } from "lucide-react";
+import { Download, Eye, Image as ImageIcon, Printer, Share2 } from "lucide-react";
 import {
   buildPaymentQrUrl,
   formatCurrency,
   formatDate,
   formatDateTime,
   INVOICE_STATUS_META,
+  resolveMediaUrl,
 } from "../utils/formatters";
+import { isNativePlatform } from "../platform";
 import { Button, Badge } from "./ui";
 
 export function InvoicePrintPreview({
   invoice,
   onPrint,
+  onOpenPdf,
   onDownloadPdf,
   onDownloadPng,
   onShare,
@@ -18,6 +21,7 @@ export function InvoicePrintPreview({
 }) {
   if (!invoice) return null;
 
+  const isNative = isNativePlatform();
   const statusMeta = INVOICE_STATUS_META[invoice.status] || {
     label: invoice.status,
     variant: "neutral",
@@ -34,25 +38,28 @@ export function InvoicePrintPreview({
         )
       : null;
 
-  // console.log(
-  //   "🚀 ~ InvoicePrintPreview ~ invoice.buildingPhone:",
-  //   invoice.buildingPhone,
-  // );
-  // console.log(
-  //   "🚀 ~ InvoicePrintPreview ~ invoice.buildingAddress:",
-  //   invoice.buildingAddress,
-  // );
   return (
     <div className="space-y-4">
       <div className="print-hidden flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-ocean-border/15">
         <span className="text-xs text-ocean-text/65">
-          Khổ A4 chuẩn · Hỗ trợ in nhiều trang · Tên file: HOADON_
+          Khổ A4 chuẩn · Tên file: HOADON_
           {invoice.invoiceCode}_{invoice.apartmentCode}
         </span>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={onPrint}>
-            <Printer className="h-3.5 w-3.5" /> In hóa đơn (A4)
-          </Button>
+          {isNative && onOpenPdf ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={exporting}
+              onClick={onOpenPdf}
+            >
+              <Eye className="h-3.5 w-3.5" /> Xem PDF
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" onClick={onPrint}>
+              <Printer className="h-3.5 w-3.5" /> In hóa đơn (A4)
+            </Button>
+          )}
           <Button
             size="sm"
             variant="secondary"
@@ -86,7 +93,7 @@ export function InvoicePrintPreview({
           <div className="flex items-start gap-3">
             {invoice.buildingLogoUrl && (
               <img
-                src={invoice.buildingLogoUrl}
+                src={resolveMediaUrl(invoice.buildingLogoUrl)}
                 alt="Logo tòa nhà"
                 className="h-12 w-12 rounded-lg object-contain border border-ocean-border/15 bg-white shrink-0"
               />
@@ -104,7 +111,6 @@ export function InvoicePrintPreview({
                 <div className="text-xs text-ocean-text/70">
                   Hotline BQL: {invoice.buildingPhone}
                 </div>
-                // System.out.println("Hotline BQL: " + invoice.buildingPhone);
               )}
             </div>
           </div>
