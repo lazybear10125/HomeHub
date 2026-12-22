@@ -66,6 +66,7 @@ public class ResidencyVerificationService {
     public List<ResidencyDtos.ApartmentDirectoryItemDto> getApartmentDirectory() {
         return apartmentRepository.findAll().stream()
                 .filter(a -> a.getDeletedAt() == null)
+                .filter(a -> isResidentialApartment(a))
                 .sorted(Comparator.comparing(Apartment::getApartmentCode))
                 .map(a -> {
                     Building b = a.getBuilding() != null ? a.getBuilding() : a.getFloor().getBuilding();
@@ -97,6 +98,7 @@ public class ResidencyVerificationService {
             throw new BusinessException("Mã căn hộ " + apartment.getApartmentCode()
                     + " không thuộc tầng " + floorNumber + ". Vui lòng kiểm tra lại");
         }
+        requireResidentialApartment(apartment);
         return toLookupDto(apartment);
     }
 
@@ -116,7 +118,26 @@ public class ResidencyVerificationService {
                         buildingId, floorNumber, normalizedNumber)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy căn hộ số " + normalizedNumber + " tại tầng " + floorNumber + " của tòa nhà đã chọn"));
+        requireResidentialApartment(apartment);
         return toLookupDto(apartment);
+    }
+
+    private boolean isResidentialApartment(Apartment apartment) {
+        if (apartment == null || apartment.getFloorNumber() == null) {
+            return false;
+        }
+        FloorZoneType zone = apartment.getFloor() != null && apartment.getFloor().getZoneType() != null
+                ? apartment.getFloor().getZoneType()
+                : FloorZoneType.defaultZoneForFloor(apartment.getFloorNumber());
+        return zone.allowsResidentialApartments()
+                && apartment.getFloorNumber() >= FloorZoneType.MIN_RESIDENTIAL_FLOOR;
+    }
+
+    private void requireResidentialApartment(Apartment apartment) {
+        if (!isResidentialApartment(apartment)) {
+            throw new BusinessException("Tầng " + apartment.getFloorNumber()
+                    + " thuộc khu thương mại và giải trí (tầng 1–4), không áp dụng cho đăng ký căn hộ cư dân");
+        }
     }
 
     private ResidencyDtos.ApartmentLookupDto toLookupDto(Apartment apartment) {

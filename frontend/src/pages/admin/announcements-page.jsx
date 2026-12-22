@@ -3,7 +3,12 @@ import { Plus } from 'lucide-react';
 import { buildingApi, communicationApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { useDebounce } from '../../hooks/use-debounce';
-import { extractApiError, formatDateTime } from '../../utils/formatters';
+import {
+  ANNOUNCEMENT_TYPE_LABELS,
+  extractApiError,
+  formatDateTime,
+  ROLE_LABELS,
+} from '../../utils/formatters';
 import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 import { Modal } from '../../components/modal';
@@ -97,13 +102,23 @@ export function AnnouncementsPage() {
           onRetry={() => load(page)}
           columns={[
             { key: 'title', title: 'Tiêu đề', render: (a) => <span className="font-semibold text-ocean-text">{a.title}</span> },
-            { key: 'announcementType', title: 'Phân loại', render: (a) => <Badge variant="info">{a.announcementType}</Badge> },
+            {
+              key: 'announcementType',
+              title: 'Phân loại',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (a) => (
+                <Badge variant={a.announcementType === 'URGENT' ? 'danger' : 'info'}>
+                  {ANNOUNCEMENT_TYPE_LABELS[a.announcementType] || a.announcementType}
+                </Badge>
+              ),
+            },
             {
               key: 'targetType',
               title: 'Đối tượng nhận',
               render: (a) => {
                 if (a.targetApartmentCode) return `Căn hộ ${a.targetApartmentCode}`;
-                if (a.targetType === 'ROLE' && a.targetRole) return `Vai trò: ${a.targetRole}`;
+                if (a.targetType === 'ROLE' && a.targetRole) return `Vai trò: ${ROLE_LABELS[a.targetRole] || a.targetRole}`;
                 if (a.targetType === 'ALL_RESIDENTS') return 'Toàn bộ cư dân';
                 return a.targetType;
               },

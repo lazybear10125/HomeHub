@@ -175,20 +175,41 @@ export function VehiclesPage({ residentMode = false }) {
         </SearchFilterBar>
 
         <DataTable
+          compact
           data={vehicles}
           loading={loading}
           error={error}
           onRetry={() => load(page)}
           columns={[
-            { key: 'licensePlate', title: 'Biển số', render: (v) => <span className="font-semibold text-ocean-text">{v.licensePlate}</span> },
-            { key: 'vehicleType', title: 'Loại xe', render: (v) => VEHICLE_TYPE_LABELS[v.vehicleType] || v.vehicleType },
+            {
+              key: 'licensePlate',
+              title: 'Biển số',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (v) => <span className="font-semibold text-ocean-text">{v.licensePlate}</span>,
+            },
+            {
+              key: 'vehicleType',
+              title: 'Loại xe',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (v) => VEHICLE_TYPE_LABELS[v.vehicleType] || v.vehicleType,
+            },
             { key: 'brand', title: 'Hãng / Dòng xe', render: (v) => [v.brand, v.model].filter(Boolean).join(' ') || '—' },
-            { key: 'apartmentCode', title: 'Căn hộ' },
+            { key: 'apartmentCode', title: 'Căn hộ', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap' },
             { key: 'residentName', title: 'Chủ phương tiện' },
-            { key: 'registeredAt', title: 'Ngày đăng ký', render: (v) => formatDate(v.registeredAt) },
+            {
+              key: 'registeredAt',
+              title: 'Ngày đăng ký',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap text-xs',
+              render: (v) => formatDate(v.registeredAt),
+            },
             {
               key: 'status',
               title: 'Trạng thái',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (v) => (
                 <Badge variant={v.status === 'ACTIVE' ? 'success' : 'neutral'}>
                   {v.status === 'ACTIVE' ? 'Đang hoạt động' : 'Ngừng đăng ký'}
@@ -198,6 +219,8 @@ export function VehiclesPage({ residentMode = false }) {
             {
               key: 'actions',
               title: 'Thao tác',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (v) =>
                 v.status === 'ACTIVE' ? (
                   <div className="flex items-center gap-1">

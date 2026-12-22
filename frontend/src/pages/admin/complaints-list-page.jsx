@@ -101,18 +101,40 @@ export function ComplaintsListPage({ residentMode = false }) {
         </SearchFilterBar>
 
         <DataTable
+          compact
           data={items}
           loading={loading}
           error={error}
           onRetry={() => load(page)}
           columns={[
-            { key: 'code', title: 'Mã', render: (c) => <span className="font-semibold text-ocean-primary-strong">{c.code}</span> },
-            { key: 'title', title: 'Tiêu đề', render: (c) => <span className="font-medium text-ocean-text">{c.title}</span> },
-            { key: 'apartmentCode', title: 'Căn hộ' },
-            { key: 'categoryName', title: 'Danh mục' },
+            {
+              key: 'code',
+              title: 'Mã phản ánh',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (c) => (
+                <div>
+                  <div className="font-semibold text-ocean-primary-strong">{c.code}</div>
+                  <div className="text-[11px] text-ocean-text/55">{formatDateTime(c.createdAt)}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'title',
+              title: 'Tiêu đề & Danh mục',
+              render: (c) => (
+                <div className="min-w-[180px]">
+                  <div className="font-medium text-ocean-text">{c.title}</div>
+                  {c.categoryName && <div className="text-xs text-ocean-text/60">{c.categoryName}</div>}
+                </div>
+              ),
+            },
+            { key: 'apartmentCode', title: 'Căn hộ', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap' },
             {
               key: 'priority',
               title: 'Ưu tiên',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (c) => {
                 const m = PRIORITY_META[c.priority] || { label: c.priority, variant: 'neutral' };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
@@ -121,20 +143,29 @@ export function ComplaintsListPage({ residentMode = false }) {
             {
               key: 'status',
               title: 'Trạng thái',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (c) => {
                 const m = COMPLAINT_STATUS_META[c.status] || { label: c.status, variant: 'neutral' };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
               },
             },
-            { key: 'currentTechnicianName', title: 'Kỹ thuật viên', render: (c) => c.currentTechnicianName || '—' },
-            { key: 'createdAt', title: 'Ngày gửi', render: (c) => formatDateTime(c.createdAt) },
+            {
+              key: 'currentTechnicianName',
+              title: 'Kỹ thuật viên',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap text-xs',
+              render: (c) => c.currentTechnicianName || '—',
+            },
             {
               key: 'actions',
               title: 'Chi tiết',
+              className: 'text-right whitespace-nowrap',
+              tdClassName: 'text-right whitespace-nowrap',
               render: (c) => (
                 <Link to={`${basePath}/${c.id}`}>
-                  <Button size="sm" variant="secondary">
-                    <Eye className="h-3.5 w-3.5" /> Xem
+                  <Button size="sm" variant="secondary" className="!px-2 !gap-1">
+                    <Eye className="h-3.5 w-3.5 shrink-0" /> Xem
                   </Button>
                 </Link>
               ),

@@ -80,6 +80,10 @@ public class Complaint {
     @Column(name = "client_request_id", length = 64)
     private String clientRequestId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hvac_equipment_id")
+    private HvacEquipment hvacEquipment;
+
     @Column(name = "due_date")
     private LocalDateTime dueDate;
 

@@ -36,6 +36,8 @@ public final class ComplaintDtos {
 
         private ComplaintPriority priority;
 
+        private Long hvacEquipmentId;
+
         private List<AttachmentInput> attachments;
     }
 
@@ -241,6 +243,9 @@ public final class ComplaintDtos {
         private LocalDateTime updatedAt;
         private Long currentTechnicianId;
         private String currentTechnicianName;
+        private Long hvacEquipmentId;
+        private String hvacEquipmentCode;
+        private String hvacEquipmentName;
         private List<AttachmentDto> attachments;
         private List<AssignmentDto> assignments;
         private List<CommentDto> comments;

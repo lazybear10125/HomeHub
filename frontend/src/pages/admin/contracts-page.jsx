@@ -461,55 +461,65 @@ export function ContractsPage({ residentMode = false }) {
               e.preventDefault();
               loadData(0);
             }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end"
           >
-            <Input
-              label="Tìm kiếm"
-              placeholder="Mã HĐ, mã căn, người ký..."
-              value={filters.keyword}
-              onChange={(e) => setFilters({ ...filters, keyword: e.target.value })}
-            />
-            <Select
-              label="Căn hộ"
-              value={filters.apartmentId}
-              onChange={(e) => setFilters({ ...filters, apartmentId: e.target.value })}
-            >
-              <option value="">Tất cả căn hộ</option>
-              {apartments.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.apartmentCode}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label="Loại hợp đồng"
-              value={filters.contractType}
-              onChange={(e) => setFilters({ ...filters, contractType: e.target.value })}
-            >
-              <option value="">Tất cả loại</option>
-              {Object.entries(CONTRACT_TYPE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </Select>
-            <Select
-              label="Trạng thái"
-              value={filters.status}
-              onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-            >
-              <option value="">Tất cả trạng thái</option>
-              {Object.entries(CONTRACT_STATUS_META).map(([k, m]) => (
-                <option key={k} value={k}>{m.label}</option>
-              ))}
-            </Select>
-            <Input
-              label="Bắt đầu từ"
-              type="date"
-              value={filters.startFrom}
-              onChange={(e) => setFilters({ ...filters, startFrom: e.target.value })}
-            />
-            <div className="flex gap-2">
-              <Button type="submit" className="w-full">
-                <Search className="h-4 w-4" /> Lọc
+            <div className="lg:col-span-3">
+              <Input
+                label="Tìm kiếm"
+                placeholder="Mã HĐ, mã căn, người ký..."
+                value={filters.keyword}
+                onChange={(e) => setFilters({ ...filters, keyword: e.target.value })}
+              />
+            </div>
+            <div className="lg:col-span-2">
+              <Select
+                label="Căn hộ"
+                value={filters.apartmentId}
+                onChange={(e) => setFilters({ ...filters, apartmentId: e.target.value })}
+              >
+                <option value="">Tất cả căn hộ</option>
+                {apartments.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.apartmentCode}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="lg:col-span-2">
+              <Select
+                label="Loại hợp đồng"
+                value={filters.contractType}
+                onChange={(e) => setFilters({ ...filters, contractType: e.target.value })}
+              >
+                <option value="">Tất cả loại</option>
+                {Object.entries(CONTRACT_TYPE_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="lg:col-span-2">
+              <Select
+                label="Trạng thái"
+                value={filters.status}
+                onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+              >
+                <option value="">Tất cả trạng thái</option>
+                {Object.entries(CONTRACT_STATUS_META).map(([k, m]) => (
+                  <option key={k} value={k}>{m.label}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="lg:col-span-2">
+              <Input
+                label="Bắt đầu từ"
+                type="date"
+                value={filters.startFrom}
+                onChange={(e) => setFilters({ ...filters, startFrom: e.target.value })}
+              />
+            </div>
+            <div className="flex gap-2 lg:col-span-1">
+              <Button type="submit" className="w-full !px-3">
+                <Search className="h-4 w-4 shrink-0" /> Lọc
               </Button>
             </div>
           </form>
@@ -518,32 +528,46 @@ export function ContractsPage({ residentMode = false }) {
 
       <Card>
         <DataTable
+          compact
           data={contracts}
           loading={loading}
           error={error}
           onRetry={() => loadData(page)}
           emptyTitle="Chưa có hợp đồng nào"
           columns={[
-            { key: 'contractCode', title: 'Mã hợp đồng', render: (c) => <strong>{c.contractCode}</strong> },
-            { key: 'apartmentCode', title: 'Căn hộ', render: (c) => <Badge variant="info">{c.apartmentCode}</Badge> },
-            { key: 'contractType', title: 'Loại', render: (c) => CONTRACT_TYPE_LABELS[c.contractType] || c.contractType },
+            {
+              key: 'contractCode',
+              title: 'Hợp đồng',
+              render: (c) => (
+                <div className="min-w-0 max-w-[185px]">
+                  <div className="flex items-center gap-1">
+                    <strong className="whitespace-nowrap text-xs text-ocean-text">{c.contractCode}</strong>
+                    <Badge variant="info">{c.apartmentCode}</Badge>
+                  </div>
+                  <div className="text-xs text-ocean-text/60 truncate mt-0.5">
+                    {CONTRACT_TYPE_LABELS[c.contractType] || c.contractType}
+                  </div>
+                </div>
+              ),
+            },
             {
               key: 'signerName',
               title: 'Người ký',
               render: (c) => (
-                <div>
-                  <div className="font-medium text-ocean-text">{c.signerName}</div>
-                  <div className="text-xs text-ocean-text/60">{SIGNER_ROLE_LABELS[c.signerRole] || c.signerRole}</div>
+                <div className="min-w-0 max-w-[120px]">
+                  <div className="font-medium text-ocean-text truncate" title={c.signerName}>{c.signerName}</div>
+                  <div className="text-xs text-ocean-text/60 truncate">{SIGNER_ROLE_LABELS[c.signerRole] || c.signerRole}</div>
                 </div>
               ),
             },
             {
               key: 'term',
               title: 'Thời hạn',
+              tdClassName: 'whitespace-nowrap',
               render: (c) => (
                 <div className="text-xs">
-                  <div>Bắt đầu: {formatDate(c.startDate)}</div>
-                  <div>Kết thúc: {c.endDate ? formatDate(c.endDate) : 'Không thời hạn'}</div>
+                  <div>BĐ: {formatDate(c.startDate)}</div>
+                  <div>KT: {c.endDate ? formatDate(c.endDate) : 'Không thời hạn'}</div>
                 </div>
               ),
             },
@@ -553,25 +577,35 @@ export function ContractsPage({ residentMode = false }) {
               render: (c) => {
                 const meta = CONTRACT_STATUS_META[c.status] || { label: c.status, variant: 'neutral' };
                 return (
-                  <div className="flex flex-wrap gap-1.5 items-center">
+                  <div className="flex flex-wrap gap-1 items-center max-w-[150px]">
                     <Badge variant={meta.variant}>{meta.label}</Badge>
                     {renderWarningBadge(c)}
                   </div>
                 );
               },
             },
-            { key: 'verifiedByName', title: 'Người xác minh', render: (c) => c.verifiedByName || '—' },
+            {
+              key: 'verifiedByName',
+              title: 'Người xác minh',
+              render: (c) => (
+                <span className="block max-w-[100px] truncate text-xs" title={c.verifiedByName || ''}>
+                  {c.verifiedByName || '—'}
+                </span>
+              ),
+            },
             {
               key: 'actions',
               title: 'Thao tác',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (c) => (
-                <div className="flex flex-wrap gap-1.5">
-                  <Button size="sm" variant="secondary" onClick={() => openDetail(c.id)}>
-                    <Eye className="h-3.5 w-3.5" /> Chi tiết
+                <div className="flex items-center gap-1">
+                  <Button size="sm" variant="secondary" className="!px-2 !gap-1" onClick={() => openDetail(c.id)}>
+                    <Eye className="h-3.5 w-3.5 shrink-0" /> Chi tiết
                   </Button>
                   {canManage && ['DRAFT', 'PENDING', 'NEED_MORE_INFO', 'REJECTED'].includes(c.status) && (
-                    <Button size="sm" variant="ghost" onClick={() => openEditModal(c)}>
-                      <Edit2 className="h-3.5 w-3.5" />
+                    <Button size="sm" variant="secondary" className="!px-2 !gap-1" onClick={() => openEditModal(c)}>
+                      <Edit2 className="h-3.5 w-3.5 shrink-0" /> Sửa
                     </Button>
                   )}
                 </div>

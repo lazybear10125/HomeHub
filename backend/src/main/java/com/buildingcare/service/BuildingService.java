@@ -5,6 +5,7 @@ import com.buildingcare.dto.building.BuildingDtos;
 import com.buildingcare.dto.residency.ResidencyDtos;
 import com.buildingcare.entity.*;
 import com.buildingcare.entity.enums.ApartmentStatus;
+import com.buildingcare.entity.enums.FloorZoneType;
 import com.buildingcare.entity.enums.OwnershipType;
 import com.buildingcare.entity.enums.RelationshipType;
 import com.buildingcare.entity.enums.ResidencyRequestStatus;
@@ -142,11 +143,13 @@ public class BuildingService {
         if (floorRepository.existsByBuildingIdAndFloorNumber(building.getId(), req.getFloorNumber())) {
             throw new ConflictException("Tầng " + req.getFloorNumber() + " đã tồn tại trong " + building.getName());
         }
+        FloorZoneType zoneType = resolveAndValidateFloorZone(req.getFloorNumber(), req.getZoneType());
         Floor floor = Floor.builder()
                 .building(building)
                 .floorNumber(req.getFloorNumber())
                 .name(req.getName().trim())
                 .description(req.getDescription())
+                .zoneType(zoneType)
                 .status(req.getStatus() != null && !req.getStatus().isBlank() ? req.getStatus().trim() : "ACTIVE")
                 .build();
         floor = floorRepository.save(floor);
@@ -167,13 +170,19 @@ public class BuildingService {
         if (changedLocation && floorRepository.existsByBuildingIdAndFloorNumber(building.getId(), req.getFloorNumber())) {
             throw new ConflictException("Tầng " + req.getFloorNumber() + " đã tồn tại trong " + building.getName());
         }
-        if (changedLocation && apartmentRepository.countByFloorIdAndDeletedAtIsNull(id) > 0) {
+        FloorZoneType zoneType = resolveAndValidateFloorZone(req.getFloorNumber(), req.getZoneType());
+        long aptCount = apartmentRepository.countByFloorIdAndDeletedAtIsNull(id);
+        if (changedLocation && aptCount > 0) {
             throw new BusinessException("Không thể thay đổi tòa nhà hoặc số tầng khi tầng đã có căn hộ");
+        }
+        if (!zoneType.allowsResidentialApartments() && aptCount > 0) {
+            throw new BusinessException("Không thể chuyển tầng đang có căn hộ cư dân sang khu thương mại");
         }
         floor.setBuilding(building);
         floor.setFloorNumber(req.getFloorNumber());
         floor.setName(req.getName().trim());
         floor.setDescription(req.getDescription());
+        floor.setZoneType(zoneType);
         if (req.getStatus() != null && !req.getStatus().isBlank()) {
             floor.setStatus(req.getStatus().trim());
         }
@@ -729,9 +738,33 @@ public class BuildingService {
                             .build()));
         }
 
+        FloorZoneType effectiveZone = floor.getZoneType() != null
+                ? floor.getZoneType()
+                : FloorZoneType.defaultZoneForFloor(floorNumber);
+        if (!effectiveZone.allowsResidentialApartments() || floorNumber < FloorZoneType.MIN_RESIDENTIAL_FLOOR) {
+            throw new BusinessException("Tầng " + floorNumber
+                    + " thuộc khu thương mại và giải trí (tầng 1–4), không thể tạo căn hộ cư dân. Chỉ được tạo căn hộ từ tầng "
+                    + FloorZoneType.MIN_RESIDENTIAL_FLOOR + " trở lên.");
+        }
+
         String normalizedNumber = normalizeApartmentNumber(req.getApartmentNumber());
         String generatedCode = generateApartmentCode(building.getCode(), floorNumber, normalizedNumber);
         return new ResolvedApartmentLocation(building, floor, floorNumber, normalizedNumber, generatedCode);
+    }
+
+    private FloorZoneType resolveAndValidateFloorZone(int floorNumber, FloorZoneType requestedZone) {
+        FloorZoneType expectedZone = FloorZoneType.defaultZoneForFloor(floorNumber);
+        if (requestedZone == null) {
+            return expectedZone;
+        }
+        if (requestedZone != expectedZone) {
+            if (floorNumber < FloorZoneType.MIN_RESIDENTIAL_FLOOR) {
+                throw new BusinessException("Tầng 1 đến tầng 4 thuộc khu thương mại và giải trí (COMMERCIAL), không thể đặt là khu căn hộ cư dân");
+            }
+            throw new BusinessException("Từ tầng " + FloorZoneType.MIN_RESIDENTIAL_FLOOR
+                    + " trở lên thuộc khu căn hộ cư dân (RESIDENTIAL), không thể đặt là khu thương mại");
+        }
+        return expectedZone;
     }
 
     public static String normalizeApartmentNumber(String rawNumber) {
@@ -774,6 +807,7 @@ public class BuildingService {
     private BuildingDtos.BuildingResponse toBuildingDto(Building b) {
         List<Floor> floors = floorRepository.findByBuildingIdOrderByFloorNumberAsc(b.getId());
         long aptCount = floors.stream()
+                .filter(f -> FloorZoneType.defaultZoneForFloor(f.getFloorNumber()).allowsResidentialApartments())
                 .mapToLong(f -> apartmentRepository.countByFloorIdAndDeletedAtIsNull(f.getId()))
                 .sum();
         return BuildingDtos.BuildingResponse.builder()
@@ -790,6 +824,10 @@ public class BuildingService {
 
     private BuildingDtos.FloorResponse toFloorDto(Floor floor) {
         Building b = floor.getBuilding();
+        FloorZoneType zoneType = FloorZoneType.defaultZoneForFloor(floor.getFloorNumber());
+        long aptCount = zoneType.allowsResidentialApartments()
+                ? apartmentRepository.countByFloorIdAndDeletedAtIsNull(floor.getId())
+                : 0L;
         return BuildingDtos.FloorResponse.builder()
                 .id(floor.getId())
                 .buildingId(b != null ? b.getId() : null)
@@ -798,8 +836,10 @@ public class BuildingService {
                 .floorNumber(floor.getFloorNumber())
                 .name(floor.getName())
                 .description(floor.getDescription())
+                .zoneType(zoneType)
+                .zoneLabel(zoneType.getLabel())
                 .status(floor.getStatus())
-                .apartmentCount(apartmentRepository.countByFloorIdAndDeletedAtIsNull(floor.getId()))
+                .apartmentCount(aptCount)
                 .build();
     }
 

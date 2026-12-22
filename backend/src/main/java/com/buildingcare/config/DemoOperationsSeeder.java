@@ -77,22 +77,22 @@ public class DemoOperationsSeeder {
     }
 
     private void seedDemoContracts(Map<String, Apartment> aptMap, List<Resident> residents, User admin, User manager) {
-        Resident r1 = residents.get(0);   // Nguyễn Văn An (resident1): A0101, A0501, A0805
-        Resident r2 = residents.get(1);   // Trần Thị Bình: A0201 tenant
-        Resident r3 = residents.get(2);   // Lê Minh Cường: A0202
+        Resident r1 = residents.get(0);   // Nguyễn Văn An (resident1): A1301, A0501, A0805
+        Resident r2 = residents.get(1);   // Trần Thị Bình: A1401 tenant
+        Resident r3 = residents.get(2);   // Lê Minh Cường: A1402
         Resident r7 = residents.get(6);   // Hoàng Quốc Hải: A0702
-        Resident r8 = residents.get(7);   // Bùi Phương Hoa: A0403
+        Resident r8 = residents.get(7);   // Bùi Phương Hoa: A1603
         Resident r12 = residents.get(11); // Lý Hồng Nhung: A0805 tenant
-        Resident r13 = residents.get(12); // Phan Thanh Phong: A0404
+        Resident r13 = residents.get(12); // Phan Thanh Phong: A1604
         Resident r19 = residents.get(18); // Nguyễn Hữu Vinh: A1102 pending
         Resident r21 = residents.get(20); // Kiều Anh Vũ: A1204 need more info
         Resident r23 = residents.get(22); // Đào Nhật Hoàng: A0901 tenant
 
         LocalDate today = LocalDate.now();
-        ensureContract("HD-DEMO-A0101-MB", ContractType.SALE, aptMap.get("A0101"), r1, ContractSignerRole.BUYER,
+        ensureContract("HD-DEMO-A0101-MB", ContractType.SALE, aptMap.get("A1301"), r1, ContractSignerRole.BUYER,
                 today.minusMonths(18), today.minusMonths(18), null, new BigDecimal("2650000000"),
                 ContractStatus.ACTIVE, true, new BigDecimal("100.00"),
-                "[DEMO] Hợp đồng mua bán căn hộ A0101 (tài liệu minh họa)", null, null, admin, manager);
+                "[DEMO] Hợp đồng mua bán căn hộ A1301 (tài liệu minh họa)", null, null, admin, manager);
 
         ensureContract("HD-DEMO-A0501-MB", ContractType.SALE, aptMap.get("A0501"), r1, ContractSignerRole.BUYER,
                 today.minusMonths(10), today.minusMonths(10), null, new BigDecimal("1980000000"),
@@ -109,20 +109,20 @@ public class DemoOperationsSeeder {
                 ContractStatus.ACTIVE, true, null,
                 "[DEMO] Hợp đồng thuê căn hộ A0805 thời hạn 12 tháng (chủ hộ Nguyễn Văn An cho thuê)", null, null, manager, manager);
 
-        ensureContract("HD-DEMO-A0201-TH", ContractType.RENT, aptMap.get("A0201"), r2, ContractSignerRole.TENANT,
+        ensureContract("HD-DEMO-A0201-TH", ContractType.RENT, aptMap.get("A1401"), r2, ContractSignerRole.TENANT,
                 today.minusMonths(3), today.minusMonths(3), today.plusMonths(9), new BigDecimal("14000000"),
                 ContractStatus.ACTIVE, true, null,
-                "[DEMO] Hợp đồng thuê căn hộ A0201 thời hạn 12 tháng", null, null, manager, manager);
+                "[DEMO] Hợp đồng thuê căn hộ A1401 thời hạn 12 tháng", null, null, manager, manager);
 
         ensureContract("HD-DEMO-A0702-TH", ContractType.RENT, aptMap.get("A0702"), r7, ContractSignerRole.TENANT,
                 today.minusMonths(11).minusDays(12), today.minusMonths(11).minusDays(12), today.plusDays(18), new BigDecimal("13500000"),
                 ContractStatus.ACTIVE, true, null,
                 "[DEMO] Hợp đồng thuê A0702 sắp hết hạn trong 18 ngày (cần nhắc gia hạn)", null, null, manager, manager);
 
-        ensureContract("HD-DEMO-A0403-TH", ContractType.RENT, aptMap.get("A0403"), r8, ContractSignerRole.TENANT,
+        ensureContract("HD-DEMO-A0403-TH", ContractType.RENT, aptMap.get("A1603"), r8, ContractSignerRole.TENANT,
                 today.minusMonths(11).minusDays(5), today.minusMonths(11).minusDays(5), today.plusDays(25), new BigDecimal("13000000"),
                 ContractStatus.ACTIVE, true, null,
-                "[DEMO] Hợp đồng thuê A0403 sắp đến hạn gia hạn (còn 25 ngày)", null, null, manager, manager);
+                "[DEMO] Hợp đồng thuê A1603 sắp đến hạn gia hạn (còn 25 ngày)", null, null, manager, manager);
 
         ensureContract("HD-DEMO-A0901-TH", ContractType.RENT, aptMap.get("A0901"), r23, ContractSignerRole.TENANT,
                 today.minusMonths(2), today.minusMonths(2), today.plusMonths(10), new BigDecimal("12500000"),
@@ -139,12 +139,12 @@ public class DemoOperationsSeeder {
                 ContractStatus.NEED_MORE_INFO, true, null,
                 "[DEMO] Thiếu phụ lục xác nhận bàn giao tài sản", "Vui lòng bổ sung trang chữ ký phụ lục bàn giao.", null, manager, manager);
 
-        ensureContract("HD-DEMO-A0404-EX", ContractType.RENT, aptMap.get("A0404"), r13, ContractSignerRole.REPRESENTATIVE,
+        ensureContract("HD-DEMO-A0404-EX", ContractType.RENT, aptMap.get("A1604"), r13, ContractSignerRole.REPRESENTATIVE,
                 today.minusMonths(13), today.minusMonths(13), today.minusMonths(1), new BigDecimal("12000000"),
                 ContractStatus.EXPIRED, false, null,
                 "[DEMO] Hợp đồng cũ đã hết hiệu lực", null, null, manager, manager);
 
-        ensureContract("HD-DEMO-A0202-SV", ContractType.OTHER, aptMap.get("A0202"), r3, ContractSignerRole.BUYER,
+        ensureContract("HD-DEMO-A0202-SV", ContractType.OTHER, aptMap.get("A1402"), r3, ContractSignerRole.BUYER,
                 today.minusDays(1), today.plusDays(1), today.plusYears(1), new BigDecimal("1500000"),
                 ContractStatus.DRAFT, false, null,
                 "[DEMO] Bản nháp thỏa thuận sử dụng gói tiện ích nội khu", null, null, admin, null);
@@ -417,9 +417,9 @@ public class DemoOperationsSeeder {
         );
 
         String elecSampleImg = fileStorageService.ensurePublicDemoImage(
-                "demo-meter-elec.png", createMeterSamplePng("A0101 kWh", "01428"));
+                "demo-meter-elec.png", createMeterSamplePng("A1301 kWh", "01428"));
         String waterSampleImg = fileStorageService.ensurePublicDemoImage(
-                "demo-meter-water.png", createMeterSamplePng("A0101 m3", "00086"));
+                "demo-meter-water.png", createMeterSamplePng("A1301 m3", "00086"));
 
         List<Apartment> allApartments = new ArrayList<>(aptMap.values());
         YearMonth[] months = {currentYm.minusMonths(2), currentYm.minusMonths(1), currentYm};
@@ -585,11 +585,11 @@ public class DemoOperationsSeeder {
                     .currentIndex(currIdx)
                     .consumption(consumption)
                     .status(UtilityReadingStatus.BILLED)
-                    .meterImageUrl("A0101".equals(apt.getApartmentCode()) ? sampleImgUrl : null)
-                    .aiDetectedIndex("A0101".equals(apt.getApartmentCode()) ? currIdx : null)
-                    .aiDetectedUtilityType("A0101".equals(apt.getApartmentCode()) ? type : null)
-                    .aiConfidence("A0101".equals(apt.getApartmentCode()) ? new BigDecimal("0.9650") : null)
-                    .aiMethod("A0101".equals(apt.getApartmentCode()) ? "DEMO_SEED" : null)
+                    .meterImageUrl("A1301".equals(apt.getApartmentCode()) ? sampleImgUrl : null)
+                    .aiDetectedIndex("A1301".equals(apt.getApartmentCode()) ? currIdx : null)
+                    .aiDetectedUtilityType("A1301".equals(apt.getApartmentCode()) ? type : null)
+                    .aiConfidence("A1301".equals(apt.getApartmentCode()) ? new BigDecimal("0.9650") : null)
+                    .aiMethod("A1301".equals(apt.getApartmentCode()) ? "DEMO_SEED" : null)
                     .aiImageQuality("CLEAR")
                     .recordedBy(tech1)
                     .recordedAt(ym.atDay(26).atTime(10, 0))
@@ -649,7 +649,7 @@ public class DemoOperationsSeeder {
                     .assignedTechnician(tech1)
                     .note("[DEMO] Cần kiểm tra rò rỉ trước khi xác nhận")
                     .build());
-        } else if (aIdx % 3 == 1 || "A0101".equals(apt.getApartmentCode())) {
+        } else if (aIdx % 3 == 1 || "A1301".equals(apt.getApartmentCode())) {
             readingRepository.save(UtilityMeterReading.builder()
                     .apartment(apt)
                     .period(period)
@@ -706,7 +706,7 @@ public class DemoOperationsSeeder {
             return;
         }
         String waterImg = fileStorageService.ensurePublicDemoImage("demo-complaint-water.png",
-                createComplaintSamplePng("DEMO: Van khoa nuoc A0101", new Color(14, 116, 144)));
+                createComplaintSamplePng("DEMO: Van khoa nuoc A1301", new Color(14, 116, 144)));
         String elvImg = fileStorageService.ensurePublicDemoImage("demo-complaint-elevator.png",
                 createComplaintSamplePng("DEMO: Thang may so 2 - T8", new Color(217, 119, 6)));
         String beforeImg = fileStorageService.ensurePublicDemoImage("demo-complaint-before.png",

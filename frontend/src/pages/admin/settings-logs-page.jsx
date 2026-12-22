@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { usersApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { useDebounce } from '../../hooks/use-debounce';
-import { extractApiError, formatDateTime } from '../../utils/formatters';
+import {
+  ACTIVITY_ACTION_LABELS,
+  ACTIVITY_ENTITY_LABELS,
+  extractApiError,
+  formatDateTime,
+} from '../../utils/formatters';
 import { Button, Card, Input, Select } from '../../components/ui';
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 
@@ -35,7 +40,7 @@ export function SettingsLogsPage() {
           from: fromDate || undefined,
           to: toDate || undefined,
           page: targetPage,
-          size: 15,
+          size: 8,
         }),
       ]);
       setSettings(sList || []);
@@ -77,20 +82,20 @@ export function SettingsLogsPage() {
       </div>
 
       <Card title="Cấu hình chung">
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {settings.map((s) => (
-            <div key={s.settingKey} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center border-b border-ocean-border/10 pb-3 last:border-0">
-              <div className="md:col-span-4">
-                <div className="text-sm font-semibold text-ocean-text">{s.settingKey}</div>
+            <div key={s.settingKey} className="rounded-lg border border-ocean-border/10 bg-ocean-surface/35 p-3 space-y-2">
+              <div>
+                <div className="text-xs font-semibold text-ocean-text font-mono">{s.settingKey}</div>
                 <div className="text-xs text-ocean-text/65">{s.description}</div>
               </div>
-              <div className="md:col-span-6">
-                <Input
-                  value={edits[s.settingKey] ?? ''}
-                  onChange={(e) => setEdits({ ...edits, [s.settingKey]: e.target.value })}
-                />
-              </div>
-              <div className="md:col-span-2 flex justify-end">
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <Input
+                    value={edits[s.settingKey] ?? ''}
+                    onChange={(e) => setEdits({ ...edits, [s.settingKey]: e.target.value })}
+                  />
+                </div>
                 <Button size="sm" onClick={() => handleSaveSetting(s.settingKey)}>Lưu</Button>
               </div>
             </div>
@@ -118,16 +123,32 @@ export function SettingsLogsPage() {
         </SearchFilterBar>
 
         <DataTable
+          compact
           data={logs}
           loading={loading}
           error={error}
           onRetry={() => load(page)}
           columns={[
-            { key: 'createdAt', title: 'Thời gian', render: (l) => formatDateTime(l.createdAt) },
-            { key: 'username', title: 'Tài khoản', render: (l) => l.username || '—' },
-            { key: 'action', title: 'Hành động', render: (l) => <span className="font-semibold">{l.action}</span> },
-            { key: 'entityType', title: 'Đối tượng', render: (l) => l.entityType || '—' },
-            { key: 'ipAddress', title: 'IP', render: (l) => l.ipAddress || '—' },
+            { key: 'createdAt', title: 'Thời gian', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (l) => formatDateTime(l.createdAt) },
+            { key: 'username', title: 'Tài khoản', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (l) => l.username || '—' },
+            {
+              key: 'action',
+              title: 'Hành động',
+              tdClassName: 'whitespace-nowrap',
+              render: (l) => (
+                <span className="font-semibold" title={l.action}>
+                  {ACTIVITY_ACTION_LABELS[l.action] || l.action}
+                </span>
+              ),
+            },
+            {
+              key: 'entityType',
+              title: 'Đối tượng',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (l) => (l.entityType ? ACTIVITY_ENTITY_LABELS[l.entityType] || l.entityType : '—'),
+            },
+            { key: 'ipAddress', title: 'IP', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (l) => l.ipAddress || '—' },
             { key: 'details', title: 'Chi tiết' },
           ]}
         />

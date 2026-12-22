@@ -14,7 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { dashboardApi } from '../../services/endpoints';
-import { extractApiError, formatCurrency } from '../../utils/formatters';
+import { extractApiError, formatCompactVnd, formatCurrency } from '../../utils/formatters';
 import { Card, ErrorState, LoadingState, StatCard } from '../../components/ui';
 import { DataTable } from '../../components/data-table';
 
@@ -53,6 +53,21 @@ export function AdminDashboardPage() {
         <p className="text-sm text-ocean-text/65 mt-1">Tổng quan vận hành tòa nhà, phản ánh cư dân và tài chính</p>
       </div>
 
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card className="p-4 border-l-4 border-l-emerald-500">
+          <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Khu căn hộ cư dân (Từ tầng 5 trở lên)</div>
+          <div className="text-sm text-ocean-text mt-1">
+            <strong>{data.residentialFloorsCount ?? 0}</strong> tầng cư dân · <strong>{data.totalApartments}</strong> căn hộ · <strong>{data.totalResidents}</strong> cư dân
+          </div>
+        </Card>
+        <Card className="p-4 border-l-4 border-l-amber-500">
+          <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">Khu thương mại & giải trí (Tầng 1–4)</div>
+          <div className="text-sm text-ocean-text mt-1">
+            <strong>{data.commercialFloorsCount ?? 0}</strong> tầng thương mại · Mô phỏng Smart HVAC AI: <strong>{data.hvacZoneLabel || 'Tầng 3 – Khu thương mại và giải trí'}</strong>
+          </div>
+        </Card>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Tổng căn hộ"
@@ -83,14 +98,14 @@ export function AdminDashboardPage() {
           {data.monthlyRevenue?.length ? (
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.monthlyRevenue}>
+                <BarChart data={data.monthlyRevenue} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#d4f3f8" />
                   <XAxis dataKey="period" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
+                  <YAxis width={64} tick={{ fontSize: 12 }} tickFormatter={formatCompactVnd} />
                   <Tooltip formatter={(v) => formatCurrency(v)} />
                   <Legend />
-                  <Bar dataKey="billedAmount" name="Tổng hóa đơn" fill="#0891b2" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="collectedAmount" name="Đã thu" fill="#007d9c" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="billedAmount" name="Tổng hóa đơn" fill="#0891b2" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                  <Bar dataKey="collectedAmount" name="Đã thu" fill="#007d9c" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -105,12 +120,16 @@ export function AdminDashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={data.complaintsByCategory}
+                    data={data.complaintsByCategory.map((item) => ({
+                      ...item,
+                      count: Number(item.count) || 0,
+                    }))}
                     dataKey="count"
                     nameKey="categoryName"
                     cx="50%"
-                    cy="50%"
-                    outerRadius={95}
+                    cy="48%"
+                    outerRadius={74}
+                    isAnimationActive={false}
                     label
                   >
                     {data.complaintsByCategory.map((_, i) => (

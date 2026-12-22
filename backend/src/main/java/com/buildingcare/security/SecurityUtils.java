@@ -21,6 +21,14 @@ public final class SecurityUtils {
         return getCurrentUser().getId();
     }
 
+    public static String getCurrentUsernameOrSystem() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof CustomUserDetails userDetails) {
+            return userDetails.getUsername();
+        }
+        return "SYSTEM";
+    }
+
     public static boolean hasRole(RoleCode roleCode) {
         return getCurrentUser().getRoles().contains(roleCode);
     }

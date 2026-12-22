@@ -6,7 +6,7 @@ import { useDebounce } from '../../hooks/use-debounce';
 import { fileAdapter } from '../../platform';
 import { extractApiError, formatCurrency } from '../../utils/formatters';
 import { Badge, Button, Card, ErrorState, Input, LoadingState, Select, StatCard } from '../../components/ui';
-import { DataTable } from '../../components/data-table';
+import { DataTable, paginateItems, Pagination, SearchFilterBar } from '../../components/data-table';
 
 const CATEGORY_LABELS = {
   MANAGEMENT: 'Phí quản lý',
@@ -23,6 +23,11 @@ export function ReportsPage() {
   const [year, setYear] = useState('');
   const [month, setMonth] = useState('');
   const debouncedYear = useDebounce(year, 350);
+  const [periodPage, setPeriodPage] = useState(0);
+  const [categoryPage, setCategoryPage] = useState(0);
+  const [debtPage, setDebtPage] = useState(0);
+  const [debtKeyword, setDebtKeyword] = useState('');
+  const [debtFilter, setDebtFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -44,6 +49,9 @@ export function ReportsPage() {
   };
 
   useEffect(() => {
+    setPeriodPage(0);
+    setCategoryPage(0);
+    setDebtPage(0);
     load();
   }, [debouncedYear, month]);
 
@@ -93,6 +101,20 @@ export function ReportsPage() {
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!data) return null;
 
+  const pagedPeriods = paginateItems(data.monthlyRevenue || [], periodPage, 6);
+  const pagedCategories = paginateItems(data.feeCategoryBreakdown || [], categoryPage, 6);
+
+  const normalizedDebtKw = debtKeyword.trim().toLowerCase();
+  const filteredDebts = (data.apartmentDebts || []).filter((d) => {
+    if (normalizedDebtKw && !String(d.apartmentCode || '').toLowerCase().includes(normalizedDebtKw)) {
+      return false;
+    }
+    if (debtFilter === 'DEBT' && Number(d.remainingDebt) <= 0) return false;
+    if (debtFilter === 'OVERDUE' && !(Number(d.overdueCount) > 0)) return false;
+    return true;
+  });
+  const pagedDebts = paginateItems(filteredDebts, debtPage, 8);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -109,15 +131,16 @@ export function ReportsPage() {
               <option key={m} value={m}>Tháng {m}</option>
             ))}
           </Select>
-          <Input
-            type="number"
-            placeholder="Năm (tất cả)"
-            min={2020}
-            max={2100}
-            value={year}
-            onChange={(e) => setYear(e.target.value)}
-            className="w-36"
-          />
+          <div className="w-44">
+            <Input
+              type="number"
+              placeholder="Năm (tất cả)"
+              min={2020}
+              max={2100}
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+            />
+          </div>
           <Button variant="secondary" onClick={handleExportCsv}>
             <Download className="h-4 w-4" /> Xuất CSV
           </Button>
@@ -137,45 +160,86 @@ export function ReportsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card title="Bảng tổng hợp theo kỳ">
           <DataTable
+            compact
             rowKey="period"
-            data={data.monthlyRevenue || []}
+            data={pagedPeriods.items}
             columns={[
-              { key: 'period', title: 'Kỳ thanh toán', render: (r) => <strong>{r.period}</strong> },
-              { key: 'billedAmount', title: 'Tổng cần thu', render: (r) => formatCurrency(r.billedAmount) },
-              { key: 'collectedAmount', title: 'Đã thu', render: (r) => formatCurrency(r.collectedAmount) },
+              { key: 'period', title: 'Kỳ', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (r) => <strong>{r.period}</strong> },
+              { key: 'billedAmount', title: 'Cần thu', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (r) => formatCurrency(r.billedAmount) },
+              { key: 'collectedAmount', title: 'Đã thu', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (r) => formatCurrency(r.collectedAmount) },
               {
                 key: 'debt',
                 title: 'Còn lại',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap text-xs',
                 render: (r) => formatCurrency(Number(r.billedAmount) - Number(r.collectedAmount)),
               },
             ]}
+          />
+          <Pagination
+            page={pagedPeriods.page}
+            totalPages={pagedPeriods.totalPages}
+            totalElements={pagedPeriods.totalElements}
+            onPageChange={setPeriodPage}
           />
         </Card>
 
         <Card title="Doanh thu theo loại phí">
           <DataTable
+            compact
             rowKey="category"
-            data={data.feeCategoryBreakdown || []}
+            data={pagedCategories.items}
             columns={[
               { key: 'category', title: 'Nhóm phí', render: (f) => <strong>{CATEGORY_LABELS[f.category] || f.category}</strong> },
-              { key: 'itemCount', title: 'Số dòng' },
-              { key: 'billedAmount', title: 'Tổng phát sinh', render: (f) => formatCurrency(f.billedAmount) },
+              { key: 'itemCount', title: 'Số dòng', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap' },
+              { key: 'billedAmount', title: 'Tổng phát sinh', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (f) => formatCurrency(f.billedAmount) },
             ]}
+          />
+          <Pagination
+            page={pagedCategories.page}
+            totalPages={pagedCategories.totalPages}
+            totalElements={pagedCategories.totalElements}
+            onPageChange={setCategoryPage}
           />
         </Card>
       </div>
 
       <Card title="Công nợ theo từng căn hộ">
+        <SearchFilterBar
+          searchValue={debtKeyword}
+          onSearchChange={(val) => {
+            setDebtKeyword(val);
+            setDebtPage(0);
+          }}
+          searchPlaceholder="Tìm theo mã căn hộ (VD: A1205)..."
+        >
+          <Select
+            value={debtFilter}
+            onChange={(e) => {
+              setDebtFilter(e.target.value);
+              setDebtPage(0);
+            }}
+            className="w-48"
+          >
+            <option value="ALL">Tất cả căn hộ</option>
+            <option value="DEBT">Đang còn nợ</option>
+            <option value="OVERDUE">Có hóa đơn quá hạn</option>
+          </Select>
+        </SearchFilterBar>
         <DataTable
+          compact
           rowKey="apartmentId"
-          data={data.apartmentDebts || []}
+          data={pagedDebts.items}
+          emptyTitle="Không có căn hộ phù hợp"
           columns={[
-            { key: 'apartmentCode', title: 'Căn hộ', render: (d) => <strong>{d.apartmentCode}</strong> },
-            { key: 'totalBilled', title: 'Tổng phát sinh', render: (d) => formatCurrency(d.totalBilled) },
-            { key: 'totalPaid', title: 'Đã thanh toán', render: (d) => formatCurrency(d.totalPaid) },
+            { key: 'apartmentCode', title: 'Căn hộ', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (d) => <strong>{d.apartmentCode}</strong> },
+            { key: 'totalBilled', title: 'Tổng phát sinh', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (d) => formatCurrency(d.totalBilled) },
+            { key: 'totalPaid', title: 'Đã thanh toán', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (d) => formatCurrency(d.totalPaid) },
             {
               key: 'remainingDebt',
               title: 'Còn nợ',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (d) => (
                 <span className={Number(d.remainingDebt) > 0 ? 'text-semantic-danger font-semibold' : 'text-semantic-success'}>
                   {formatCurrency(d.remainingDebt)}
@@ -185,10 +249,18 @@ export function ReportsPage() {
             {
               key: 'overdueCount',
               title: 'Quá hạn',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (d) =>
                 d.overdueCount > 0 ? <Badge variant="danger">{d.overdueCount} HĐ</Badge> : <Badge variant="success">Không</Badge>,
             },
           ]}
+        />
+        <Pagination
+          page={pagedDebts.page}
+          totalPages={pagedDebts.totalPages}
+          totalElements={pagedDebts.totalElements}
+          onPageChange={setDebtPage}
         />
       </Card>
     </div>

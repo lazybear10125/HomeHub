@@ -27,6 +27,7 @@ public class DashboardService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final BuildingService buildingService;
+    private final FloorRepository floorRepository;
 
     @Transactional(readOnly = true)
     public DashboardDtos.AdminDashboardDto getAdminDashboard() {
@@ -46,10 +47,14 @@ public class DashboardService {
                 .toList();
 
         return DashboardDtos.AdminDashboardDto.builder()
-                .totalApartments(apartmentRepository.countByDeletedAtIsNull())
-                .occupiedApartments(apartmentRepository.countByStatusAndDeletedAtIsNull(ApartmentStatus.OCCUPIED))
-                .emptyApartments(apartmentRepository.countByStatusAndDeletedAtIsNull(ApartmentStatus.EMPTY))
-                .maintenanceApartments(apartmentRepository.countByStatusAndDeletedAtIsNull(ApartmentStatus.MAINTENANCE))
+                .totalApartments(apartmentRepository.countResidentialApartments())
+                .occupiedApartments(apartmentRepository.countResidentialApartmentsByStatus(ApartmentStatus.OCCUPIED))
+                .emptyApartments(apartmentRepository.countResidentialApartmentsByStatus(ApartmentStatus.EMPTY))
+                .maintenanceApartments(apartmentRepository.countResidentialApartmentsByStatus(ApartmentStatus.MAINTENANCE))
+                .commercialFloorsCount(floorRepository.countByZoneType(FloorZoneType.COMMERCIAL))
+                .residentialFloorsCount(floorRepository.countByZoneType(FloorZoneType.RESIDENTIAL))
+                .hvacSimulatedFloor(3)
+                .hvacZoneLabel("Tầng 3 – Khu thương mại và giải trí")
                 .totalResidents(residentRepository.countByDeletedAtIsNull())
                 .pendingComplaints(pending)
                 .inProgressComplaints(inProgress)

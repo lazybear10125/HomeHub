@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, CreditCard, FileText } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dashboardApi } from '../../services/endpoints';
-import { extractApiError, formatCurrency } from '../../utils/formatters';
+import { extractApiError, formatCompactVnd, formatCurrency } from '../../utils/formatters';
 import { Card, ErrorState, LoadingState, StatCard } from '../../components/ui';
 
 export function AccountantDashboardPage() {
@@ -50,14 +50,14 @@ export function AccountantDashboardPage() {
         {data.monthlyRevenue?.length ? (
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.monthlyRevenue}>
+              <BarChart data={data.monthlyRevenue} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#d4f3f8" />
                 <XAxis dataKey="period" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} />
+                <YAxis width={64} tick={{ fontSize: 12 }} tickFormatter={formatCompactVnd} />
                 <Tooltip formatter={(v) => formatCurrency(v)} />
                 <Legend />
-                <Bar dataKey="billedAmount" name="Cần thu" fill="#0891b2" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="collectedAmount" name="Đã thu" fill="#16A34A" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="billedAmount" name="Cần thu" fill="#0891b2" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="collectedAmount" name="Đã thu" fill="#16A34A" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>

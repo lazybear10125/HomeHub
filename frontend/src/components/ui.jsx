@@ -28,7 +28,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 border font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap border font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`}
       {...props}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -182,9 +182,14 @@ export function StatCard({ label, value, icon: Icon, tone = 'blue', subtext }) {
   };
   return (
     <div className="rounded-lg border border-ocean-border/15 bg-white p-5 flex items-start justify-between gap-4">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-xs font-medium uppercase text-ocean-text/65">{label}</p>
-        <p className="mt-2 text-2xl font-semibold text-ocean-text truncate">{value}</p>
+        <p
+          className="mt-2 text-lg xl:text-xl font-semibold text-ocean-text leading-snug break-words"
+          title={value != null ? String(value) : undefined}
+        >
+          {value}
+        </p>
         {subtext && <p className="mt-1 text-xs text-ocean-text/65">{subtext}</p>}
       </div>
       {Icon && (

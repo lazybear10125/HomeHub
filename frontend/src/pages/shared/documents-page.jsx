@@ -7,6 +7,7 @@ import { fileAdapter } from '../../platform';
 import { extractApiError, formatDateTime } from '../../utils/formatters';
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorState, Input, LoadingState, Select, Textarea } from '../../components/ui';
 import { Modal } from '../../components/modal';
+import { paginateItems, Pagination } from '../../components/data-table';
 
 const DOC_CATEGORY_LABELS = {
   REGULATION: 'Nội quy tòa nhà',
@@ -21,6 +22,7 @@ export function DocumentsPage() {
   const isStaff = hasAnyRole(['ADMIN', 'MANAGER']);
 
   const [docs, setDocs] = useState([]);
+  const [docPage, setDocPage] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -49,6 +51,7 @@ export function DocumentsPage() {
   };
 
   useEffect(() => {
+    setDocPage(0);
     load();
   }, [categoryFilter]);
 
@@ -128,45 +131,56 @@ export function DocumentsPage() {
         <ErrorState message={error} onRetry={load} />
       ) : docs.length === 0 ? (
         <Card><EmptyState title="Chưa có tài liệu nào" /></Card>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {docs.map((doc) => (
-            <Card key={doc.id}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-ocean-primary shrink-0" />
-                    <h3 className="font-semibold text-ocean-text">{doc.title}</h3>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge variant="info">{DOC_CATEGORY_LABELS[doc.category] || doc.category}</Badge>
-                    {!doc.published && <Badge variant="warning">Nội bộ</Badge>}
-                  </div>
-                  {doc.description && <p className="text-sm text-ocean-text/75 pt-1">{doc.description}</p>}
-                  {doc.contentSummary && (
-                    <div className="mt-2 rounded-lg bg-ocean-surface p-2.5 text-xs text-ocean-text/80 whitespace-pre-line">
-                      {doc.contentSummary}
+      ) : (() => {
+        const pagedDocs = paginateItems(docs, docPage, 6);
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {pagedDocs.items.map((doc) => (
+                <Card key={doc.id}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <FileText className="h-4 w-4 text-ocean-primary shrink-0" />
+                        <h3 className="font-semibold text-ocean-text">{doc.title}</h3>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Badge variant="info">{DOC_CATEGORY_LABELS[doc.category] || doc.category}</Badge>
+                        {!doc.published && <Badge variant="warning">Nội bộ</Badge>}
+                      </div>
+                      {doc.description && <p className="text-sm text-ocean-text/75 pt-1">{doc.description}</p>}
+                      {doc.contentSummary && (
+                        <div className="mt-2 rounded-lg bg-ocean-surface p-2.5 text-xs text-ocean-text/80 whitespace-pre-line">
+                          {doc.contentSummary}
+                        </div>
+                      )}
+                      <div className="text-xs text-ocean-text/55 pt-1">
+                        {doc.fileName} · {formatDateTime(doc.createdAt)}
+                      </div>
                     </div>
-                  )}
-                  <div className="text-xs text-ocean-text/55 pt-1">
-                    {doc.fileName} · {formatDateTime(doc.createdAt)}
+                    <div className="flex flex-col gap-1.5 shrink-0">
+                      <Button size="sm" variant="secondary" onClick={() => handleDownload(doc)}>
+                        <Download className="h-3.5 w-3.5" /> Tải
+                      </Button>
+                      {isStaff && (
+                        <Button size="sm" variant="ghost" onClick={() => handleDelete(doc)}>
+                          <Trash2 className="h-3.5 w-3.5 text-semantic-danger" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex flex-col gap-1.5 shrink-0">
-                  <Button size="sm" variant="secondary" onClick={() => handleDownload(doc)}>
-                    <Download className="h-3.5 w-3.5" /> Tải
-                  </Button>
-                  {isStaff && (
-                    <Button size="sm" variant="ghost" onClick={() => handleDelete(doc)}>
-                      <Trash2 className="h-3.5 w-3.5 text-semantic-danger" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
+                </Card>
+              ))}
+            </div>
+            <Pagination
+              page={pagedDocs.page}
+              totalPages={pagedDocs.totalPages}
+              totalElements={pagedDocs.totalElements}
+              onPageChange={setDocPage}
+            />
+          </div>
+        );
+      })()}
 
       <Modal open={uploadOpen} onClose={() => setUploadOpen(false)} title="Tải lên tài liệu / nội quy">
         <form onSubmit={handleUpload} className="space-y-4">

@@ -518,7 +518,7 @@ export function UtilityReadingsPage() {
                             )}
                             <span>{row.apartmentCode}</span>
                           </div>
-                          <div className="text-[11px] font-normal text-ocean-text/55">
+                          <div className="text-[11px] font-normal text-ocean-text/55 whitespace-nowrap">
                             {row.buildingName ? `${row.buildingName} · ` : ''}Tầng {row.floorNumber}
                           </div>
                         </td>
@@ -599,9 +599,10 @@ export function UtilityReadingsPage() {
                             type="text"
                             disabled={lockedRow}
                             value={cell.note}
+                            title={cell.note || ''}
                             placeholder="Ghi chú..."
                             onChange={(e) => updateCell(row.apartmentId, 'note', e.target.value)}
-                            className="w-full min-w-[130px] rounded-lg border border-ocean-border/20 px-2.5 py-1.5 text-sm disabled:bg-slate-100"
+                            className="w-full min-w-[175px] rounded-lg border border-ocean-border/20 px-2.5 py-1.5 text-sm disabled:bg-slate-100"
                           />
                         </td>
 

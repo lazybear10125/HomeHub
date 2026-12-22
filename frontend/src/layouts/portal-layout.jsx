@@ -11,6 +11,7 @@ import {
   Bot,
   Building2,
   Car,
+  ChevronDown,
   CreditCard,
   FileBarChart2,
   FileCheck2,
@@ -23,6 +24,8 @@ import {
   Megaphone,
   Menu,
   MessageSquareWarning,
+  PanelLeftClose,
+  PanelLeftOpen,
   Receipt,
   Settings,
   ShieldCheck,
@@ -40,166 +43,310 @@ import { FloatingChatWidget } from "../components/chat/floating-chat-widget";
 import { NativeBottomNav } from "../components/navigation/native-bottom-nav";
 import { isNativePlatform } from "../platform";
 
-function getMenuItems(roles = []) {
+function getMenuSections(roles = []) {
   if (roles.includes("ADMIN") || roles.includes("MANAGER")) {
-    const items = [
-      { to: "/admin/dashboard", label: "Tổng quan", icon: Home },
-      { to: "/admin/floors", label: "Quản lý tầng", icon: Layers },
-      { to: "/admin/apartments", label: "Quản lý căn hộ", icon: Building2 },
-      { to: "/admin/residents", label: "Quản lý cư dân", icon: Users },
-      {
-        to: "/admin/residency-requests",
-        label: "Duyệt hồ sơ cư trú",
-        icon: FileCheck2,
-      },
-      { to: "/admin/contracts", label: "Hợp đồng căn hộ", icon: FileCheck2 },
-      { to: "/admin/vehicles", label: "Phương tiện", icon: Car },
-      {
-        to: "/admin/complaints",
-        label: "Phản ánh cư dân",
-        icon: MessageSquareWarning,
-      },
-      { to: "/admin/technicians", label: "Kỹ thuật viên", icon: Wrench },
-      { to: "/admin/maintenance", label: "Bảo trì thiết bị", icon: Wrench },
-      { to: "/admin/fees", label: "Danh mục phí", icon: Receipt },
-      {
-        to: "/admin/utility-readings",
-        label: "Chỉ số Điện / Nước",
-        icon: Gauge,
-      },
-      { to: "/admin/invoices", label: "Hóa đơn", icon: FileText },
-      { to: "/admin/payments", label: "Thanh toán", icon: CreditCard },
-      { to: "/admin/announcements", label: "Thông báo chung", icon: Megaphone },
-      { to: "/admin/documents", label: "Tài liệu & Nội quy", icon: FileText },
-      { to: "/admin/notifications", label: "Thông báo của tôi", icon: Bell },
-      { to: "/admin/reports", label: "Báo cáo tài chính", icon: FileBarChart2 },
+    const isAdmin = roles.includes("ADMIN");
+    const systemItems = [
+      ...(isAdmin
+        ? [{ to: "/admin/users", label: "Tài khoản & Quyền", icon: ShieldCheck }]
+        : []),
       {
         to: "/admin/integrations/google-sheets",
         label: "Google Sheets Sync",
         icon: FileSpreadsheet,
       },
-      { to: "/admin/ai-assistant", label: "Hỏi đáp HomeHub AI", icon: Bot },
+      ...(isAdmin
+        ? [{ to: "/admin/settings", label: "Cấu hình & Nhật ký", icon: Settings }]
+        : []),
+      { to: "/admin/profile", label: "Hồ sơ cá nhân", icon: UserCheck },
     ];
-    if (roles.includes("ADMIN")) {
-      items.splice(1, 0, {
-        to: "/admin/users",
-        label: "Tài khoản & Quyền",
-        icon: ShieldCheck,
-      });
-      items.push({
-        to: "/admin/settings",
-        label: "Cấu hình & Nhật ký",
-        icon: Settings,
-      });
-    }
-    items.push({
-      to: "/admin/profile",
-      label: "Hồ sơ cá nhân",
-      icon: UserCheck,
-    });
-    return items;
+
+    return {
+      standalone: [{ to: "/admin/dashboard", label: "Tổng quan", icon: Home }],
+      groups: [
+        {
+          id: "building",
+          label: "Tòa nhà & Cư dân",
+          items: [
+            { to: "/admin/floors", label: "Quản lý tầng", icon: Layers },
+            { to: "/admin/apartments", label: "Quản lý căn hộ", icon: Building2 },
+            { to: "/admin/residents", label: "Quản lý cư dân", icon: Users },
+            {
+              to: "/admin/residency-requests",
+              label: "Duyệt hồ sơ cư trú",
+              icon: FileCheck2,
+            },
+            { to: "/admin/contracts", label: "Hợp đồng căn hộ", icon: FileCheck2 },
+            { to: "/admin/vehicles", label: "Phương tiện", icon: Car },
+          ],
+        },
+        {
+          id: "operations",
+          label: "Vận hành & Bảo trì",
+          items: [
+            {
+              to: "/admin/complaints",
+              label: "Phản ánh cư dân",
+              icon: MessageSquareWarning,
+            },
+            { to: "/admin/technicians", label: "Kỹ thuật viên", icon: Wrench },
+            { to: "/admin/maintenance", label: "Bảo trì thiết bị", icon: Wrench },
+          ],
+        },
+        {
+          id: "hvac",
+          label: "Smart HVAC",
+          items: [
+            { to: "/admin/hvac/dashboard", label: "Tổng quan HVAC", icon: Gauge },
+            { to: "/admin/hvac/equipment", label: "Quản lý thiết bị", icon: Building2 },
+            { to: "/admin/hvac/monitoring", label: "Giám sát HVAC", icon: Layers },
+            { to: "/admin/hvac/ai", label: "AI tối ưu HVAC", icon: Bot },
+            { to: "/admin/hvac/schedules", label: "Lịch vận hành", icon: FileCheck2 },
+            { to: "/admin/hvac/maintenance", label: "Bảo trì HVAC", icon: Wrench },
+          ],
+        },
+        {
+          id: "finance",
+          label: "Tài chính & Tiện ích",
+          items: [
+            { to: "/admin/fees", label: "Danh mục phí", icon: Receipt },
+            {
+              to: "/admin/utility-readings",
+              label: "Chỉ số Điện / Nước",
+              icon: Gauge,
+            },
+            { to: "/admin/invoices", label: "Hóa đơn", icon: FileText },
+            { to: "/admin/payments", label: "Thanh toán", icon: CreditCard },
+            { to: "/admin/reports", label: "Báo cáo tài chính", icon: FileBarChart2 },
+          ],
+        },
+        {
+          id: "communication",
+          label: "Giao tiếp & Hỗ trợ",
+          items: [
+            { to: "/admin/announcements", label: "Thông báo chung", icon: Megaphone },
+            { to: "/admin/documents", label: "Tài liệu & Nội quy", icon: FileText },
+            { to: "/admin/notifications", label: "Thông báo của tôi", icon: Bell },
+            { to: "/admin/ai-assistant", label: "Hỏi đáp HomeHub AI", icon: Bot },
+          ],
+        },
+        {
+          id: "system",
+          label: "Hệ thống",
+          items: systemItems,
+        },
+      ],
+    };
   }
 
   if (roles.includes("ACCOUNTANT")) {
-    return [
-      { to: "/accountant/dashboard", label: "Tổng quan tài chính", icon: Home },
-      { to: "/accountant/fees", label: "Danh mục phí", icon: Receipt },
-      {
-        to: "/accountant/utility-readings",
-        label: "Chỉ số Điện / Nước",
-        icon: Gauge,
-      },
-      { to: "/accountant/invoices", label: "Hóa đơn", icon: FileText },
-      {
-        to: "/accountant/payments",
-        label: "Thanh toán & Đối soát",
-        icon: CreditCard,
-      },
-      {
-        to: "/accountant/reports",
-        label: "Báo cáo doanh thu",
-        icon: FileBarChart2,
-      },
-      {
-        to: "/accountant/integrations/google-sheets",
-        label: "Google Sheets Sync",
-        icon: FileSpreadsheet,
-      },
-      {
-        to: "/accountant/ai-assistant",
-        label: "Hỏi đáp HomeHub AI",
-        icon: Bot,
-      },
-      { to: "/accountant/notifications", label: "Thông báo", icon: Bell },
-      { to: "/accountant/profile", label: "Hồ sơ cá nhân", icon: UserCheck },
-    ];
+    return {
+      standalone: [
+        { to: "/accountant/dashboard", label: "Tổng quan tài chính", icon: Home },
+      ],
+      groups: [
+        {
+          id: "acc-finance",
+          label: "Tài chính & Thu phí",
+          items: [
+            { to: "/accountant/fees", label: "Danh mục phí", icon: Receipt },
+            {
+              to: "/accountant/utility-readings",
+              label: "Chỉ số Điện / Nước",
+              icon: Gauge,
+            },
+            { to: "/accountant/invoices", label: "Hóa đơn", icon: FileText },
+            {
+              to: "/accountant/payments",
+              label: "Thanh toán & Đối soát",
+              icon: CreditCard,
+            },
+            { to: "/accountant/reports", label: "Báo cáo doanh thu", icon: FileBarChart2 },
+            { to: "/accountant/hvac/maintenance", label: "Chi phí bảo trì HVAC", icon: Wrench },
+          ],
+        },
+        {
+          id: "acc-tools",
+          label: "Tiện ích & Cá nhân",
+          items: [
+            {
+              to: "/accountant/integrations/google-sheets",
+              label: "Google Sheets Sync",
+              icon: FileSpreadsheet,
+            },
+            {
+              to: "/accountant/ai-assistant",
+              label: "Hỏi đáp HomeHub AI",
+              icon: Bot,
+            },
+            { to: "/accountant/notifications", label: "Thông báo", icon: Bell },
+            { to: "/accountant/profile", label: "Hồ sơ cá nhân", icon: UserCheck },
+          ],
+        },
+      ],
+    };
   }
 
   if (roles.includes("TECHNICIAN")) {
-    return [
-      { to: "/technician/dashboard", label: "Tổng quan công việc", icon: Home },
-      { to: "/technician/tasks", label: "Công việc được giao", icon: Wrench },
-      {
-        to: "/technician/maintenance",
-        label: "Bảo trì thiết bị",
-        icon: Wrench,
-      },
-      {
-        to: "/technician/utility-readings",
-        label: "Ghi chỉ số Điện / Nước",
-        icon: Gauge,
-      },
-      {
-        to: "/technician/integrations/google-sheets",
-        label: "Google Sheets Sync",
-        icon: FileSpreadsheet,
-      },
-      {
-        to: "/technician/ai-assistant",
-        label: "Hỏi đáp HomeHub AI",
-        icon: Bot,
-      },
-      { to: "/technician/notifications", label: "Thông báo", icon: Bell },
-      { to: "/technician/profile", label: "Hồ sơ cá nhân", icon: UserCheck },
-    ];
+    return {
+      standalone: [
+        { to: "/technician/dashboard", label: "Tổng quan công việc", icon: Home },
+      ],
+      groups: [
+        {
+          id: "tech-work",
+          label: "Kỹ thuật & Hiện trường",
+          items: [
+            { to: "/technician/tasks", label: "Công việc được giao", icon: Wrench },
+            {
+              to: "/technician/maintenance",
+              label: "Bảo trì thiết bị",
+              icon: Wrench,
+            },
+            {
+              to: "/technician/utility-readings",
+              label: "Ghi chỉ số Điện / Nước",
+              icon: Gauge,
+            },
+          ],
+        },
+        {
+          id: "tech-hvac",
+          label: "Smart HVAC",
+          items: [
+            { to: "/technician/hvac/equipment", label: "Quản lý thiết bị", icon: Building2 },
+            { to: "/technician/hvac/monitoring", label: "Giám sát HVAC", icon: Gauge },
+            { to: "/technician/hvac/maintenance", label: "Bảo trì thiết bị", icon: Wrench },
+          ],
+        },
+        {
+          id: "tech-tools",
+          label: "Tiện ích & Cá nhân",
+          items: [
+            {
+              to: "/technician/integrations/google-sheets",
+              label: "Google Sheets Sync",
+              icon: FileSpreadsheet,
+            },
+            {
+              to: "/technician/ai-assistant",
+              label: "Hỏi đáp HomeHub AI",
+              icon: Bot,
+            },
+            { to: "/technician/notifications", label: "Thông báo", icon: Bell },
+            { to: "/technician/profile", label: "Hồ sơ cá nhân", icon: UserCheck },
+          ],
+        },
+      ],
+    };
   }
 
-  return [
-    { to: "/resident/dashboard", label: "Trang chủ cư dân", icon: Home },
-    { to: "/resident/apartment", label: "Căn hộ của tôi", icon: Building2 },
-    { to: "/resident/contracts", label: "Hợp đồng của tôi", icon: FileCheck2 },
-    { to: "/resident/vehicles", label: "Phương tiện", icon: Car },
-    { to: "/resident/invoices", label: "Hóa đơn & Thanh toán", icon: FileText },
-    {
-      to: "/resident/utility-readings",
-      label: "Chỉ số Điện / Nước",
-      icon: Gauge,
-    },
-    {
-      to: "/resident/complaints",
-      label: "Phản ánh của tôi",
-      icon: MessageSquareWarning,
-    },
-    { to: "/resident/documents", label: "Nội quy & Tài liệu", icon: FileText },
-    { to: "/resident/ai-assistant", label: "Hỏi đáp HomeHub AI", icon: Bot },
-    { to: "/resident/notifications", label: "Thông báo", icon: Bell },
-    { to: "/resident/profile", label: "Thông tin cá nhân", icon: UserCheck },
-  ];
+  return {
+    standalone: [
+      { to: "/resident/dashboard", label: "Trang chủ cư dân", icon: Home },
+    ],
+    groups: [
+      {
+        id: "res-home",
+        label: "Căn hộ & Cư trú",
+        items: [
+          { to: "/resident/apartment", label: "Căn hộ của tôi", icon: Building2 },
+          { to: "/resident/contracts", label: "Hợp đồng của tôi", icon: FileCheck2 },
+          { to: "/resident/vehicles", label: "Phương tiện", icon: Car },
+        ],
+      },
+      {
+        id: "res-billing",
+        label: "Hóa đơn & Tiện ích",
+        items: [
+          { to: "/resident/invoices", label: "Hóa đơn & Thanh toán", icon: FileText },
+          {
+            to: "/resident/utility-readings",
+            label: "Chỉ số Điện / Nước",
+            icon: Gauge,
+          },
+        ],
+      },
+      {
+        id: "res-support",
+        label: "Phản ánh & Thông tin",
+        items: [
+          {
+            to: "/resident/complaints",
+            label: "Phản ánh của tôi",
+            icon: MessageSquareWarning,
+          },
+          { to: "/resident/documents", label: "Nội quy & Tài liệu", icon: FileText },
+          { to: "/resident/ai-assistant", label: "Hỏi đáp HomeHub AI", icon: Bot },
+          { to: "/resident/notifications", label: "Thông báo", icon: Bell },
+          { to: "/resident/profile", label: "Thông tin cá nhân", icon: UserCheck },
+        ],
+      },
+    ],
+  };
 }
+
+const SIDEBAR_COLLAPSED_KEY = "hh_sidebar_collapsed";
 
 export function PortalLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const [unreadCount, setUnreadCount] = useState(0);
   const [buildingInfo, setBuildingInfo] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const roles = user?.roles || [];
   const isNative = isNativePlatform();
-  const menuItems = getMenuItems(roles);
+  const menuSections = getMenuSections(roles);
+  const menuItems = [
+    ...menuSections.standalone,
+    ...menuSections.groups.flatMap((g) => g.items),
+  ];
   const activeMenuItem = menuItems.find((item) => location.pathname.startsWith(item.to));
+  const activeGroupId =
+    menuSections.groups.find((g) =>
+      g.items.some((item) => location.pathname.startsWith(item.to)),
+    )?.id || null;
+
+  const [openGroups, setOpenGroups] = useState(() => {
+    const initial = {};
+    const firstId = activeGroupId || menuSections.groups[0]?.id;
+    if (firstId) initial[firstId] = true;
+    return initial;
+  });
+
+  useEffect(() => {
+    if (activeGroupId) {
+      setOpenGroups((prev) =>
+        prev[activeGroupId] ? prev : { ...prev, [activeGroupId]: true },
+      );
+    }
+  }, [activeGroupId]);
+
+  const toggleGroup = (groupId) => {
+    setOpenGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  };
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const profilePath =
     roles.includes("ADMIN") || roles.includes("MANAGER")
       ? "/admin/profile"
@@ -265,7 +412,7 @@ export function PortalLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-ocean-surface text-ocean-text flex">
+    <div className="min-h-screen w-full overflow-x-clip bg-ocean-surface text-ocean-text flex">
       {!isNative && sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm lg:hidden transition-opacity duration-normal"
@@ -275,12 +422,42 @@ export function PortalLayout() {
 
       {!isNative && (
         <aside
-          className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-ocean-border/15 text-ocean-text flex flex-col transition-transform duration-normal lg:static lg:translate-x-0 ${
-            sidebarOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
+          className={`fixed inset-y-0 left-0 z-40 shrink-0 bg-white border-r border-ocean-border/15 text-ocean-text flex flex-col transition-all duration-normal lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+            sidebarCollapsed ? "w-64 lg:w-[72px]" : "w-64"
+          } ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
         >
-          <div className="flex items-center justify-between px-5 py-4 border-b border-ocean-border/10">
-            <HomeHubLogo size={36} showText subtitle="BuildingCare" />
+          <div
+            className={`flex items-center border-b border-ocean-border/10 py-4 ${
+              sidebarCollapsed
+                ? "justify-between px-4 lg:justify-center lg:px-2"
+                : "justify-between px-4"
+            }`}
+          >
+            <div className={sidebarCollapsed ? "lg:hidden" : ""}>
+              <HomeHubLogo size={36} showText subtitle="BuildingCare" />
+            </div>
+            {sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={toggleSidebarCollapsed}
+                title="Mở rộng menu"
+                aria-label="Mở rộng menu"
+                className="hidden lg:inline-flex items-center justify-center rounded-lg p-2 text-ocean-primary-strong hover:bg-ocean-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
+              >
+                <PanelLeftOpen className="h-5 w-5" />
+              </button>
+            )}
+            {!sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={toggleSidebarCollapsed}
+                title="Thu gọn menu"
+                aria-label="Thu gọn menu"
+                className="hidden lg:inline-flex items-center justify-center rounded-lg p-1.5 text-ocean-text/60 hover:bg-ocean-surface hover:text-ocean-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
@@ -291,16 +468,19 @@ export function PortalLayout() {
             </button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-            {menuItems.map((item) => {
+          <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-2">
+            {menuSections.standalone.map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  title={item.label}
                   onClick={() => setSidebarOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-lg border px-3 py-2.5 min-h-[40px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+                    `flex items-center gap-3 rounded-lg border px-3 py-2 min-h-[38px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+                      sidebarCollapsed ? "lg:justify-center lg:px-0" : ""
+                    } ${
                       isActive
                         ? "bg-ocean-surface-muted text-ocean-primary-strong border-ocean-primary/30 font-semibold"
                         : "border-transparent text-ocean-text/80 hover:bg-ocean-surface hover:text-ocean-primary-strong"
@@ -308,21 +488,93 @@ export function PortalLayout() {
                   }
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className={sidebarCollapsed ? "lg:hidden" : "truncate"}>
+                    {item.label}
+                  </span>
                 </NavLink>
+              );
+            })}
+
+            {menuSections.groups.map((group) => {
+              const isOpen = Boolean(openGroups[group.id]);
+              const hasActiveChild = group.id === activeGroupId;
+              return (
+                <div key={group.id} className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id)}
+                    aria-expanded={isOpen}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+                      sidebarCollapsed ? "lg:hidden" : ""
+                    } ${
+                      hasActiveChild
+                        ? "text-ocean-primary-strong bg-ocean-surface/80"
+                        : "text-ocean-text/55 hover:text-ocean-primary-strong hover:bg-ocean-surface/60"
+                    }`}
+                  >
+                    <span className="truncate">{group.label}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 transition-transform duration-fast ${
+                        isOpen ? "rotate-0" : "-rotate-90"
+                      }`}
+                    />
+                  </button>
+
+                  {sidebarCollapsed && (
+                    <div className="hidden lg:block mx-2 my-1 border-t border-ocean-border/10" />
+                  )}
+
+                  <div
+                    className={`space-y-0.5 ${
+                      isOpen ? "block" : sidebarCollapsed ? "hidden lg:block" : "hidden"
+                    }`}
+                  >
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          title={item.label}
+                          onClick={() => setSidebarOpen(false)}
+                          className={({ isActive }) =>
+                            `flex items-center gap-3 rounded-lg border px-3 py-2 min-h-[38px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+                              sidebarCollapsed ? "lg:justify-center lg:px-0" : ""
+                            } ${
+                              isActive
+                                ? "bg-ocean-surface-muted text-ocean-primary-strong border-ocean-primary/30 font-semibold"
+                                : "border-transparent text-ocean-text/80 hover:bg-ocean-surface hover:text-ocean-primary-strong"
+                            }`
+                          }
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className={sidebarCollapsed ? "lg:hidden" : "truncate"}>
+                            {item.label}
+                          </span>
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })}
           </nav>
 
-          <div className="border-t border-ocean-border/10 p-4">
+          <div className="border-t border-ocean-border/10 p-3">
             <button
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 min-h-[40px] text-sm font-medium text-ocean-text/80 hover:bg-ocean-surface hover:text-semantic-danger disabled:opacity-60 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
+              title="Đăng xuất"
+              aria-label="Đăng xuất"
+              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 min-h-[40px] text-sm font-medium text-ocean-text/80 hover:bg-ocean-surface hover:text-semantic-danger disabled:opacity-60 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+                sidebarCollapsed ? "lg:justify-center lg:px-0" : ""
+              }`}
             >
-              <LogOut className="h-4 w-4" />
-              <span>{loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}</span>
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span className={sidebarCollapsed ? "lg:hidden" : ""}>
+                {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
+              </span>
             </button>
           </div>
         </aside>
@@ -351,7 +603,7 @@ export function PortalLayout() {
                 >
                   <Menu className="h-5 w-5" />
                 </button>
-                <span className="text-sm font-medium text-ocean-text/70 hidden sm:inline">
+                <span className="text-sm font-medium text-ocean-text/70 hidden sm:inline truncate">
                   {buildingInfo?.buildingName || "HomeHub BuildingCare"}
                   {buildingInfo?.buildingAddress
                     ? ` · ${buildingInfo.buildingAddress}`
@@ -361,7 +613,7 @@ export function PortalLayout() {
             )}
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             {notificationsPath && (
               <Link
                 to={notificationsPath}
@@ -394,8 +646,8 @@ export function PortalLayout() {
         <NetworkStatusBanner />
 
         <main
-          className={`flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto ${
-            isNative ? "hh-native-main-pb" : ""
+          className={`flex-1 min-w-0 p-4 sm:p-6 max-w-7xl w-full mx-auto ${
+            isNative ? "hh-native-main-pb" : "pb-24"
           }`}
         >
           <Outlet />

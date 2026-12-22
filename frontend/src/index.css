@@ -167,6 +167,57 @@
   background-color: var(--color-primary) !important;
 }
 
+/* Mobile & iPad (< 1024px): compact & centered alerts/toasts; Desktop (>= 1024px) unchanged */
+@media (max-width: 1023px) {
+  .swal2-container {
+    padding: 0.75rem !important;
+  }
+
+  .swal2-container.swal2-top-end,
+  .swal2-container.swal2-top-right {
+    justify-content: center !important;
+    align-items: flex-start !important;
+  }
+
+  .bc-swal-popup {
+    width: min(calc(100vw - 2rem), 21rem) !important;
+    max-width: 21rem !important;
+    padding: 1.125rem !important;
+    margin: auto !important;
+  }
+
+  .bc-swal-popup .swal2-icon {
+    transform: scale(0.82);
+    margin: 0.25rem auto 0.5rem !important;
+  }
+
+  .bc-swal-title {
+    font-size: 1rem !important;
+  }
+
+  .bc-swal-html {
+    font-size: 0.8125rem !important;
+  }
+
+  .bc-swal-confirm,
+  .bc-swal-cancel {
+    font-size: 0.8125rem !important;
+    padding: 0.45rem 0.95rem !important;
+    min-height: 34px !important;
+  }
+
+  .bc-swal-toast {
+    width: auto !important;
+    max-width: min(calc(100vw - 2rem), 20rem) !important;
+    padding: 0.55rem 0.85rem !important;
+    margin: 0 auto !important;
+  }
+
+  .bc-swal-toast-title {
+    font-size: 0.8rem !important;
+  }
+}
+
 /* Dedicated A4 Print Stylesheet for HomeHub Invoices */
 @media print {
   @page {

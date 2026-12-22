@@ -124,6 +124,9 @@ public class MaintenanceService {
                 ? scheduleRepository.findById(id)
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch bảo trì"))
                 : new MaintenanceSchedule();
+        if (id != null && schedule.getLastCompletedAt() != null) {
+            throw new BusinessException("Lịch bảo trì đã hoàn thành, không thể chỉnh sửa");
+        }
         schedule.setAsset(asset);
         schedule.setTitle(req.getTitle().trim());
         schedule.setDescription(req.getDescription());
@@ -165,6 +168,9 @@ public class MaintenanceService {
         if (req.getScheduleId() != null) {
             schedule = scheduleRepository.findById(req.getScheduleId())
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch bảo trì"));
+            if (schedule.getLastCompletedAt() != null) {
+                throw new BusinessException("Lịch bảo trì này đã được hoàn thành");
+            }
         }
         User actor = userRepository.findById(SecurityUtils.getCurrentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { dashboardApi, usersApi } from '../../services/endpoints';
-import { extractApiError } from '../../utils/formatters';
+import { COMMON_STATUS_META, extractApiError } from '../../utils/formatters';
 import { Badge, Card } from '../../components/ui';
 import { DataTable } from '../../components/data-table';
 
@@ -56,7 +56,12 @@ export function TechniciansPage() {
             {
               key: 'status',
               title: 'Trạng thái',
-              render: (t) => <Badge variant="success">{t.status}</Badge>,
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (t) => {
+                const m = COMMON_STATUS_META[t.status] || { label: t.status, variant: 'neutral' };
+                return <Badge variant={m.variant}>{m.label}</Badge>;
+              },
             },
           ]}
         />

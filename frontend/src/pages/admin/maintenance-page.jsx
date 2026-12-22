@@ -4,10 +4,10 @@ import { CalendarClock, ClipboardCheck, Copy, Edit2, Plus, QrCode, Wrench } from
 import { buildingApi, maintenanceApi, usersApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
-import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
+import { COMMON_STATUS_META, extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
 import { isNativePlatform } from '../../platform';
 import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
-import { DataTable } from '../../components/data-table';
+import { DataTable, paginateItems, Pagination } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 import { QrCodeSvg } from '../../components/qr-code-svg';
 
@@ -28,6 +28,9 @@ export function MaintenancePage() {
   const isStaffManager = hasAnyRole(['ADMIN', 'MANAGER']);
 
   const [tab, setTab] = useState(selectedAssetIdParam ? 'ASSETS' : 'SCHEDULES');
+  const [schedPage, setSchedPage] = useState(0);
+  const [assetPage, setAssetPage] = useState(0);
+  const [logPage, setLogPage] = useState(0);
   const [qrAsset, setQrAsset] = useState(null);
   const [assets, setAssets] = useState([]);
   const [schedules, setSchedules] = useState([]);
@@ -67,6 +70,7 @@ export function MaintenancePage() {
   const [logForm, setLogForm] = useState({
     assetId: '',
     scheduleId: '',
+    scheduleTitle: '',
     result: 'COMPLETED',
     cost: 0,
     summary: '',
@@ -136,10 +140,21 @@ export function MaintenancePage() {
 
   const handleSaveAsset = async (e) => {
     e.preventDefault();
+    const code = assetForm.code.trim();
+    const name = assetForm.name.trim();
+    if (!code || !name) {
+      toast.error('Vui lòng nhập đầy đủ Mã thiết bị và Tên thiết bị');
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = {
         ...assetForm,
+        code,
+        name,
+        location: assetForm.location.trim(),
+        serialNumber: assetForm.serialNumber.trim(),
+        note: assetForm.note.trim(),
         buildingId: assetForm.buildingId ? Number(assetForm.buildingId) : null,
         installedDate: assetForm.installedDate || null,
       };
@@ -175,12 +190,32 @@ export function MaintenancePage() {
 
   const handleSaveSched = async (e) => {
     e.preventDefault();
+    const title = schedForm.title.trim();
+    const freq = Number(schedForm.frequencyDays);
+    if (!schedForm.assetId) {
+      toast.error('Vui lòng chọn thiết bị');
+      return;
+    }
+    if (!title) {
+      toast.error('Vui lòng nhập Tiêu đề lịch bảo trì');
+      return;
+    }
+    if (!Number.isFinite(freq) || freq < 1) {
+      toast.error('Chu kỳ bảo trì phải lớn hơn hoặc bằng 1 ngày');
+      return;
+    }
+    if (!schedForm.nextDueDate) {
+      toast.error('Vui lòng chọn Ngày kế tiếp');
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = {
         ...schedForm,
+        title,
+        description: schedForm.description.trim(),
         assetId: Number(schedForm.assetId),
-        frequencyDays: Number(schedForm.frequencyDays),
+        frequencyDays: freq,
         assignedTechnicianId: schedForm.assignedTechnicianId ? Number(schedForm.assignedTechnicianId) : null,
       };
       if (editingSched) {
@@ -203,6 +238,7 @@ export function MaintenancePage() {
     setLogForm({
       assetId: sched ? sched.assetId : (assets[0]?.id || ''),
       scheduleId: sched ? sched.id : '',
+      scheduleTitle: sched?.title || '',
       result: 'COMPLETED',
       cost: 0,
       summary: '',
@@ -212,17 +248,34 @@ export function MaintenancePage() {
 
   const handleRecordLog = async (e) => {
     e.preventDefault();
+    const summary = logForm.summary.trim();
+    const cost = Number(logForm.cost || 0);
+    if (!logForm.assetId) {
+      toast.error('Vui lòng chọn thiết bị');
+      return;
+    }
+    if (cost < 0) {
+      toast.error('Chi phí không được âm');
+      return;
+    }
+    if (!summary) {
+      toast.error('Vui lòng nhập Nội dung thực hiện & ghi chú kỹ thuật');
+      return;
+    }
     setSubmitting(true);
     try {
       await maintenanceApi.recordLog({
         assetId: Number(logForm.assetId),
         scheduleId: logForm.scheduleId ? Number(logForm.scheduleId) : null,
         result: logForm.result,
-        cost: Number(logForm.cost || 0),
-        summary: logForm.summary,
+        cost,
+        summary,
       });
       toast.success('Đã ghi nhận kết quả bảo trì');
       setLogModal(false);
+      if (logForm.scheduleId) {
+        setTab('LOGS');
+      }
       load();
     } catch (err) {
       toast.error(extractApiError(err));
@@ -267,7 +320,12 @@ export function MaintenancePage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
             <div>Nhóm: <strong>{CATEGORY_LABELS[focusedAsset.category] || focusedAsset.category}</strong></div>
             <div>Serial: <strong>{focusedAsset.serialNumber || '—'}</strong></div>
-            <div>Trạng thái: <Badge variant={focusedAsset.status === 'ACTIVE' ? 'success' : 'warning'}>{focusedAsset.status}</Badge></div>
+            <div>
+              Trạng thái:{' '}
+              <Badge variant={(COMMON_STATUS_META[focusedAsset.status] || { variant: 'warning' }).variant}>
+                {(COMMON_STATUS_META[focusedAsset.status] || { label: focusedAsset.status }).label}
+              </Badge>
+            </div>
           </div>
         </Card>
       )}
@@ -312,98 +370,125 @@ export function MaintenancePage() {
         ))}
       </div>
 
-      {tab === 'SCHEDULES' && (
+      {tab === 'SCHEDULES' && (() => {
+        const pagedSchedules = paginateItems(schedules, schedPage, 8);
+        return (
         <Card>
           <DataTable
-            data={schedules}
+            compact
+            data={pagedSchedules.items}
             loading={loading}
             error={error}
             onRetry={load}
             columns={[
-              { key: 'assetCode', title: 'Mã TB', render: (s) => <strong>{s.assetCode}</strong> },
+              { key: 'assetCode', title: 'Mã TB', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (s) => <strong>{s.assetCode}</strong> },
               { key: 'assetName', title: 'Thiết bị' },
               { key: 'title', title: 'Nội dung bảo trì' },
-              { key: 'frequencyDays', title: 'Chu kỳ', render: (s) => `${s.frequencyDays} ngày` },
+              { key: 'frequencyDays', title: 'Chu kỳ', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (s) => `${s.frequencyDays} ngày` },
               {
                 key: 'nextDueDate',
                 title: 'Kế tiếp',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap',
                 render: (s) => (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <span>{formatDate(s.nextDueDate)}</span>
-                    {s.overdue && <Badge variant="danger">Quá hạn</Badge>}
+                    {!s.lastCompletedAt && s.overdue && <Badge variant="danger">Quá hạn</Badge>}
                   </div>
                 ),
               },
-              { key: 'assignedTechnicianName', title: 'Phụ trách', render: (s) => s.assignedTechnicianName || 'Chưa gán' },
+              { key: 'assignedTechnicianName', title: 'Phụ trách', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (s) => s.assignedTechnicianName || 'Chưa gán' },
               {
                 key: 'actions',
                 title: 'Thao tác',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap',
                 render: (s) => (
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="success" onClick={() => openRecordLog(s)}>
-                      <Wrench className="h-3.5 w-3.5" /> Hoàn thành
-                    </Button>
-                    {isStaffManager && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setEditingSched(s);
-                          setSchedForm({
-                            assetId: s.assetId,
-                            title: s.title,
-                            description: s.description || '',
-                            frequencyDays: s.frequencyDays,
-                            nextDueDate: s.nextDueDate,
-                            assignedTechnicianId: s.assignedTechnicianId || '',
-                            active: s.active,
-                          });
-                          setSchedModal(true);
-                        }}
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
+                  s.lastCompletedAt ? (
+                    <Badge variant="success">Đã hoàn thành</Badge>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <Button size="sm" variant="success" className="!px-2.5 !gap-1" onClick={() => openRecordLog(s)}>
+                        <Wrench className="h-3.5 w-3.5 shrink-0" /> Hoàn thành
                       </Button>
-                    )}
-                  </div>
+                      {isStaffManager && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="!px-2.5 !gap-1"
+                          title="Sửa lịch bảo trì"
+                          aria-label={`Sửa lịch ${s.assetCode}`}
+                          onClick={() => {
+                            setEditingSched(s);
+                            setSchedForm({
+                              assetId: s.assetId,
+                              title: s.title,
+                              description: s.description || '',
+                              frequencyDays: s.frequencyDays,
+                              nextDueDate: s.nextDueDate,
+                              assignedTechnicianId: s.assignedTechnicianId || '',
+                              active: s.active,
+                            });
+                            setSchedModal(true);
+                          }}
+                        >
+                          <Edit2 className="h-3.5 w-3.5 shrink-0" /> Sửa
+                        </Button>
+                      )}
+                    </div>
+                  )
                 ),
               },
             ]}
           />
+          <Pagination
+            page={pagedSchedules.page}
+            totalPages={pagedSchedules.totalPages}
+            totalElements={pagedSchedules.totalElements}
+            onPageChange={setSchedPage}
+          />
         </Card>
-      )}
+        );
+      })()}
 
-      {tab === 'ASSETS' && (
+      {tab === 'ASSETS' && (() => {
+        const pagedAssets = paginateItems(assets, assetPage, 8);
+        return (
         <Card>
           <DataTable
-            data={assets}
+            compact
+            data={pagedAssets.items}
             loading={loading}
             error={error}
             onRetry={load}
             columns={[
-              { key: 'code', title: 'Mã TB', render: (a) => <strong>{a.code}</strong> },
+              { key: 'code', title: 'Mã TB', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (a) => <strong>{a.code}</strong> },
               { key: 'name', title: 'Tên thiết bị' },
-              { key: 'category', title: 'Nhóm', render: (a) => CATEGORY_LABELS[a.category] || a.category },
+              { key: 'category', title: 'Nhóm', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (a) => CATEGORY_LABELS[a.category] || a.category },
               { key: 'location', title: 'Vị trí', render: (a) => a.location || a.buildingName || '—' },
               {
                 key: 'status',
                 title: 'Trạng thái',
-                render: (a) => (
-                  <Badge variant={a.status === 'ACTIVE' ? 'success' : a.status === 'MAINTENANCE' ? 'warning' : 'neutral'}>
-                    {a.status}
-                  </Badge>
-                ),
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap',
+                render: (a) => {
+                  const m = COMMON_STATUS_META[a.status] || { label: a.status, variant: 'neutral' };
+                  return <Badge variant={m.variant}>{m.label}</Badge>;
+                },
               },
               {
                 key: 'actions',
                 title: 'Thao tác',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap',
                 render: (a) => (
-                  <div className="flex gap-1">
-                    <Button size="sm" variant="ghost" title="Mã QR thiết bị" aria-label={`QR ${a.code}`} onClick={() => setQrAsset(a)}>
-                      <QrCode className="h-4 w-4 text-ocean-primary" />
+                  <div className="flex items-center gap-1.5">
+                    <Button size="sm" variant="secondary" className="!px-2.5 !gap-1" title="Mã QR thiết bị" aria-label={`QR ${a.code}`} onClick={() => setQrAsset(a)}>
+                      <QrCode className="h-3.5 w-3.5 text-ocean-primary shrink-0" /> QR
                     </Button>
                     {isStaffManager && (
-                      <Button size="sm" variant="ghost" title="Chỉnh sửa" onClick={() => openEditAsset(a)}>
-                        <Edit2 className="h-4 w-4" />
+                      <Button size="sm" variant="secondary" className="!px-2.5 !gap-1" title="Chỉnh sửa thiết bị" aria-label={`Sửa ${a.code}`} onClick={() => openEditAsset(a)}>
+                        <Edit2 className="h-3.5 w-3.5 shrink-0" /> Sửa
                       </Button>
                     )}
                   </div>
@@ -411,40 +496,72 @@ export function MaintenancePage() {
               },
             ]}
           />
+          <Pagination
+            page={pagedAssets.page}
+            totalPages={pagedAssets.totalPages}
+            totalElements={pagedAssets.totalElements}
+            onPageChange={setAssetPage}
+          />
         </Card>
-      )}
+        );
+      })()}
 
-      {tab === 'LOGS' && (
+      {tab === 'LOGS' && (() => {
+        const pagedLogs = paginateItems(logs, logPage, 8);
+        const RESULT_LABELS = {
+          COMPLETED: { label: 'Hoàn thành', variant: 'success' },
+          ISSUE_FOUND: { label: 'Phát hiện sự cố', variant: 'warning' },
+          NEED_FOLLOW_UP: { label: 'Cần theo dõi', variant: 'warning' },
+          FAILED: { label: 'Chưa đạt', variant: 'danger' },
+        };
+        return (
         <Card>
           <DataTable
-            data={logs}
+            compact
+            data={pagedLogs.items}
             loading={loading}
             error={error}
             onRetry={load}
             columns={[
-              { key: 'assetCode', title: 'Mã TB', render: (l) => <strong>{l.assetCode}</strong> },
+              { key: 'assetCode', title: 'Mã TB', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (l) => <strong>{l.assetCode}</strong> },
               { key: 'assetName', title: 'Thiết bị' },
-              { key: 'result', title: 'Kết quả', render: (l) => <Badge variant={l.result === 'COMPLETED' ? 'success' : 'warning'}>{l.result}</Badge> },
-              { key: 'cost', title: 'Chi phí', render: (l) => formatCurrency(l.cost) },
+              {
+                key: 'result',
+                title: 'Kết quả',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap',
+                render: (l) => {
+                  const m = RESULT_LABELS[l.result] || { label: l.result, variant: 'neutral' };
+                  return <Badge variant={m.variant}>{m.label}</Badge>;
+                },
+              },
+              { key: 'cost', title: 'Chi phí', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (l) => formatCurrency(l.cost) },
               { key: 'summary', title: 'Nội dung thực hiện' },
-              { key: 'performedByName', title: 'Người thực hiện' },
-              { key: 'performedAt', title: 'Thời gian', render: (l) => formatDateTime(l.performedAt) },
+              { key: 'performedByName', title: 'Người thực hiện', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap' },
+              { key: 'performedAt', title: 'Thời gian', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (l) => formatDateTime(l.performedAt) },
             ]}
           />
+          <Pagination
+            page={pagedLogs.page}
+            totalPages={pagedLogs.totalPages}
+            totalElements={pagedLogs.totalElements}
+            onPageChange={setLogPage}
+          />
         </Card>
-      )}
+        );
+      })()}
 
       <Modal open={assetModal} onClose={() => setAssetModal(false)} title={editingAsset ? 'Cập nhật thiết bị' : 'Thêm thiết bị mới'}>
-        <form onSubmit={handleSaveAsset} className="space-y-4">
+        <form noValidate onSubmit={handleSaveAsset} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Mã thiết bị" required value={assetForm.code} onChange={(e) => setAssetForm({ ...assetForm, code: e.target.value.toUpperCase() })} />
+            <Input label="Mã thiết bị *" required value={assetForm.code} onChange={(e) => setAssetForm({ ...assetForm, code: e.target.value.toUpperCase() })} />
             <Select label="Nhóm thiết bị" value={assetForm.category} onChange={(e) => setAssetForm({ ...assetForm, category: e.target.value })}>
               {Object.entries(CATEGORY_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
             </Select>
           </div>
-          <Input label="Tên thiết bị" required value={assetForm.name} onChange={(e) => setAssetForm({ ...assetForm, name: e.target.value })} />
+          <Input label="Tên thiết bị *" required value={assetForm.name} onChange={(e) => setAssetForm({ ...assetForm, name: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
             <Select label="Tòa nhà" value={assetForm.buildingId} onChange={(e) => setAssetForm({ ...assetForm, buildingId: e.target.value })}>
               <option value="">-- Chung tòa nhà --</option>
@@ -471,17 +588,17 @@ export function MaintenancePage() {
       </Modal>
 
       <Modal open={schedModal} onClose={() => setSchedModal(false)} title={editingSched ? 'Cập nhật lịch bảo trì' : 'Tạo lịch bảo trì'}>
-        <form onSubmit={handleSaveSched} className="space-y-4">
-          <Select label="Thiết bị" required value={schedForm.assetId} onChange={(e) => setSchedForm({ ...schedForm, assetId: e.target.value })}>
+        <form noValidate onSubmit={handleSaveSched} className="space-y-4">
+          <Select label="Thiết bị *" required value={schedForm.assetId} onChange={(e) => setSchedForm({ ...schedForm, assetId: e.target.value })}>
             <option value="">-- Chọn thiết bị --</option>
             {assets.map((a) => (
               <option key={a.id} value={a.id}>{a.code} - {a.name}</option>
             ))}
           </Select>
-          <Input label="Tiêu đề lịch bảo trì" required value={schedForm.title} onChange={(e) => setSchedForm({ ...schedForm, title: e.target.value })} />
+          <Input label="Tiêu đề lịch bảo trì *" required value={schedForm.title} onChange={(e) => setSchedForm({ ...schedForm, title: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Chu kỳ (ngày)" type="number" min={1} required value={schedForm.frequencyDays} onChange={(e) => setSchedForm({ ...schedForm, frequencyDays: e.target.value })} />
-            <Input label="Ngày kế tiếp" type="date" required value={schedForm.nextDueDate} onChange={(e) => setSchedForm({ ...schedForm, nextDueDate: e.target.value })} />
+            <Input label="Chu kỳ (ngày) *" type="number" min={1} required value={schedForm.frequencyDays} onChange={(e) => setSchedForm({ ...schedForm, frequencyDays: e.target.value })} />
+            <Input label="Ngày kế tiếp *" type="date" required value={schedForm.nextDueDate} onChange={(e) => setSchedForm({ ...schedForm, nextDueDate: e.target.value })} />
           </div>
           <Select label="Kỹ thuật viên phụ trách" value={schedForm.assignedTechnicianId} onChange={(e) => setSchedForm({ ...schedForm, assignedTechnicianId: e.target.value })}>
             <option value="">-- Chưa chỉ định --</option>
@@ -498,8 +615,13 @@ export function MaintenancePage() {
       </Modal>
 
       <Modal open={logModal} onClose={() => setLogModal(false)} title="Ghi nhận kết quả bảo trì">
-        <form onSubmit={handleRecordLog} className="space-y-4">
-          <Select label="Thiết bị" required value={logForm.assetId} onChange={(e) => setLogForm({ ...logForm, assetId: e.target.value })}>
+        <form noValidate onSubmit={handleRecordLog} className="space-y-4">
+          {logForm.scheduleTitle && (
+            <div className="rounded-lg border border-ocean-primary/25 bg-ocean-surface/50 px-3 py-2 text-xs text-ocean-text">
+              Đang hoàn thành lịch bảo trì: <strong>{logForm.scheduleTitle}</strong>
+            </div>
+          )}
+          <Select label="Thiết bị *" required value={logForm.assetId} onChange={(e) => setLogForm({ ...logForm, assetId: e.target.value })}>
             <option value="">-- Chọn thiết bị --</option>
             {assets.map((a) => (
               <option key={a.id} value={a.id}>{a.code} - {a.name}</option>
@@ -507,12 +629,12 @@ export function MaintenancePage() {
           </Select>
           <div className="grid grid-cols-2 gap-3">
             <Select label="Kết quả" value={logForm.result} onChange={(e) => setLogForm({ ...logForm, result: e.target.value })}>
-              <option value="COMPLETED">Hoàn thành tốt (COMPLETED)</option>
-              <option value="ISSUE_FOUND">Phát hiện sự cố (ISSUE_FOUND)</option>
+              <option value="COMPLETED">Hoàn thành tốt</option>
+              <option value="ISSUE_FOUND">Phát hiện sự cố</option>
             </Select>
             <Input label="Chi phí (VNĐ)" type="number" min={0} value={logForm.cost} onChange={(e) => setLogForm({ ...logForm, cost: e.target.value })} />
           </div>
-          <Textarea label="Nội dung thực hiện & ghi chú kỹ thuật" rows={4} required value={logForm.summary} onChange={(e) => setLogForm({ ...logForm, summary: e.target.value })} />
+          <Textarea label="Nội dung thực hiện & ghi chú kỹ thuật *" rows={4} required value={logForm.summary} onChange={(e) => setLogForm({ ...logForm, summary: e.target.value })} />
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setLogModal(false)}>Hủy</Button>
             <Button type="submit" loading={submitting}>Ghi nhận</Button>

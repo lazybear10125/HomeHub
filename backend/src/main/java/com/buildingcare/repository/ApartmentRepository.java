@@ -29,6 +29,12 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
     long countByStatusAndDeletedAtIsNull(ApartmentStatus status);
     long countByFloorIdAndDeletedAtIsNull(Long floorId);
 
+    @Query("SELECT COUNT(a) FROM Apartment a JOIN a.floor f WHERE a.deletedAt IS NULL AND f.zoneType = com.buildingcare.entity.enums.FloorZoneType.RESIDENTIAL")
+    long countResidentialApartments();
+
+    @Query("SELECT COUNT(a) FROM Apartment a JOIN a.floor f WHERE a.deletedAt IS NULL AND f.zoneType = com.buildingcare.entity.enums.FloorZoneType.RESIDENTIAL AND a.status = :status")
+    long countResidentialApartmentsByStatus(@Param("status") ApartmentStatus status);
+
     default Page<Apartment> searchApartments(String keyword,
                                              Long buildingId,
                                              Long floorId,
@@ -43,6 +49,7 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
     @Query(value = """
             SELECT a FROM Apartment a JOIN FETCH a.building b JOIN FETCH a.floor f
             WHERE a.deletedAt IS NULL
+              AND f.zoneType = com.buildingcare.entity.enums.FloorZoneType.RESIDENTIAL
               AND (:hasKeyword = false OR LOWER(a.apartmentCode) LIKE :pattern
                    OR LOWER(a.apartmentNumber) LIKE :pattern
                    OR LOWER(b.code) LIKE :pattern
@@ -54,8 +61,9 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
               AND (:status IS NULL OR a.status = :status)
             """,
             countQuery = """
-            SELECT COUNT(a) FROM Apartment a JOIN a.building b
+            SELECT COUNT(a) FROM Apartment a JOIN a.building b JOIN a.floor f
             WHERE a.deletedAt IS NULL
+              AND f.zoneType = com.buildingcare.entity.enums.FloorZoneType.RESIDENTIAL
               AND (:hasKeyword = false OR LOWER(a.apartmentCode) LIKE :pattern
                    OR LOWER(a.apartmentNumber) LIKE :pattern
                    OR LOWER(b.code) LIKE :pattern

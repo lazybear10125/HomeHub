@@ -152,10 +152,10 @@ class SeedDataVerificationTest {
         assertEquals(periodsAfterFirst, utilityBillingPeriodRepository.count(), "Duplicate periods created on re-seed");
         assertEquals(readingsAfterFirst, utilityMeterReadingRepository.count(), "Duplicate readings created on re-seed");
 
-        // 1. Scale check: Tòa A, 12 floors, 5 units/floor = 60 apartments (A0101..A1205)
+        // 1. Scale check: Tòa A, 16 floors (1-4 COMMERCIAL = 0 apts, 5-16 RESIDENTIAL x 5 units = 60 apartments A0501..A1605)
         Building buildingA = buildingRepository.findByCodeIgnoreCase("A").orElseThrow();
         List<Floor> floors = floorRepository.findByBuildingIdOrderByFloorNumberAsc(buildingA.getId());
-        assertEquals(12, floors.size(), "Must have exactly 12 floors");
+        assertEquals(16, floors.size(), "Must have exactly 16 floors");
 
         List<Apartment> allApartments = apartmentRepository.findAll();
         assertEquals(60, allApartments.size(), "Must have exactly 60 apartments");
@@ -163,6 +163,12 @@ class SeedDataVerificationTest {
         Set<String> seenCodes = new HashSet<>();
         for (Floor f : floors) {
             List<Apartment> floorApts = apartmentRepository.findByFloorIdAndDeletedAtIsNullOrderByApartmentCodeAsc(f.getId());
+            if (f.getFloorNumber() < FloorZoneType.MIN_RESIDENTIAL_FLOOR) {
+                assertEquals(FloorZoneType.COMMERCIAL, f.getZoneType(), "Floor " + f.getFloorNumber() + " must be COMMERCIAL");
+                assertEquals(0, floorApts.size(), "Commercial floor " + f.getFloorNumber() + " must have 0 residential apartments");
+                continue;
+            }
+            assertEquals(FloorZoneType.RESIDENTIAL, f.getZoneType(), "Floor " + f.getFloorNumber() + " must be RESIDENTIAL");
             assertEquals(5, floorApts.size(), "Floor " + f.getFloorNumber() + " must have 5 apartments");
             for (Apartment a : floorApts) {
                 assertTrue(seenCodes.add(a.getApartmentCode()), "Duplicate apartment code: " + a.getApartmentCode());
@@ -170,8 +176,9 @@ class SeedDataVerificationTest {
                 assertEquals(String.format("A%02d%s", f.getFloorNumber(), a.getApartmentNumber()), a.getApartmentCode());
             }
         }
-        assertTrue(seenCodes.contains("A0101"));
-        assertTrue(seenCodes.contains("A1205"));
+        assertTrue(seenCodes.contains("A0501"));
+        assertTrue(seenCodes.contains("A1301"));
+        assertTrue(seenCodes.contains("A1605"));
 
         // 2. Varied area & status distribution
         assertTrue(allApartments.stream().anyMatch(a -> a.getRoomCount() == 1 && a.getArea().compareTo(new BigDecimal("55")) <= 0));
@@ -187,8 +194,8 @@ class SeedDataVerificationTest {
         assertTrue(apartmentOwnerRepository.existsByApartmentIdAndActiveTrue(a0501.getId()), "A0501 should have owner without residents");
         assertFalse(apartmentResidentRepository.existsByApartmentIdAndActiveTrue(a0501.getId()));
 
-        Apartment a0202 = apartmentRepository.findByApartmentCodeAndDeletedAtIsNull("A0202").orElseThrow();
-        assertEquals(2, apartmentOwnerRepository.findByApartmentIdAndActiveTrue(a0202.getId()).size(), "A0202 co-owners");
+        Apartment a0202 = apartmentRepository.findByApartmentCodeAndDeletedAtIsNull("A1402").orElseThrow();
+        assertEquals(2, apartmentOwnerRepository.findByApartmentIdAndActiveTrue(a0202.getId()).size(), "A1402 co-owners");
         assertEquals(0, new BigDecimal("100.00").compareTo(apartmentOwnerRepository.sumActiveOwnershipPercentage(a0202.getId())));
 
         // 4. Strict invoice-payment math consistency
@@ -250,7 +257,7 @@ class SeedDataVerificationTest {
 
         mockMvc.perform(get("/api/dashboard/resident").header("Authorization", "Bearer " + residentToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.apartmentCodes", hasItem("A0101")));
+                .andExpect(jsonPath("$.data.apartmentCodes", hasItem("A1301")));
 
         // Verify all operational & resident endpoints return full non-empty DEMO data
         mockMvc.perform(get("/api/contracts/my").header("Authorization", "Bearer " + residentToken))
@@ -304,12 +311,13 @@ class SeedDataVerificationTest {
         // Search & filter checks on GET /api/apartments (all 10 scenarios)
         Long buildingAId = buildingRepository.findByCodeIgnoreCase("A").orElseThrow().getId();
         Long floor1Id = floorRepository.findByBuildingIdAndFloorNumber(buildingAId, 1).orElseThrow().getId();
+        Long floor13Id = floorRepository.findByBuildingIdAndFloorNumber(buildingAId, 13).orElseThrow().getId();
 
-        mockMvc.perform(get("/api/apartments").param("keyword", "A0101")
+        mockMvc.perform(get("/api/apartments").param("keyword", "A1301")
                         .header("Authorization", "Bearer " + managerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
-                .andExpect(jsonPath("$.data.content[0].apartmentCode").value("A0101"));
+                .andExpect(jsonPath("$.data.content[0].apartmentCode").value("A1301"));
 
         mockMvc.perform(get("/api/apartments").param("keyword", "05")
                         .header("Authorization", "Bearer " + managerToken))
@@ -331,10 +339,19 @@ class SeedDataVerificationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(12));
 
+        // Commercial floor 1 has 0 residential apartments
         mockMvc.perform(get("/api/apartments")
                         .param("buildingId", String.valueOf(buildingAId))
                         .param("floorId", String.valueOf(floor1Id))
                         .param("floorNumber", "1")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+
+        mockMvc.perform(get("/api/apartments")
+                        .param("buildingId", String.valueOf(buildingAId))
+                        .param("floorId", String.valueOf(floor13Id))
+                        .param("floorNumber", "13")
                         .header("Authorization", "Bearer " + managerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(5));
@@ -345,9 +362,9 @@ class SeedDataVerificationTest {
                 .andExpect(jsonPath("$.data.totalElements").value(3));
 
         mockMvc.perform(get("/api/apartments")
-                        .param("keyword", "A01")
+                        .param("keyword", "A13")
                         .param("buildingId", String.valueOf(buildingAId))
-                        .param("floorNumber", "1")
+                        .param("floorNumber", "13")
                         .param("status", "OCCUPIED")
                         .param("page", "0")
                         .param("size", "2")

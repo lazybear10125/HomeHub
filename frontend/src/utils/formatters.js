@@ -46,6 +46,23 @@ export function formatCurrency(amount) {
   }).format(Number(amount));
 }
 
+export function formatCompactVnd(amount) {
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return '0';
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  if (abs >= 1_000_000_000) {
+    return `${sign}${(abs / 1_000_000_000).toFixed(1).replace(/\.0$/, '')} tỷ`;
+  }
+  if (abs >= 1_000_000) {
+    return `${sign}${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')} tr`;
+  }
+  if (abs >= 1_000) {
+    return `${sign}${Math.round(abs / 1_000)}k`;
+  }
+  return `${sign}${Math.round(abs)}`;
+}
+
 export function formatDate(value) {
   if (!value) return '—';
   const date = new Date(value);
@@ -228,3 +245,142 @@ export const INVITATION_STATUS_META = {
   EXPIRED: { label: 'Hết hạn', variant: 'neutral' },
   CANCELLED: { label: 'Đã hủy', variant: 'danger' },
 };
+
+export const PAYMENT_METHOD_LABELS = {
+  CASH: 'Tiền mặt',
+  BANK_TRANSFER: 'Chuyển khoản',
+  EWALLET: 'Ví điện tử',
+  CARD: 'Thẻ ngân hàng',
+  OTHER: 'Khác',
+};
+
+export const FEE_CATEGORY_LABELS = {
+  MANAGEMENT: 'Phí quản lý',
+  MOTORBIKE_PARKING: 'Gửi xe máy',
+  CAR_PARKING: 'Gửi ô tô',
+  ELECTRICITY: 'Tiền điện',
+  WATER: 'Tiền nước',
+  CLEANING: 'Vệ sinh',
+  OTHER: 'Dịch vụ khác',
+};
+
+export const FEE_CALC_METHOD_LABELS = {
+  FIXED: 'Cố định',
+  PER_SQM: 'Theo m²',
+  PER_VEHICLE: 'Theo xe',
+  USAGE: 'Theo chỉ số',
+};
+
+export const ANNOUNCEMENT_TYPE_LABELS = {
+  GENERAL: 'Thông báo chung',
+  BILLING: 'Hóa đơn & Phí',
+  MAINTENANCE: 'Bảo trì',
+  URGENT: 'Khẩn cấp',
+  SECURITY: 'An ninh',
+  EVENT: 'Sự kiện',
+};
+
+export const COMMON_STATUS_META = {
+  ACTIVE: { label: 'Hoạt động', variant: 'success' },
+  INACTIVE: { label: 'Ngừng hoạt động', variant: 'neutral' },
+  LOCKED: { label: 'Đã khóa', variant: 'danger' },
+  MAINTENANCE: { label: 'Đang bảo trì', variant: 'warning' },
+  BROKEN: { label: 'Hỏng hóc', variant: 'danger' },
+  RETIRED: { label: 'Đã thanh lý', variant: 'neutral' },
+};
+
+export const SYNC_SOURCE_LABELS = {
+  ENV: 'Biến môi trường (ENV)',
+  DB_OVERRIDE: 'Cấu hình trên hệ thống',
+  DEFAULT: 'Mặc định',
+};
+
+export const ACTIVITY_ACTION_LABELS = {
+  LOGIN: 'Đăng nhập',
+  LOGOUT: 'Đăng xuất',
+  REGISTER: 'Đăng ký tài khoản',
+  CREATE_USER: 'Tạo tài khoản',
+  UPDATE_USER: 'Cập nhật tài khoản',
+  UPDATE_USER_STATUS: 'Đổi trạng thái tài khoản',
+  ASSIGN_ROLES: 'Phân quyền tài khoản',
+  ADMIN_SEND_PASSWORD_RESET: 'Gửi đặt lại mật khẩu',
+  CHANGE_PASSWORD: 'Đổi mật khẩu',
+  CREATE_BUILDING: 'Tạo tòa nhà',
+  UPDATE_BUILDING: 'Cập nhật tòa nhà',
+  DELETE_BUILDING: 'Xóa tòa nhà',
+  CREATE_FLOOR: 'Tạo tầng',
+  UPDATE_FLOOR: 'Cập nhật tầng',
+  DELETE_FLOOR: 'Xóa tầng',
+  CREATE_APARTMENT: 'Tạo căn hộ',
+  UPDATE_APARTMENT: 'Cập nhật căn hộ',
+  DELETE_APARTMENT: 'Xóa căn hộ',
+  CREATE_RESIDENT: 'Thêm cư dân',
+  UPDATE_RESIDENT: 'Cập nhật cư dân',
+  ASSIGN_RESIDENT: 'Gán cư dân vào căn hộ',
+  AUTO_DEACTIVATE_VEHICLE: 'Tự động ngừng xe',
+  CREATE_INVOICE: 'Tạo hóa đơn',
+  UPDATE_INVOICE: 'Cập nhật hóa đơn',
+  CANCEL_INVOICE: 'Hủy hóa đơn',
+  GENERATE_INVOICES: 'Phát hành hóa đơn hàng loạt',
+  CREATE_PAYMENT: 'Ghi nhận thanh toán',
+  CONFIRM_PAYMENT: 'Xác nhận thanh toán',
+  REJECT_PAYMENT: 'Từ chối thanh toán',
+  CREATE_COMPLAINT: 'Tạo phản ánh',
+  ASSIGN_COMPLAINT: 'Phân công phản ánh',
+  UPDATE_COMPLAINT_STATUS: 'Cập nhật trạng thái phản ánh',
+  SLA_OVERDUE_ALERT: 'Cảnh báo quá hạn SLA',
+  CREATE_ANNOUNCEMENT: 'Phát hành thông báo',
+  UPDATE_SETTING: 'Cập nhật cấu hình',
+  GOOGLE_SHEETS_SYNC: 'Đồng bộ Google Sheets',
+  FORGOT_PASSWORD_REQUEST: 'Yêu cầu đặt lại mật khẩu',
+  RESET_PASSWORD: 'Đặt lại mật khẩu',
+  UPLOAD_BUILDING_DOCUMENT: 'Tải lên tài liệu',
+  DELETE_BUILDING_DOCUMENT: 'Xóa tài liệu',
+  CONFIRM_COMPLAINT: 'Xác nhận phản ánh',
+  REJECT_COMPLAINT: 'Từ chối phản ánh',
+  REGISTER_VEHICLE: 'Đăng ký phương tiện',
+  DEACTIVATE_VEHICLE: 'Ngừng đăng ký phương tiện',
+  CREATE_UTILITY_TARIFF: 'Tạo biểu giá điện/nước',
+  UPDATE_UTILITY_TARIFF: 'Cập nhật biểu giá điện/nước',
+  ACTIVATE_UTILITY_TARIFF: 'Kích hoạt biểu giá điện/nước',
+  DEACTIVATE_UTILITY_TARIFF: 'Ngừng biểu giá điện/nước',
+  SAVE_UTILITY_PERIOD: 'Lưu kỳ ghi chỉ số',
+  LOCK_UTILITY_PERIOD: 'Khóa kỳ ghi chỉ số',
+  UNLOCK_UTILITY_PERIOD: 'Mở khóa kỳ ghi chỉ số',
+  SAVE_UTILITY_READINGS: 'Lưu chỉ số điện/nước',
+  TECH_SUBMIT_UTILITY_READING: 'KTV gửi chỉ số điện/nước',
+  CONFIRM_UTILITY_READING: 'Xác nhận chỉ số điện/nước',
+  AI_SCAN_UTILITY_METER: 'AI quét chỉ số đồng hồ',
+};
+
+export const ACTIVITY_ENTITY_LABELS = {
+  USER: 'Tài khoản',
+  BUILDING: 'Tòa nhà',
+  FLOOR: 'Tầng',
+  APARTMENT: 'Căn hộ',
+  RESIDENT: 'Cư dân',
+  VEHICLE: 'Phương tiện',
+  CONTRACT: 'Hợp đồng',
+  INVOICE: 'Hóa đơn',
+  PAYMENT: 'Thanh toán',
+  COMPLAINT: 'Phản ánh',
+  ANNOUNCEMENT: 'Thông báo',
+  BUILDING_DOCUMENT: 'Tài liệu',
+  MAINTENANCE_SCHEDULE: 'Bảo trì',
+  BUILDING_ASSET: 'Thiết bị',
+  SYSTEM_SETTING: 'Cấu hình',
+  UTILITY: 'Điện / Nước',
+  UTILITY_READING: 'Chỉ số điện/nước',
+  UTILITY_PERIOD: 'Kỳ ghi chỉ số',
+  UTILITY_TARIFF: 'Biểu giá điện/nước',
+  GOOGLE_SHEETS: 'Google Sheets',
+};
+
+export function localizeSlaPriorityText(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(/\b(mức\s+)URGENT\b/gi, '$1Khẩn cấp')
+    .replace(/\b(mức\s+)HIGH\b/gi, '$1Cao')
+    .replace(/\b(mức\s+)MEDIUM\b/gi, '$1Trung bình')
+    .replace(/\b(mức\s+)LOW\b/gi, '$1Thấp');
+}

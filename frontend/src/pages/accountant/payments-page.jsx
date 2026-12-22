@@ -10,6 +10,7 @@ import {
   extractApiError,
   formatCurrency,
   formatDateTime,
+  PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_META,
   resolveMediaUrl,
   resolveQrTemplateUrl,
@@ -204,6 +205,7 @@ export function PaymentsPage() {
         </SearchFilterBar>
 
         <DataTable
+          compact
           data={items}
           loading={loading}
           error={error}
@@ -211,45 +213,62 @@ export function PaymentsPage() {
           columns={[
             {
               key: "paymentCode",
-              title: "Mã GD",
+              title: "Giao dịch",
               render: (p) => (
-                <span className="font-semibold">{p.paymentCode}</span>
+                <div className="min-w-0 max-w-[150px]">
+                  <div className="font-semibold text-ocean-text whitespace-nowrap">
+                    {p.paymentCode}
+                  </div>
+                  <div
+                    className="text-xs text-ocean-text/55 truncate"
+                    title={p.transactionReference || ""}
+                  >
+                    {p.transactionReference || "—"}
+                  </div>
+                </div>
               ),
             },
-            { key: "invoiceCode", title: "Hóa đơn" },
-            { key: "apartmentCode", title: "Căn hộ" },
-            { key: "paymentMethod", title: "Phương thức" },
+            {
+              key: "invoiceCode",
+              title: "Hóa đơn",
+              render: (p) => (
+                <div className="whitespace-nowrap">
+                  <div className="font-medium text-ocean-text">{p.invoiceCode}</div>
+                  <div className="text-xs text-ocean-text/60">Căn hộ {p.apartmentCode}</div>
+                </div>
+              ),
+            },
+            {
+              key: "paymentMethod",
+              title: "Phương thức",
+              tdClassName: "whitespace-nowrap",
+              render: (p) => (
+                <div>
+                  <div>{PAYMENT_METHOD_LABELS[p.paymentMethod] || p.paymentMethod}</div>
+                  {p.proofImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewUrl(resolveMediaUrl(p.proofImageUrl))}
+                      className="text-xs text-ocean-primary hover:underline mt-0.5"
+                    >
+                      Xem chứng từ
+                    </button>
+                  )}
+                </div>
+              ),
+            },
             {
               key: "amount",
               title: "Số tiền",
+              className: "whitespace-nowrap",
+              tdClassName: "whitespace-nowrap",
               render: (p) => <strong>{formatCurrency(p.amount)}</strong>,
-            },
-            {
-              key: "transactionReference",
-              title: "Mã tham chiếu",
-              render: (p) => p.transactionReference || "—",
-            },
-            {
-              key: "proofImageUrl",
-              title: "Chứng từ",
-              render: (p) =>
-                p.proofImageUrl ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setPreviewUrl(resolveMediaUrl(p.proofImageUrl))
-                    }
-                  >
-                    Xem ảnh
-                  </Button>
-                ) : (
-                  "—"
-                ),
             },
             {
               key: "status",
               title: "Trạng thái",
+              className: "whitespace-nowrap",
+              tdClassName: "whitespace-nowrap",
               render: (p) => {
                 const m = PAYMENT_STATUS_META[p.status] || {
                   label: p.status,
@@ -261,28 +280,34 @@ export function PaymentsPage() {
             {
               key: "paidAt",
               title: "Thời gian",
+              className: "whitespace-nowrap",
+              tdClassName: "whitespace-nowrap text-xs text-ocean-text/75",
               render: (p) => formatDateTime(p.paidAt),
             },
             {
               key: "actions",
               title: "Thao tác",
+              className: "text-right whitespace-nowrap",
+              tdClassName: "whitespace-nowrap",
               render: (p) => (
-                <div className="flex flex-wrap gap-1">
+                <div className="flex items-center justify-end gap-1">
                   {canConfirm && p.status === "PENDING" && (
                     <>
                       <Button
                         size="sm"
                         variant="success"
+                        className="!px-2 !gap-1"
                         onClick={() => handleConfirm(p.id)}
                       >
-                        <Check className="h-3.5 w-3.5" /> Duyệt
+                        <Check className="h-3.5 w-3.5 shrink-0" /> Duyệt
                       </Button>
                       <Button
                         size="sm"
                         variant="danger"
+                        className="!px-2 !gap-1"
                         onClick={() => setRejectTarget(p)}
                       >
-                        <X className="h-3.5 w-3.5" /> Từ chối
+                        <X className="h-3.5 w-3.5 shrink-0" /> Từ chối
                       </Button>
                     </>
                   )}
@@ -290,9 +315,10 @@ export function PaymentsPage() {
                     <Button
                       size="sm"
                       variant="secondary"
+                      className="!px-2 !gap-1"
                       onClick={() => handleDownloadReceipt(p.id, p.paymentCode)}
                     >
-                      <Download className="h-3.5 w-3.5" /> Phiếu thu PDF
+                      <Download className="h-3.5 w-3.5 shrink-0" /> Phiếu thu PDF
                     </Button>
                   )}
                 </div>

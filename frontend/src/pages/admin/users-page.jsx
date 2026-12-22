@@ -175,19 +175,36 @@ export function UsersPage() {
         </SearchFilterBar>
 
         <DataTable
+          compact
           data={items}
           loading={loading}
           error={error}
           onRetry={() => load(page)}
           columns={[
-            { key: 'username', title: 'Tên đăng nhập', render: (u) => <span className="font-semibold">{u.username}</span> },
-            { key: 'fullName', title: 'Họ tên' },
-            { key: 'email', title: 'Email', render: (u) => u.email || '—' },
+            {
+              key: 'username',
+              title: 'Tài khoản',
+              render: (u) => (
+                <div className="min-w-0 max-w-[260px]">
+                  <div className="flex items-baseline gap-1.5 min-w-0">
+                    <span className="font-semibold text-ocean-text truncate" title={u.fullName || u.username}>
+                      {u.fullName || u.username}
+                    </span>
+                    <span className="text-xs text-ocean-text/55 truncate max-w-[120px] shrink-0" title={u.username}>
+                      @{u.username}
+                    </span>
+                  </div>
+                  <div className="text-xs text-ocean-text/60 truncate" title={u.email || ''}>
+                    {u.email || '—'}
+                  </div>
+                </div>
+              ),
+            },
             {
               key: 'roles',
               title: 'Vai trò',
               render: (u) => (
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1 max-w-[155px]">
                   {(u.roles || []).map((r) => (
                     <Badge key={r} variant="primary">{ROLE_LABELS[r] || r}</Badge>
                   ))}
@@ -197,21 +214,31 @@ export function UsersPage() {
             {
               key: 'status',
               title: 'Trạng thái',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (u) => (
                 <Badge variant={u.status === 'ACTIVE' ? 'success' : 'danger'}>
                   {u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
                 </Badge>
               ),
             },
-            { key: 'lastLoginAt', title: 'Đăng nhập gần nhất', render: (u) => formatDateTime(u.lastLoginAt) },
+            {
+              key: 'lastLoginAt',
+              title: 'Đăng nhập gần nhất',
+              tdClassName: 'whitespace-nowrap text-xs text-ocean-text/75',
+              render: (u) => formatDateTime(u.lastLoginAt),
+            },
             {
               key: 'actions',
               title: 'Thao tác',
+              className: 'text-right whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (u) => (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center justify-end gap-1">
                   <Button
                     size="sm"
                     variant="ghost"
+                    className="!px-2"
                     title="Sửa thông tin"
                     onClick={() => {
                       setEditUser(u);
@@ -223,6 +250,7 @@ export function UsersPage() {
                   <Button
                     size="sm"
                     variant="ghost"
+                    className="!px-2"
                     title="Đặt lại mật khẩu"
                     onClick={() => handleSendReset(u)}
                   >
@@ -231,19 +259,21 @@ export function UsersPage() {
                   <Button
                     size="sm"
                     variant="secondary"
+                    className="!px-2 !gap-1"
                     onClick={() => {
                       setRoleModalUser(u);
                       setSelectedRoles(u.roles || []);
                     }}
                   >
-                    <Shield className="h-3.5 w-3.5" /> Quyền
+                    <Shield className="h-3.5 w-3.5 shrink-0" /> Quyền
                   </Button>
                   <Button
                     size="sm"
                     variant={u.status === 'ACTIVE' ? 'danger' : 'success'}
+                    className="!px-2 !gap-1"
                     onClick={() => setStatusConfirmUser(u)}
                   >
-                    {u.status === 'ACTIVE' ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+                    {u.status === 'ACTIVE' ? <Lock className="h-3.5 w-3.5 shrink-0" /> : <Unlock className="h-3.5 w-3.5 shrink-0" />}
                     {u.status === 'ACTIVE' ? 'Khóa' : 'Mở'}
                   </Button>
                 </div>

@@ -204,18 +204,53 @@ class Stage3And4CoreFixesIntegrationTest {
         assertTrue(statements.stream().anyMatch(s -> s.contains("uk_complaint_assignments_current")));
         assertTrue(statements.stream().anyMatch(s -> s.contains("uk_vehicles_plate_active")));
 
+        // Commercial floor (1-4) must be rejected when creating residential apartments
+        mockMvc.perform(post("/api/apartments")
+                        .header("Authorization", "Bearer " + tokenFor(adminUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "buildingId", buildingA.getId(),
+                                "floorNumber", 3,
+                                "apartmentNumber", "99",
+                                "area", 65,
+                                "roomCount", 2
+                        ))))
+                .andExpect(status().isBadRequest());
+
+        // Floor zone policy: floor < 5 cannot be RESIDENTIAL, floor >= 5 cannot be COMMERCIAL
+        mockMvc.perform(post("/api/floors")
+                        .header("Authorization", "Bearer " + tokenFor(adminUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "buildingId", buildingA.getId(),
+                                "floorNumber", 2,
+                                "name", "Tầng 02",
+                                "zoneType", "RESIDENTIAL"
+                        ))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/floors")
+                        .header("Authorization", "Bearer " + tokenFor(adminUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "buildingId", buildingA.getId(),
+                                "floorNumber", 18,
+                                "name", "Tầng 18",
+                                "zoneType", "COMMERCIAL"
+                        ))))
+                .andExpect(status().isBadRequest());
+
         MvcResult createdRes = mockMvc.perform(post("/api/apartments")
                         .header("Authorization", "Bearer " + tokenFor(adminUser))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "buildingId", buildingA.getId(),
-                                "floorNumber", 1,
+                                "floorNumber", 5,
                                 "apartmentNumber", "99",
                                 "area", 65,
                                 "roomCount", 2
                         ))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.apartmentCode").value("A0199"))
+                .andExpect(jsonPath("$.data.apartmentCode").value("A0599"))
                 .andReturn();
         long apt99Id = objectMapper.readTree(createdRes.getResponse().getContentAsString())
                 .path("data").path("id").asLong();
@@ -230,13 +265,13 @@ class Stage3And4CoreFixesIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "buildingId", buildingA.getId(),
-                                "floorNumber", 1,
+                                "floorNumber", 5,
                                 "apartmentNumber", "99",
                                 "area", 72,
                                 "roomCount", 2
                         ))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.apartmentCode").value("A0199"));
+                .andExpect(jsonPath("$.data.apartmentCode").value("A0599"));
     }
 
     @Test

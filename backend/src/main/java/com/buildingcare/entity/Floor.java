@@ -1,5 +1,6 @@
 package com.buildingcare.entity;
 
+import com.buildingcare.entity.enums.FloorZoneType;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -39,6 +40,11 @@ public class Floor {
     @Builder.Default
     private String status = "ACTIVE";
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "zone_type", nullable = false, length = 20)
+    @Builder.Default
+    private FloorZoneType zoneType = FloorZoneType.RESIDENTIAL;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -53,10 +59,16 @@ public class Floor {
         if (this.status == null) {
             this.status = "ACTIVE";
         }
+        if (this.zoneType == null && this.floorNumber != null) {
+            this.zoneType = FloorZoneType.defaultZoneForFloor(this.floorNumber);
+        }
     }
 
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+        if (this.zoneType == null && this.floorNumber != null) {
+            this.zoneType = FloorZoneType.defaultZoneForFloor(this.floorNumber);
+        }
     }
 }

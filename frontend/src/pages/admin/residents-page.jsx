@@ -237,6 +237,7 @@ export function ResidentsPage() {
         <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm họ tên, CCCD, SĐT, email..." />
 
         <DataTable
+          compact
           data={residents}
           loading={loading}
           error={error}
@@ -265,18 +266,21 @@ export function ResidentsPage() {
             {
               key: 'actions',
               title: 'Thao tác',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (r) => (
                 <div className="flex items-center gap-1">
                   <Button
                     size="sm"
                     variant="secondary"
+                    className="!px-2 !gap-1"
                     onClick={() => {
                       setAssignModal(r);
                       setAssignForm({ ...assignForm, apartmentId: apartments[0]?.id || '' });
                     }}
                     title="Gán căn hộ"
                   >
-                    <UserPlus className="h-3.5 w-3.5" /> Gán căn
+                    <UserPlus className="h-3.5 w-3.5 shrink-0" /> Gán căn
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => handleSendActivation(r)} title="Cấp kích hoạt tài khoản">
                     <KeyRound className="h-4 w-4" />

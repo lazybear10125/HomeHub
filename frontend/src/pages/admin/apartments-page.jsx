@@ -106,7 +106,7 @@ export function ApartmentsPage() {
     setEditing(null);
     reset({
       buildingId: buildingIdFilter || buildings[0]?.id || '',
-      floorNumber: 1,
+      floorNumber: 5,
       apartmentNumber: '',
       area: 70,
       roomCount: 2,
@@ -312,9 +312,9 @@ export function ApartmentsPage() {
               ))}
             </Select>
             <Input
-              label="Số tầng"
+              label="Số tầng (từ tầng 5)"
               type="number"
-              min="1"
+              min="5"
               disabled={Boolean(editing?.codeLocked)}
               placeholder="VD: 12"
               error={errors.floorNumber?.message}

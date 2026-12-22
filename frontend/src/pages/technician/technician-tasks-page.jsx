@@ -108,6 +108,7 @@ export function TechnicianTasksPage() {
 
       <Card>
         <DataTable
+          compact
           data={tasks}
           loading={loading}
           error={error}
@@ -116,6 +117,8 @@ export function TechnicianTasksPage() {
             {
               key: "complaintCode",
               title: "Mã sự cố",
+              className: "whitespace-nowrap",
+              tdClassName: "whitespace-nowrap",
               render: (t) => (
                 <strong className="text-ocean-primary-strong">
                   {t.complaintCode}

@@ -1,6 +1,20 @@
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Button, EmptyState, ErrorState, LoadingState } from './ui';
 
+export function paginateItems(items = [], page = 0, pageSize = 10) {
+  const list = Array.isArray(items) ? items : [];
+  const totalElements = list.length;
+  const totalPages = Math.max(1, Math.ceil(totalElements / pageSize));
+  const safePage = Math.min(Math.max(0, Number(page) || 0), totalPages - 1);
+  const start = safePage * pageSize;
+  return {
+    items: list.slice(start, start + pageSize),
+    page: safePage,
+    totalPages,
+    totalElements,
+  };
+}
+
 export function SearchFilterBar({
   searchValue,
   onSearchChange,
@@ -66,6 +80,7 @@ export function DataTable({
   emptyTitle,
   emptyDescription,
   rowKey = 'id',
+  compact = false,
 }) {
   if (loading) return <LoadingState />;
   if (error) return <ErrorState message={error} onRetry={onRetry} />;
@@ -73,15 +88,17 @@ export function DataTable({
     return <EmptyState title={emptyTitle} description={emptyDescription} />;
   }
 
+  const cellPadding = compact ? 'px-3 py-2.5' : 'px-4 py-3';
+
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-ocean-border/15 text-sm">
+    <div className="w-full overflow-x-auto">
+      <table className="w-full divide-y divide-ocean-border/15 text-sm">
         <thead className="bg-ocean-surface">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
-                className={`px-4 py-3 text-left text-xs font-semibold uppercase text-ocean-primary-strong ${
+                className={`${cellPadding} text-left text-xs font-semibold uppercase text-ocean-primary-strong ${
                   col.className || ''
                 }`}
               >
@@ -94,7 +111,7 @@ export function DataTable({
           {data.map((row, idx) => (
             <tr key={row[rowKey] ?? idx} className="hover:bg-ocean-surface/60 transition-colors duration-fast">
               {columns.map((col) => (
-                <td key={col.key} className={`px-4 py-3 text-ocean-text align-middle ${col.tdClassName || ''}`}>
+                <td key={col.key} className={`${cellPadding} text-ocean-text align-middle ${col.tdClassName || ''}`}>
                   {col.render ? col.render(row) : row[col.key] ?? '—'}
                 </td>
               ))}

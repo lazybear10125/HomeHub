@@ -43,6 +43,7 @@ public class ComplaintService {
     private final ComplaintCommentRepository commentRepository;
     private final ComplaintStatusHistoryRepository statusHistoryRepository;
     private final ComplaintRatingRepository ratingRepository;
+    private final HvacEquipmentRepository hvacEquipmentRepository;
     private final ApartmentRepository apartmentRepository;
     private final UserRepository userRepository;
     private final BuildingService buildingService;
@@ -147,6 +148,12 @@ public class ComplaintService {
         ComplaintCategory category = categoryRepository.findById(req.getCategoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục phản ánh"));
 
+        HvacEquipment linkedEquipment = null;
+        if (req.getHvacEquipmentId() != null) {
+            linkedEquipment = hvacEquipmentRepository.findByIdAndDeletedAtIsNull(req.getHvacEquipmentId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thiết bị HVAC liên quan"));
+        }
+
         String code = generateComplaintCode();
         ComplaintPriority priority = req.getPriority() != null ? req.getPriority() : ComplaintPriority.MEDIUM;
         Complaint complaint = Complaint.builder()
@@ -154,6 +161,7 @@ public class ComplaintService {
                 .apartment(apartment)
                 .resident(resident)
                 .category(category)
+                .hvacEquipment(linkedEquipment)
                 .title(req.getTitle().trim())
                 .description(req.getDescription().trim())
                 .locationDetail(req.getLocationDetail())
@@ -630,7 +638,10 @@ public class ComplaintService {
                 .createdAt(c.getCreatedAt())
                 .updatedAt(c.getUpdatedAt())
                 .currentTechnicianId(currentAssign != null ? currentAssign.getTechnician().getId() : null)
-                .currentTechnicianName(currentAssign != null ? currentAssign.getTechnician().getFullName() : null);
+                .currentTechnicianName(currentAssign != null ? currentAssign.getTechnician().getFullName() : null)
+                .hvacEquipmentId(c.getHvacEquipment() != null ? c.getHvacEquipment().getId() : null)
+                .hvacEquipmentCode(c.getHvacEquipment() != null ? c.getHvacEquipment().getEquipmentCode() : null)
+                .hvacEquipmentName(c.getHvacEquipment() != null ? c.getHvacEquipment().getName() : null);
 
         if (includeDetails) {
             builder.attachments(attachmentRepository.findByComplaintIdOrderByCreatedAtAsc(c.getId()).stream()

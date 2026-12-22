@@ -1,6 +1,7 @@
 package com.buildingcare.repository;
 
 import com.buildingcare.entity.Floor;
+import com.buildingcare.entity.enums.FloorZoneType;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -13,4 +14,5 @@ public interface FloorRepository extends JpaRepository<Floor, Long> {
     Optional<Floor> findByBuildingIdAndFloorNumber(Long buildingId, Integer floorNumber);
     List<Floor> findAllByOrderByFloorNumberAsc();
     List<Floor> findByBuildingIdOrderByFloorNumberAsc(Long buildingId);
+    long countByZoneType(FloorZoneType zoneType);
 }

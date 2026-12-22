@@ -21,7 +21,7 @@ import {
 import { googleSheetsApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
-import { extractApiError, formatDateTime } from '../../utils/formatters';
+import { extractApiError, formatDateTime, SYNC_SOURCE_LABELS } from '../../utils/formatters';
 import { Badge, Button, Card, Checkbox, ErrorState, Input, LoadingState, Select, StatCard } from '../../components/ui';
 import { DataTable, Pagination } from '../../components/data-table';
 import { Modal } from '../../components/modal';
@@ -387,7 +387,7 @@ export function GoogleSheetsPage() {
               {overview.spreadsheetId && <Badge variant="neutral">ID: {overview.spreadsheetId}</Badge>}
               {overview.spreadsheetIdSource && (
                 <Badge variant={overview.spreadsheetIdSource === 'ENV' ? 'info' : 'neutral'}>
-                  Nguồn: {overview.spreadsheetIdSource === 'ENV' ? 'ENV (GOOGLE_SHEETS_SPREADSHEET_ID)' : overview.spreadsheetIdSource}
+                  Nguồn: {SYNC_SOURCE_LABELS[overview.spreadsheetIdSource] || overview.spreadsheetIdSource}
                 </Badge>
               )}
               {overview.spreadsheetUrl && (

@@ -54,6 +54,14 @@ import { CreateComplaintPage } from "./pages/resident/create-complaint-page";
 import { AiComplaintAssistantPage } from "./pages/resident/ai-complaint-assistant-page";
 import { ResidentNotificationsPage } from "./pages/resident/resident-notifications-page";
 
+import { HvacDashboardPage } from "./pages/hvac/HvacDashboardPage";
+import { HvacEquipmentListPage } from "./pages/hvac/HvacEquipmentListPage";
+import { HvacEquipmentDetailPage } from "./pages/hvac/HvacEquipmentDetailPage";
+import { HvacMonitoringPage } from "./pages/hvac/HvacMonitoringPage";
+import { HvacAiOptimizationPage } from "./pages/hvac/HvacAiOptimizationPage";
+import { HvacSchedulePage } from "./pages/hvac/HvacSchedulePage";
+import { HvacMaintenancePage } from "./pages/hvac/HvacMaintenancePage";
+
 function DeepLinkListener() {
   const navigate = useNavigate();
 
@@ -181,6 +189,13 @@ export default function App() {
                 />
                 <Route path="/admin/reports" element={<ReportsPage />} />
                 <Route path="/admin/ai-assistant" element={<HomeHubAiAssistantPage />} />
+                <Route path="/admin/hvac/dashboard" element={<HvacDashboardPage />} />
+                <Route path="/admin/hvac/equipment" element={<HvacEquipmentListPage />} />
+                <Route path="/admin/hvac/equipment/:id" element={<HvacEquipmentDetailPage />} />
+                <Route path="/admin/hvac/monitoring" element={<HvacMonitoringPage />} />
+                <Route path="/admin/hvac/ai" element={<HvacAiOptimizationPage />} />
+                <Route path="/admin/hvac/schedules" element={<HvacSchedulePage />} />
+                <Route path="/admin/hvac/maintenance" element={<HvacMaintenancePage />} />
                 <Route path="/admin/profile" element={<ProfilePage />} />
               </Route>
             </Route>
@@ -211,6 +226,7 @@ export default function App() {
                 <Route path="/accountant/reports" element={<ReportsPage />} />
                 <Route path="/accountant/integrations/google-sheets" element={<GoogleSheetsPage />} />
                 <Route path="/accountant/ai-assistant" element={<HomeHubAiAssistantPage />} />
+                <Route path="/accountant/hvac/maintenance" element={<HvacMaintenancePage />} />
                 <Route
                   path="/accountant/notifications"
                   element={<ResidentNotificationsPage />}
@@ -247,6 +263,10 @@ export default function App() {
                   element={<GoogleSheetsPage />}
                 />
                 <Route path="/technician/ai-assistant" element={<HomeHubAiAssistantPage />} />
+                <Route path="/technician/hvac/equipment" element={<HvacEquipmentListPage />} />
+                <Route path="/technician/hvac/equipment/:id" element={<HvacEquipmentDetailPage />} />
+                <Route path="/technician/hvac/monitoring" element={<HvacMonitoringPage />} />
+                <Route path="/technician/hvac/maintenance" element={<HvacMaintenancePage />} />
                 <Route
                   path="/technician/notifications"
                   element={<ResidentNotificationsPage />}

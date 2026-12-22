@@ -28,7 +28,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="fixed bottom-4 right-4 z-[10000] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[10000] flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-[300px] sm:max-w-[320px] lg:left-auto lg:translate-x-0 lg:bottom-4 lg:right-4 lg:max-w-sm lg:w-full pointer-events-none">
         {toasts.map((t) => {
           const styles =
             t.type === 'success'
@@ -41,7 +41,7 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${styles}`}
+              className={`pointer-events-auto flex items-start gap-2 rounded-lg border px-3 py-2 text-xs shadow-md lg:gap-2.5 lg:px-4 lg:py-3 lg:text-sm lg:shadow-none ${styles}`}
             >
               <Icon className="h-4 w-4 mt-0.5 shrink-0" />
               <span className="flex-1 font-medium">{t.message}</span>

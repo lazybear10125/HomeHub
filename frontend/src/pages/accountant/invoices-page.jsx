@@ -12,6 +12,7 @@ import {
   formatCurrency,
   formatDate,
   INVOICE_STATUS_META,
+  PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_META,
 } from '../../utils/formatters';
 import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
@@ -425,21 +426,59 @@ export function InvoicesPage({ residentMode = false }) {
         </SearchFilterBar>
 
         <DataTable
+          compact
           data={invoices}
           loading={loading}
           error={error}
           onRetry={() => load(page)}
           columns={[
-            { key: 'invoiceCode', title: 'Mã hóa đơn', render: (i) => <span className="font-semibold text-ocean-primary-strong">{i.invoiceCode}</span> },
-            { key: 'apartmentCode', title: 'Căn hộ' },
-            { key: 'period', title: 'Kỳ', render: (i) => `${i.billingMonth}/${i.billingYear}` },
-            { key: 'dueDate', title: 'Hạn thanh toán', render: (i) => formatDate(i.dueDate) },
-            { key: 'totalAmount', title: 'Tổng tiền', render: (i) => <strong>{formatCurrency(i.totalAmount)}</strong> },
-            { key: 'paidAmount', title: 'Đã thu', render: (i) => formatCurrency(i.paidAmount) },
-            { key: 'remainingAmount', title: 'Còn nợ', render: (i) => <span className="text-semantic-danger font-medium">{formatCurrency(i.remainingAmount)}</span> },
+            {
+              key: 'invoiceCode',
+              title: 'Hóa đơn',
+              render: (i) => (
+                <div className="whitespace-nowrap">
+                  <div className="font-semibold text-ocean-primary-strong">{i.invoiceCode}</div>
+                  <div className="text-xs text-ocean-text/60">
+                    Căn hộ {i.apartmentCode} · Kỳ {i.billingMonth}/{i.billingYear}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: 'dueDate',
+              title: 'Hạn TT',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap text-xs text-ocean-text/80',
+              render: (i) => formatDate(i.dueDate),
+            },
+            {
+              key: 'totalAmount',
+              title: 'Tổng / Đã thu',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (i) => (
+                <div>
+                  <strong>{formatCurrency(i.totalAmount)}</strong>
+                  <div className="text-xs text-ocean-text/60">Đã thu: {formatCurrency(i.paidAmount)}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'remainingAmount',
+              title: 'Còn nợ',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (i) => (
+                <span className={Number(i.remainingAmount) > 0 ? 'text-semantic-danger font-semibold' : 'text-semantic-success font-medium'}>
+                  {formatCurrency(i.remainingAmount)}
+                </span>
+              ),
+            },
             {
               key: 'status',
               title: 'Trạng thái',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (i) => {
                 const m = INVOICE_STATUS_META[i.status] || { label: i.status, variant: 'neutral' };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
@@ -448,13 +487,15 @@ export function InvoicesPage({ residentMode = false }) {
             {
               key: 'actions',
               title: 'Thao tác',
+              className: 'text-right whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (i) => (
-                <div className="flex flex-wrap gap-1.5">
-                  <Button size="sm" variant="secondary" onClick={() => openDetail(i.id)}>
-                    <Eye className="h-3.5 w-3.5" /> Chi tiết
+                <div className="flex items-center justify-end gap-1">
+                  <Button size="sm" variant="secondary" className="!px-2 !gap-1" onClick={() => openDetail(i.id)}>
+                    <Eye className="h-3.5 w-3.5 shrink-0" /> Chi tiết
                   </Button>
-                  <Button size="sm" variant="ghost" title="Xem trước & In hóa đơn" onClick={() => openPrintPreview(i.id)}>
-                    <Printer className="h-3.5 w-3.5" /> In
+                  <Button size="sm" variant="ghost" className="!px-2 !gap-1" title="Xem trước & In hóa đơn" onClick={() => openPrintPreview(i.id)}>
+                    <Printer className="h-3.5 w-3.5 shrink-0" /> In
                   </Button>
                 </div>
               ),
@@ -552,12 +593,19 @@ export function InvoicesPage({ residentMode = false }) {
                 )}
               </div>
               <DataTable
+                compact
                 data={detailInvoice.payments || []}
                 emptyTitle="Chưa có giao dịch thanh toán"
                 columns={[
-                  { key: 'paymentCode', title: 'Mã GD' },
-                  { key: 'paymentMethod', title: 'Phương thức' },
-                  { key: 'amount', title: 'Số tiền', render: (p) => formatCurrency(p.amount) },
+                  { key: 'paymentCode', title: 'Mã GD', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap font-semibold' },
+                  {
+                    key: 'paymentMethod',
+                    title: 'Phương thức',
+                    className: 'whitespace-nowrap',
+                    tdClassName: 'whitespace-nowrap',
+                    render: (p) => PAYMENT_METHOD_LABELS[p.paymentMethod] || p.paymentMethod,
+                  },
+                  { key: 'amount', title: 'Số tiền', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (p) => formatCurrency(p.amount) },
                   { key: 'transactionReference', title: 'Mã tham chiếu', render: (p) => p.transactionReference || '—' },
                   {
                     key: 'status',

@@ -3,27 +3,54 @@ import { BellRing, CheckCheck } from 'lucide-react';
 import { communicationApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { notificationAdapter } from '../../platform';
-import { extractApiError, formatDateTime } from '../../utils/formatters';
+import {
+  ANNOUNCEMENT_TYPE_LABELS,
+  extractApiError,
+  formatDateTime,
+  localizeSlaPriorityText,
+  ROLE_LABELS,
+} from '../../utils/formatters';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingState } from '../../components/ui';
+import { Pagination } from '../../components/data-table';
+
+const NOTIF_PAGE_SIZE = 5;
+const ANN_PAGE_SIZE = 5;
 
 export function ResidentNotificationsPage() {
   const toast = useToast();
   const [notifications, setNotifications] = useState([]);
+  const [notifPage, setNotifPage] = useState(0);
+  const [notifTotalPages, setNotifTotalPages] = useState(0);
+  const [notifTotalElements, setNotifTotalElements] = useState(0);
   const [announcements, setAnnouncements] = useState([]);
+  const [annPage, setAnnPage] = useState(0);
+  const [annTotalPages, setAnnTotalPages] = useState(0);
+  const [annTotalElements, setAnnTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [permState, setPermState] = useState('prompt');
+
+  const loadNotifications = async (targetPage = notifPage) => {
+    const notifRes = await communicationApi.notifications({ page: targetPage, size: NOTIF_PAGE_SIZE });
+    setNotifications(notifRes.content || []);
+    setNotifPage(notifRes.page ?? targetPage);
+    setNotifTotalPages(notifRes.totalPages || 0);
+    setNotifTotalElements(notifRes.totalElements || 0);
+  };
+
+  const loadAnnouncements = async (targetPage = annPage) => {
+    const annRes = await communicationApi.announcements({ page: targetPage, size: ANN_PAGE_SIZE });
+    setAnnouncements(annRes.content || []);
+    setAnnPage(annRes.page ?? targetPage);
+    setAnnTotalPages(annRes.totalPages || 0);
+    setAnnTotalElements(annRes.totalElements || 0);
+  };
 
   const load = async () => {
     setLoading(true);
     setError('');
     try {
-      const [notifRes, annRes] = await Promise.all([
-        communicationApi.notifications({ page: 0, size: 30 }),
-        communicationApi.announcements({ page: 0, size: 10 }),
-      ]);
-      setNotifications(notifRes.content || []);
-      setAnnouncements(annRes.content || []);
+      await Promise.all([loadNotifications(0), loadAnnouncements(0)]);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
@@ -113,15 +140,21 @@ export function ResidentNotificationsPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-ocean-text">{n.title}</span>
+                    <span className="font-semibold text-ocean-text">{localizeSlaPriorityText(n.title)}</span>
                     {!n.read && <Badge variant="primary">Mới</Badge>}
                   </div>
-                  <p className="text-ocean-text/75 mt-1">{n.content}</p>
+                  <p className="text-ocean-text/75 mt-1">{localizeSlaPriorityText(n.content)}</p>
                   <div className="text-xs text-ocean-text/55 mt-2">{formatDateTime(n.createdAt)}</div>
                 </div>
               ))}
             </div>
           )}
+          <Pagination
+            page={notifPage}
+            totalPages={notifTotalPages}
+            totalElements={notifTotalElements}
+            onPageChange={(p) => loadNotifications(p).catch((err) => toast.error(extractApiError(err)))}
+          />
         </Card>
 
         <Card title="Thông báo chung từ Ban quản lý">
@@ -133,10 +166,14 @@ export function ResidentNotificationsPage() {
                 <div key={a.id} className="rounded-lg border border-ocean-border/15 p-4 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-ocean-text">{a.title}</span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {a.targetApartmentCode && <Badge variant="neutral">Căn hộ {a.targetApartmentCode}</Badge>}
-                      {a.targetType === 'ROLE' && a.targetRole && <Badge variant="warning">{a.targetRole}</Badge>}
-                      <Badge variant="info">{a.announcementType}</Badge>
+                      {a.targetType === 'ROLE' && a.targetRole && (
+                        <Badge variant="warning">{ROLE_LABELS[a.targetRole] || a.targetRole}</Badge>
+                      )}
+                      <Badge variant={a.announcementType === 'URGENT' ? 'danger' : 'info'}>
+                        {ANNOUNCEMENT_TYPE_LABELS[a.announcementType] || a.announcementType}
+                      </Badge>
                     </div>
                   </div>
                   <p className="text-ocean-text/85 mt-2 whitespace-pre-line">{a.content}</p>
@@ -147,6 +184,12 @@ export function ResidentNotificationsPage() {
               ))}
             </div>
           )}
+          <Pagination
+            page={annPage}
+            totalPages={annTotalPages}
+            totalElements={annTotalElements}
+            onPageChange={(p) => loadAnnouncements(p).catch((err) => toast.error(extractApiError(err)))}
+          />
         </Card>
       </div>
     </div>

@@ -53,6 +53,10 @@ public final class DashboardDtos {
         private long occupiedApartments;
         private long emptyApartments;
         private long maintenanceApartments;
+        private long commercialFloorsCount;
+        private long residentialFloorsCount;
+        private int hvacSimulatedFloor;
+        private String hvacZoneLabel;
         private long totalResidents;
         private long pendingComplaints;
         private long inProgressComplaints;

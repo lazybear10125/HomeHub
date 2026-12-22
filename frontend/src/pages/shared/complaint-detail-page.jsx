@@ -388,14 +388,15 @@ export function ComplaintDetailPage() {
               )}
             </div>
 
-            <form onSubmit={handleAddComment} className="flex gap-2">
-              <Input
-                className="flex-1"
-                placeholder="Nhập bình luận hoặc thông tin bổ sung..."
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-              />
-              <Button type="submit" loading={submitting}>
+            <form onSubmit={handleAddComment} className="flex items-center gap-2">
+              <div className="flex-1 min-w-0">
+                <Input
+                  placeholder="Nhập bình luận hoặc thông tin bổ sung..."
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                />
+              </div>
+              <Button type="submit" loading={submitting} className="shrink-0">
                 <Send className="h-4 w-4" /> Gửi
               </Button>
             </form>

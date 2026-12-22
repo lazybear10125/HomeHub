@@ -2,6 +2,7 @@ package com.buildingcare.dto.building;
 
 import com.buildingcare.dto.residency.ResidencyDtos;
 import com.buildingcare.entity.enums.ApartmentStatus;
+import com.buildingcare.entity.enums.FloorZoneType;
 import com.buildingcare.entity.enums.RelationshipType;
 import com.buildingcare.entity.enums.ResidencyStatus;
 import com.buildingcare.entity.enums.VehicleStatus;
@@ -70,6 +71,8 @@ public final class BuildingDtos {
         @Size(max = 255)
         private String description;
 
+        private FloorZoneType zoneType;
+
         private String status;
     }
 
@@ -85,6 +88,8 @@ public final class BuildingDtos {
         private Integer floorNumber;
         private String name;
         private String description;
+        private FloorZoneType zoneType;
+        private String zoneLabel;
         private String status;
         private long apartmentCount;
     }

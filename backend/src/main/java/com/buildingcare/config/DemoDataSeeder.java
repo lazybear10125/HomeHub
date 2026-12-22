@@ -21,7 +21,7 @@ import java.util.*;
 
 /**
  * Idempotent realistic seed dataset for BuildingCare (dev/test environments only).
- * Creates Building A with 12 floors x 5 apartments = 60 structured units (A0101..A1205),
+ * Creates Building A with 12 floors x 5 apartments = 60 structured units (A1301..A1205),
  * multi-role accounts, owners/tenants/members, vehicles, invoices/payments, complaints,
  * announcements, notifications, and residency verification requests.
  */
@@ -128,20 +128,26 @@ public class DemoDataSeeder {
                     LocalDate.parse(spec[4]), spec[5], spec[6]));
         }
 
-        // 2. Building A: 12 Floors x 5 Apartments = 60 Apartments (A0101 .. A1205)
+        // 2. Building A: Mixed-use 16 Floors
+        // Floors 1-4: COMMERCIAL (Khu thương mại & giải trí, Floor 3 = Smart HVAC AI, 0 residential apartments)
+        // Floors 5-16: RESIDENTIAL (12 residential floors x 5 apartments = 60 apartments A0501 .. A1605)
         Building buildingA = ensureBuilding("A", "Tòa A",
                 "128 Nguyễn Văn Cừ, Quận Long Biên, Hà Nội",
-                "Tòa chung cư chính quy mô 12 tầng, mỗi tầng 5 căn hộ (tổng 60 căn)");
+                "Tổ hợp Thương mại & Cư dân 16 tầng: Tầng 1–4 Khu thương mại & giải trí, Tầng 5–16 Khu căn hộ cư dân (60 căn)");
+
+        for (int floorNum = 1; floorNum < FloorZoneType.MIN_RESIDENTIAL_FLOOR; floorNum++) {
+            String fName = String.format("Tầng %02d", floorNum);
+            String fDesc = BuildingZoneNormalizer.defaultCommercialDescription(floorNum);
+            ensureFloor(buildingA, floorNum, fName, fDesc);
+        }
 
         Map<String, Apartment> aptMap = new LinkedHashMap<>();
-        Set<String> maintenanceCodes = Set.of("A0305", "A0904", "A1105");
-        for (int floorNum = 1; floorNum <= 12; floorNum++) {
+        Set<String> maintenanceCodes = Set.of("A1505", "A0904", "A1105");
+        for (int floorNum = FloorZoneType.MIN_RESIDENTIAL_FLOOR; floorNum <= 16; floorNum++) {
             String fName = String.format("Tầng %02d", floorNum);
-            String fDesc = floorNum == 1
-                    ? "Tầng 01 — Căn hộ sân vườn & khu dịch vụ"
-                    : floorNum >= 10
-                    ? String.format("Tầng %02d — Tầng cao view sông & toàn cảnh", floorNum)
-                    : String.format("Tầng %02d — Tầng căn hộ tiêu chuẩn", floorNum);
+            String fDesc = floorNum >= 13
+                    ? String.format("Tầng %02d — Khu căn hộ cao cấp view sông & toàn cảnh", floorNum)
+                    : String.format("Tầng %02d — Khu căn hộ cư dân tiêu chuẩn", floorNum);
             Floor floor = ensureFloor(buildingA, floorNum, fName, fDesc);
 
             for (int unit = 1; unit <= 5; unit++) {
@@ -163,20 +169,20 @@ public class DemoDataSeeder {
         }
 
         // 3. Ownerships & Residencies (diverse owners, co-owners, multi-apt, tenants, members, history, empty)
-        Resident r1 = residents.get(0);   // resident1: owns A0101 (residing), A0501 (empty, non-residing), A0805 (leased)
-        Resident r2 = residents.get(1);   // resident2: owns A0702 (leased), rents A0201
-        Resident r3 = residents.get(2);   // resident3: co-owner 50% A0202
-        Resident r4 = residents.get(3);   // resident4: co-owner 50% A0202
+        Resident r1 = residents.get(0);   // resident1: owns A1301 (residing), A0501 (empty, non-residing), A0805 (leased)
+        Resident r2 = residents.get(1);   // resident2: owns A0702 (leased), rents A1401
+        Resident r3 = residents.get(2);   // resident3: co-owner 50% A1402
+        Resident r4 = residents.get(3);   // resident4: co-owner 50% A1402
         Resident r5 = residents.get(4);   // resident5: co-owner 60% A0603, sole 100% A1101 (non-residing)
         Resident r6 = residents.get(5);   // resident6: co-owner 40% A0603 (non-residing)
         Resident r7 = residents.get(6);   // resident7: active tenant A0702
-        Resident r8 = residents.get(7);   // resident8: active tenant A0403
-        Resident r9 = residents.get(8);   // resident9: sole owner + family A0301
+        Resident r8 = residents.get(7);   // resident8: active tenant A1603
+        Resident r9 = residents.get(8);   // resident9: sole owner + family A1501
         Resident r10 = residents.get(9);  // resident10: co-owner 70% A1003
         Resident r11 = residents.get(10); // resident11: co-owner 30% A1003 (non-residing)
         Resident r12 = residents.get(11); // resident12: active tenant A0805
-        Resident r13 = residents.get(12); // resident13: sole owner A0404 (previous tenant expired -> EMPTY!)
-        Resident r14 = residents.get(13); // resident14: sole owner A0401
+        Resident r13 = residents.get(12); // resident13: sole owner A1604 (previous tenant expired -> EMPTY!)
+        Resident r14 = residents.get(13); // resident14: sole owner A1601
         Resident r15 = residents.get(14); // resident15: sole owner A0502
         Resident r16 = residents.get(15); // resident16: sole owner A0601
         Resident r17 = residents.get(16); // resident17: sole owner A0901 (leased to r23)
@@ -186,10 +192,10 @@ public class DemoDataSeeder {
         Resident r24 = residents.get(23); // resident24: sole owner A1205 (multi-member)
 
         // Core verified relationships + multi-member + multi-owner
-        ensureOwner(aptMap.get("A0101"), r1, OwnershipType.SOLE, "100.00", "GCN-A0101-01", LocalDate.now().minusMonths(18), true, manager);
-        ensureActiveResidency(aptMap.get("A0101"), r1, RelationshipType.OWNER, LocalDate.now().minusMonths(18), null, true, null, null, manager);
-        ensureActiveResidency(aptMap.get("A0101"), familyResidents.get(0), RelationshipType.MEMBER, LocalDate.now().minusMonths(18), null, false, null, null, manager);
-        ensureActiveResidency(aptMap.get("A0101"), familyResidents.get(1), RelationshipType.MEMBER, LocalDate.now().minusMonths(18), null, false, null, null, manager);
+        ensureOwner(aptMap.get("A1301"), r1, OwnershipType.SOLE, "100.00", "GCN-A0101-01", LocalDate.now().minusMonths(18), true, manager);
+        ensureActiveResidency(aptMap.get("A1301"), r1, RelationshipType.OWNER, LocalDate.now().minusMonths(18), null, true, null, null, manager);
+        ensureActiveResidency(aptMap.get("A1301"), familyResidents.get(0), RelationshipType.MEMBER, LocalDate.now().minusMonths(18), null, false, null, null, manager);
+        ensureActiveResidency(aptMap.get("A1301"), familyResidents.get(1), RelationshipType.MEMBER, LocalDate.now().minusMonths(18), null, false, null, null, manager);
 
         // A0501: owned by resident1, NO residents (EMPTY!)
         ensureOwner(aptMap.get("A0501"), r1, OwnershipType.SOLE, "100.00", "GCN-A0501-01", LocalDate.now().minusMonths(10), true, manager);
@@ -198,9 +204,9 @@ public class DemoDataSeeder {
         ensureOwner(aptMap.get("A0805"), r1, OwnershipType.SOLE, "100.00", "GCN-A0805-01", LocalDate.now().minusMonths(14), true, manager);
         ensureActiveResidency(aptMap.get("A0805"), r12, RelationshipType.TENANT, LocalDate.now().minusMonths(4), LocalDate.now().plusMonths(8), true, r1.getFullName(), r1.getPhone(), manager);
 
-        // A0201: owned by resident14 (second apt), leased to resident2
-        ensureOwner(aptMap.get("A0201"), r14, OwnershipType.SOLE, "100.00", "GCN-A0201-14", LocalDate.now().minusMonths(20), true, manager);
-        ensureActiveResidency(aptMap.get("A0201"), r2, RelationshipType.TENANT, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(9), true, r14.getFullName(), r14.getPhone(), manager);
+        // A1401: owned by resident14 (second apt), leased to resident2
+        ensureOwner(aptMap.get("A1401"), r14, OwnershipType.SOLE, "100.00", "GCN-A0201-14", LocalDate.now().minusMonths(20), true, manager);
+        ensureActiveResidency(aptMap.get("A1401"), r2, RelationshipType.TENANT, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(9), true, r14.getFullName(), r14.getPhone(), manager);
 
         // A0702: owned by resident2 (non-residing), historical EXPIRED tenant + active tenant resident7
         ensureOwner(aptMap.get("A0702"), r2, OwnershipType.SOLE, "100.00", "GCN-A0702-02", LocalDate.now().minusMonths(22), true, manager);
@@ -210,11 +216,11 @@ public class DemoDataSeeder {
         ensureActiveResidency(aptMap.get("A0702"), r7, RelationshipType.TENANT, LocalDate.now().minusMonths(5), LocalDate.now().plusMonths(7), true, r2.getFullName(), r2.getPhone(), manager);
         ensureActiveResidency(aptMap.get("A0702"), familyResidents.get(5), RelationshipType.MEMBER, LocalDate.now().minusMonths(5), null, false, null, null, manager);
 
-        // A0202: Co-owners 50% + 50%
-        ensureOwner(aptMap.get("A0202"), r3, OwnershipType.CO_OWNER, "50.00", "GCN-A0202-A", LocalDate.now().minusMonths(15), true, manager);
-        ensureOwner(aptMap.get("A0202"), r4, OwnershipType.CO_OWNER, "50.00", "GCN-A0202-B", LocalDate.now().minusMonths(15), true, manager);
-        ensureActiveResidency(aptMap.get("A0202"), r3, RelationshipType.OWNER, LocalDate.now().minusMonths(15), null, true, null, null, manager);
-        ensureActiveResidency(aptMap.get("A0202"), r4, RelationshipType.OWNER, LocalDate.now().minusMonths(15), null, false, null, null, manager);
+        // A1402: Co-owners 50% + 50%
+        ensureOwner(aptMap.get("A1402"), r3, OwnershipType.CO_OWNER, "50.00", "GCN-A0202-A", LocalDate.now().minusMonths(15), true, manager);
+        ensureOwner(aptMap.get("A1402"), r4, OwnershipType.CO_OWNER, "50.00", "GCN-A0202-B", LocalDate.now().minusMonths(15), true, manager);
+        ensureActiveResidency(aptMap.get("A1402"), r3, RelationshipType.OWNER, LocalDate.now().minusMonths(15), null, true, null, null, manager);
+        ensureActiveResidency(aptMap.get("A1402"), r4, RelationshipType.OWNER, LocalDate.now().minusMonths(15), null, false, null, null, manager);
 
         // A0603: Co-owners 60% + 40% (r6 non-residing) + A1101 sole owner r5 (non-residing -> EMPTY)
         ensureOwner(aptMap.get("A0603"), r5, OwnershipType.CO_OWNER, "60.00", "GCN-A0603-A", LocalDate.now().minusMonths(12), true, manager);
@@ -223,32 +229,32 @@ public class DemoDataSeeder {
         ensureActiveResidency(aptMap.get("A0603"), familyResidents.get(8), RelationshipType.MEMBER, LocalDate.now().minusMonths(12), null, false, null, null, manager);
         ensureOwner(aptMap.get("A1101"), r5, OwnershipType.SOLE, "100.00", "GCN-A1101-05", LocalDate.now().minusMonths(8), true, manager);
 
-        // A0301: 4 family members
-        ensureOwner(aptMap.get("A0301"), r9, OwnershipType.SOLE, "100.00", "GCN-A0301-09", LocalDate.now().minusMonths(24), true, manager);
-        ensureActiveResidency(aptMap.get("A0301"), r9, RelationshipType.OWNER, LocalDate.now().minusMonths(24), null, true, null, null, manager);
-        ensureActiveResidency(aptMap.get("A0301"), familyResidents.get(2), RelationshipType.MEMBER, LocalDate.now().minusMonths(24), null, false, null, null, manager);
-        ensureActiveResidency(aptMap.get("A0301"), familyResidents.get(3), RelationshipType.MEMBER, LocalDate.now().minusMonths(24), null, false, null, null, manager);
-        ensureActiveResidency(aptMap.get("A0301"), familyResidents.get(4), RelationshipType.MEMBER, LocalDate.now().minusMonths(24), null, false, null, null, manager);
+        // A1501: 4 family members
+        ensureOwner(aptMap.get("A1501"), r9, OwnershipType.SOLE, "100.00", "GCN-A0301-09", LocalDate.now().minusMonths(24), true, manager);
+        ensureActiveResidency(aptMap.get("A1501"), r9, RelationshipType.OWNER, LocalDate.now().minusMonths(24), null, true, null, null, manager);
+        ensureActiveResidency(aptMap.get("A1501"), familyResidents.get(2), RelationshipType.MEMBER, LocalDate.now().minusMonths(24), null, false, null, null, manager);
+        ensureActiveResidency(aptMap.get("A1501"), familyResidents.get(3), RelationshipType.MEMBER, LocalDate.now().minusMonths(24), null, false, null, null, manager);
+        ensureActiveResidency(aptMap.get("A1501"), familyResidents.get(4), RelationshipType.MEMBER, LocalDate.now().minusMonths(24), null, false, null, null, manager);
 
-        // A0302: historical ENDED residency + new tenant
-        ensureOwner(aptMap.get("A0302"), r13, OwnershipType.SOLE, "100.00", "GCN-A0302-13", LocalDate.now().minusMonths(20), true, manager);
-        ensureHistoricalResidency(aptMap.get("A0302"), familyResidents.get(9), RelationshipType.TENANT,
+        // A1502: historical ENDED residency + new tenant
+        ensureOwner(aptMap.get("A1502"), r13, OwnershipType.SOLE, "100.00", "GCN-A0302-13", LocalDate.now().minusMonths(20), true, manager);
+        ensureHistoricalResidency(aptMap.get("A1502"), familyResidents.get(9), RelationshipType.TENANT,
                 LocalDate.now().minusMonths(14), LocalDate.now().minusMonths(4), ResidencyStatus.ENDED,
                 r13.getFullName(), r13.getPhone(), "Đã bàn giao trả phòng đúng hạn", manager);
-        ensureActiveResidency(aptMap.get("A0302"), familyResidents.get(10), RelationshipType.TENANT, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(9), true, r13.getFullName(), r13.getPhone(), manager);
+        ensureActiveResidency(aptMap.get("A1502"), familyResidents.get(10), RelationshipType.TENANT, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(9), true, r13.getFullName(), r13.getPhone(), manager);
 
-        // A0404: owner r13, historical EXPIRED tenancy, currently EMPTY
-        ensureOwner(aptMap.get("A0404"), r13, OwnershipType.SOLE, "100.00", "GCN-A0404-13", LocalDate.now().minusMonths(16), true, manager);
-        ensureHistoricalResidency(aptMap.get("A0404"), familyResidents.get(10), RelationshipType.TENANT,
+        // A1604: owner r13, historical EXPIRED tenancy, currently EMPTY
+        ensureOwner(aptMap.get("A1604"), r13, OwnershipType.SOLE, "100.00", "GCN-A0404-13", LocalDate.now().minusMonths(16), true, manager);
+        ensureHistoricalResidency(aptMap.get("A1604"), familyResidents.get(10), RelationshipType.TENANT,
                 LocalDate.now().minusMonths(15), LocalDate.now().minusMonths(3), ResidencyStatus.EXPIRED,
                 r13.getFullName(), r13.getPhone(), "Hợp đồng thuê trước đã hết hạn", manager);
 
         // Remaining featured apartments across floors 1..12
-        ensureOwner(aptMap.get("A0401"), r14, OwnershipType.SOLE, "100.00", "GCN-A0401-14", LocalDate.now().minusMonths(11), true, manager);
-        ensureActiveResidency(aptMap.get("A0401"), r14, RelationshipType.OWNER, LocalDate.now().minusMonths(11), null, true, null, null, manager);
+        ensureOwner(aptMap.get("A1601"), r14, OwnershipType.SOLE, "100.00", "GCN-A0401-14", LocalDate.now().minusMonths(11), true, manager);
+        ensureActiveResidency(aptMap.get("A1601"), r14, RelationshipType.OWNER, LocalDate.now().minusMonths(11), null, true, null, null, manager);
 
-        ensureOwner(aptMap.get("A0403"), r15, OwnershipType.SOLE, "100.00", "GCN-A0403-15", LocalDate.now().minusMonths(10), true, manager);
-        ensureActiveResidency(aptMap.get("A0403"), r8, RelationshipType.TENANT, LocalDate.now().minusMonths(6), LocalDate.now().plusMonths(6), true, r15.getFullName(), r15.getPhone(), manager);
+        ensureOwner(aptMap.get("A1603"), r15, OwnershipType.SOLE, "100.00", "GCN-A0403-15", LocalDate.now().minusMonths(10), true, manager);
+        ensureActiveResidency(aptMap.get("A1603"), r8, RelationshipType.TENANT, LocalDate.now().minusMonths(6), LocalDate.now().plusMonths(6), true, r15.getFullName(), r15.getPhone(), manager);
 
         ensureOwner(aptMap.get("A0502"), r15, OwnershipType.SOLE, "100.00", "GCN-A0502-15", LocalDate.now().minusMonths(19), true, manager);
         ensureActiveResidency(aptMap.get("A0502"), r15, RelationshipType.OWNER, LocalDate.now().minusMonths(19), null, true, null, null, manager);
@@ -273,7 +279,7 @@ public class DemoDataSeeder {
 
         // Additional occupied apartments across all floors for rich realistic 60-unit distribution
         String[] extraOccupiedCodes = {
-                "A0102", "A0103", "A0203", "A0303", "A0402", "A0503", "A0602", "A0701",
+                "A1302", "A1303", "A1403", "A1503", "A1602", "A0503", "A0602", "A0701",
                 "A0703", "A0801", "A0802", "A0902", "A1001", "A1103", "A1201", "A1202"
         };
         Resident[] poolOwners = {r3, r4, r6, r9, r10, r14, r15, r16, r17, r23, r24, r3, r4, r16, r17, r24};
@@ -285,7 +291,7 @@ public class DemoDataSeeder {
         }
 
         // Extra owner-without-resident EMPTY apartments (to vary empty vs owned-empty)
-        ensureOwner(aptMap.get("A0105"), r17, OwnershipType.SOLE, "100.00", "GCN-A0105-17", LocalDate.now().minusMonths(4), true, manager);
+        ensureOwner(aptMap.get("A1305"), r17, OwnershipType.SOLE, "100.00", "GCN-A0105-17", LocalDate.now().minusMonths(4), true, manager);
         ensureOwner(aptMap.get("A0804"), r16, OwnershipType.SOLE, "100.00", "GCN-A0804-16", LocalDate.now().minusMonths(5), true, manager);
 
         // Sync every apartment status cleanly (MAINTENANCE kept, OCCUPIED iff active residents > 0 else EMPTY)
@@ -301,18 +307,18 @@ public class DemoDataSeeder {
         }
 
         // 4. Vehicles (MOTORBIKE, CAR, OTHER/xe đạp điện; multiple vehicles per unit, some inactive)
-        ensureVehicle(aptMap.get("A0101"), r1, VehicleType.CAR, "30K-112.01", "Mazda", "CX-5", "Đỏ", VehicleStatus.ACTIVE, "Xe ô tô gia đình");
-        ensureVehicle(aptMap.get("A0101"), r1, VehicleType.MOTORBIKE, "29H1-10101", "Honda", "SH 150i", "Đen", VehicleStatus.ACTIVE, "Xe máy chính chủ");
-        ensureVehicle(aptMap.get("A0101"), familyResidents.get(0), VehicleType.OTHER, "XD-A0101-01", "VinFast", "Klara S", "Trắng", VehicleStatus.ACTIVE, "Xe đạp điện của vợ");
-        ensureVehicle(aptMap.get("A0201"), r2, VehicleType.CAR, "30A-678.90", "Toyota", "Camry", "Trắng", VehicleStatus.ACTIVE, "Ô tô người thuê A0201");
-        ensureVehicle(aptMap.get("A0202"), r3, VehicleType.MOTORBIKE, "29B2-20201", "Honda", "Air Blade", "Xanh", VehicleStatus.ACTIVE, null);
-        ensureVehicle(aptMap.get("A0202"), r4, VehicleType.MOTORBIKE, "29B2-20202", "Vespa", "Sprint", "Vàng", VehicleStatus.ACTIVE, null);
-        ensureVehicle(aptMap.get("A0301"), r9, VehicleType.CAR, "30H-301.88", "Hyundai", "Tucson", "Bạc", VehicleStatus.ACTIVE, null);
-        ensureVehicle(aptMap.get("A0301"), familyResidents.get(2), VehicleType.MOTORBIKE, "29C1-30102", "Honda", "Lead", "Đỏ", VehicleStatus.ACTIVE, null);
-        ensureVehicle(aptMap.get("A0301"), familyResidents.get(3), VehicleType.OTHER, "XD-A0301-01", "Pega", "Cap-A", "Xanh", VehicleStatus.ACTIVE, "Xe đạp điện học sinh");
-        ensureVehicle(aptMap.get("A0302"), familyResidents.get(10), VehicleType.MOTORBIKE, "29D1-30201", "Yamaha", "Grande", "Trắng", VehicleStatus.ACTIVE, null);
-        ensureVehicle(aptMap.get("A0401"), r14, VehicleType.MOTORBIKE, "29E1-40101", "Honda", "Vision", "Xám", VehicleStatus.ACTIVE, null);
-        ensureVehicle(aptMap.get("A0403"), r8, VehicleType.MOTORBIKE, "29F1-40301", "Honda", "SH Mode", "Trắng", VehicleStatus.ACTIVE, null);
+        ensureVehicle(aptMap.get("A1301"), r1, VehicleType.CAR, "30K-112.01", "Mazda", "CX-5", "Đỏ", VehicleStatus.ACTIVE, "Xe ô tô gia đình");
+        ensureVehicle(aptMap.get("A1301"), r1, VehicleType.MOTORBIKE, "29H1-10101", "Honda", "SH 150i", "Đen", VehicleStatus.ACTIVE, "Xe máy chính chủ");
+        ensureVehicle(aptMap.get("A1301"), familyResidents.get(0), VehicleType.OTHER, "XD-A0101-01", "VinFast", "Klara S", "Trắng", VehicleStatus.ACTIVE, "Xe đạp điện của vợ");
+        ensureVehicle(aptMap.get("A1401"), r2, VehicleType.CAR, "30A-678.90", "Toyota", "Camry", "Trắng", VehicleStatus.ACTIVE, "Ô tô người thuê A1401");
+        ensureVehicle(aptMap.get("A1402"), r3, VehicleType.MOTORBIKE, "29B2-20201", "Honda", "Air Blade", "Xanh", VehicleStatus.ACTIVE, null);
+        ensureVehicle(aptMap.get("A1402"), r4, VehicleType.MOTORBIKE, "29B2-20202", "Vespa", "Sprint", "Vàng", VehicleStatus.ACTIVE, null);
+        ensureVehicle(aptMap.get("A1501"), r9, VehicleType.CAR, "30H-301.88", "Hyundai", "Tucson", "Bạc", VehicleStatus.ACTIVE, null);
+        ensureVehicle(aptMap.get("A1501"), familyResidents.get(2), VehicleType.MOTORBIKE, "29C1-30102", "Honda", "Lead", "Đỏ", VehicleStatus.ACTIVE, null);
+        ensureVehicle(aptMap.get("A1501"), familyResidents.get(3), VehicleType.OTHER, "XD-A0301-01", "Pega", "Cap-A", "Xanh", VehicleStatus.ACTIVE, "Xe đạp điện học sinh");
+        ensureVehicle(aptMap.get("A1502"), familyResidents.get(10), VehicleType.MOTORBIKE, "29D1-30201", "Yamaha", "Grande", "Trắng", VehicleStatus.ACTIVE, null);
+        ensureVehicle(aptMap.get("A1601"), r14, VehicleType.MOTORBIKE, "29E1-40101", "Honda", "Vision", "Xám", VehicleStatus.ACTIVE, null);
+        ensureVehicle(aptMap.get("A1603"), r8, VehicleType.MOTORBIKE, "29F1-40301", "Honda", "SH Mode", "Trắng", VehicleStatus.ACTIVE, null);
         ensureVehicle(aptMap.get("A0502"), r15, VehicleType.CAR, "30G-502.15", "Kia", "Seltos", "Cam", VehicleStatus.ACTIVE, null);
         ensureVehicle(aptMap.get("A0601"), r16, VehicleType.CAR, "30K-601.16", "VinFast", "VF8", "Xanh rêu", VehicleStatus.ACTIVE, null);
         ensureVehicle(aptMap.get("A0601"), r16, VehicleType.MOTORBIKE, "29H2-60102", "Honda", "Winner X", "Đen", VehicleStatus.INACTIVE, "Đã bán xe cũ");
@@ -337,8 +343,8 @@ public class DemoDataSeeder {
         FeeType waterFee = feeTypeRepository.findByCode("WATER").orElseThrow();
 
         List<Apartment> billedApartments = List.of(
-                aptMap.get("A0101"), aptMap.get("A0102"), aptMap.get("A0201"), aptMap.get("A0202"),
-                aptMap.get("A0301"), aptMap.get("A0302"), aptMap.get("A0401"), aptMap.get("A0403"),
+                aptMap.get("A1301"), aptMap.get("A1302"), aptMap.get("A1401"), aptMap.get("A1402"),
+                aptMap.get("A1501"), aptMap.get("A1502"), aptMap.get("A1601"), aptMap.get("A1603"),
                 aptMap.get("A0502"), aptMap.get("A0601"), aptMap.get("A0603"), aptMap.get("A0702"),
                 aptMap.get("A0801"), aptMap.get("A0805"), aptMap.get("A0901"), aptMap.get("A1001"),
                 aptMap.get("A1002"), aptMap.get("A1003"), aptMap.get("A1103"), aptMap.get("A1201"),
@@ -466,10 +472,10 @@ public class DemoDataSeeder {
         ComplaintCategory catEnv = categoryRepository.findByCode("ENVIRONMENT").orElseThrow();
         ComplaintCategory catUtil = categoryRepository.findByCode("UTILITIES").orElseThrow();
 
-        seedComplaint("PA-2026-001", aptMap.get("A0101"), r1, catUtil,
+        seedComplaint("PA-2026-001", aptMap.get("A1301"), r1, catUtil,
                 "Rò rỉ nước tại van khóa nhà tắm",
                 "Van khóa tổng dưới chậu rửa có dấu hiệu rỉ nước liên tục từ tối qua.",
-                "Phòng tắm chính A0101", ComplaintPriority.HIGH, ComplaintStatus.PENDING,
+                "Phòng tắm chính A1301", ComplaintPriority.HIGH, ComplaintStatus.PENDING,
                 null, null, null, null, null, null, r1.getUser(), manager, 0);
 
         seedComplaint("PA-2026-002", aptMap.get("A0805"), r12, catTech,
@@ -478,9 +484,9 @@ public class DemoDataSeeder {
                 "Sảnh thang máy tầng 08", ComplaintPriority.URGENT, ComplaintStatus.PENDING,
                 null, null, null, null, null, null, r12.getUser(), manager, 0);
 
-        seedComplaint("PA-2026-003", aptMap.get("A0201"), r2, catUtil,
+        seedComplaint("PA-2026-003", aptMap.get("A1401"), r2, catUtil,
                 "Bóng đèn LED hành lang tầng 02 bị nhấp nháy",
-                "Đèn khu vực trước cửa căn A0201 - A0203 chập chờn gây tối vào buổi tối.",
+                "Đèn khu vực trước cửa căn A1401 - A1403 chập chờn gây tối vào buổi tối.",
                 "Hành lang tầng 02", ComplaintPriority.MEDIUM, ComplaintStatus.CONFIRMED,
                 null, null, null, null, null, null, r2.getUser(), manager, 0);
 
@@ -490,7 +496,7 @@ public class DemoDataSeeder {
                 "Phòng kỹ thuật rác tầng 06", ComplaintPriority.MEDIUM, ComplaintStatus.CONFIRMED,
                 null, null, null, null, null, null, r16.getUser(), manager, 0);
 
-        seedComplaint("PA-2026-005", aptMap.get("A0301"), r9, catTech,
+        seedComplaint("PA-2026-005", aptMap.get("A1501"), r9, catTech,
                 "Khóa từ cửa chính sảnh Tòa A phản hồi chậm",
                 "Thẻ từ cư dân quẹt tại cửa sảnh chính cần chạm 2-3 lần mới mở.",
                 "Sảnh chính tầng 01 Tòa A", ComplaintPriority.HIGH, ComplaintStatus.ASSIGNED,
@@ -502,10 +508,10 @@ public class DemoDataSeeder {
                 "Khu bếp căn A0702", ComplaintPriority.MEDIUM, ComplaintStatus.ASSIGNED,
                 tech2, null, null, null, null, null, r7.getUser(), manager, 0);
 
-        seedComplaint("PA-2026-007", aptMap.get("A0202"), r3, catTech,
+        seedComplaint("PA-2026-007", aptMap.get("A1402"), r3, catTech,
                 "Chuông cửa màn hình intercom mất âm thanh",
                 "Khách bấm chuông dưới sảnh nhưng loa trong nhà chỉ có hình, không nghe tiếng.",
-                "Cửa vào căn A0202", ComplaintPriority.MEDIUM, ComplaintStatus.IN_PROGRESS,
+                "Cửa vào căn A1402", ComplaintPriority.MEDIUM, ComplaintStatus.IN_PROGRESS,
                 tech1, null, "Đang kiểm tra bo mạch intercom tầng 02", null, null, null, r3.getUser(), manager, 0);
 
         seedComplaint("PA-2026-008", aptMap.get("A0502"), r15, catUtil,
@@ -520,10 +526,10 @@ public class DemoDataSeeder {
                 "Tầng 12 Tòa A", ComplaintPriority.HIGH, ComplaintStatus.IN_PROGRESS,
                 tech1, null, "Bảo vệ & kỹ thuật đã kiểm tra nhắc nhở nhà thầu", null, null, null, r24.getUser(), manager, 0);
 
-        seedComplaint("PA-2026-010", aptMap.get("A0403"), r8, catUtil,
+        seedComplaint("PA-2026-010", aptMap.get("A1603"), r8, catUtil,
                 "Đã thay gioăng ống thoát sàn ban công",
                 "Kỹ thuật viên đã xử lý chống thấm và thay phễu thoát sàn, nhờ cư dân theo dõi thêm sau mưa.",
-                "Ban công A0403", ComplaintPriority.MEDIUM, ComplaintStatus.WAITING_RESIDENT,
+                "Ban công A1603", ComplaintPriority.MEDIUM, ComplaintStatus.WAITING_RESIDENT,
                 tech2, null, "Đã thay phễu thoát sàn và bơm keo chống thấm", null, null, null, r8.getUser(), manager, 0);
 
         seedComplaint("PA-2026-011", aptMap.get("A1003"), r10, catSec,
@@ -532,7 +538,7 @@ public class DemoDataSeeder {
                 "Cổng barrier hầm B1", ComplaintPriority.LOW, ComplaintStatus.WAITING_RESIDENT,
                 tech1, null, "Đã lau ống kính và hiệu chỉnh lại góc camera làn 1", null, null, null, r10.getUser(), manager, 0);
 
-        seedComplaint("PA-2026-012", aptMap.get("A0401"), r14, catTech,
+        seedComplaint("PA-2026-012", aptMap.get("A1601"), r14, catTech,
                 "Sửa tay co thủy lực cửa thoát hiểm tầng 04",
                 "Cửa thoát hiểm đóng không hết do tay co thủy lực bị xì dầu.",
                 "Cửa thoát hiểm thang bộ tầng 04", ComplaintPriority.HIGH, ComplaintStatus.RESOLVED,
@@ -560,7 +566,7 @@ public class DemoDataSeeder {
                 tech2, "Đã đối chiếu đồng hồ và hướng dẫn cư dân theo dõi chỉ số.", "Đóng hồ sơ sau xác nhận của cư dân.", 5,
                 "Kỹ thuật hỗ trợ nhiệt tình, giải thích rõ ràng.", null, r18.getUser(), manager, 5);
 
-        seedComplaint("PA-2026-016", aptMap.get("A0102"), residents.get(2), catEnv,
+        seedComplaint("PA-2026-016", aptMap.get("A1302"), residents.get(2), catEnv,
                 "Đề nghị lắp thêm xích đu riêng tại hành lang tầng 01",
                 "Gia đình muốn đặt thêm ghế xích đu ngoài hành lang chung trước cửa.",
                 "Hành lang chung tầng 01", ComplaintPriority.LOW, ComplaintStatus.REJECTED,
@@ -587,18 +593,18 @@ public class DemoDataSeeder {
                 "Để súc rửa định kỳ bể nước sạch trên mái, nguồn nước sinh hoạt toàn Tòa A sẽ tạm ngưng từ 13:30 đến 16:00 ngày 20 trong tháng. Quý cư dân vui lòng tích trữ nước trước khung giờ trên.",
                 AnnouncementTargetType.ALL_RESIDENTS, null, null, AnnouncementType.URGENT, manager);
         ensureAnnouncement(
-                "Nhắc kiểm tra hộp kỹ thuật định kỳ căn hộ A0101",
-                "Đề nghị chủ hộ A0101 sắp xếp thời gian để kỹ thuật viên kiểm tra định kỳ hệ thống van khóa nước theo phản ánh PA-2026-001.",
-                AnnouncementTargetType.APARTMENT, null, aptMap.get("A0101"), AnnouncementType.MAINTENANCE, manager);
+                "Nhắc kiểm tra hộp kỹ thuật định kỳ căn hộ A1301",
+                "Đề nghị chủ hộ A1301 sắp xếp thời gian để kỹ thuật viên kiểm tra định kỳ hệ thống van khóa nước theo phản ánh PA-2026-001.",
+                AnnouncementTargetType.APARTMENT, null, aptMap.get("A1301"), AnnouncementType.MAINTENANCE, manager);
         ensureAnnouncement(
-                "Thông báo gia hạn hợp đồng thuê & xác minh cư trú A0201",
-                "Hồ sơ cư trú căn hộ A0201 đã được Ban quản lý lưu hồ sơ định kỳ. Mọi thay đổi thành viên xin vui lòng cập nhật qua cổng cư dân.",
-                AnnouncementTargetType.APARTMENT, null, aptMap.get("A0201"), AnnouncementType.GENERAL, manager);
+                "Thông báo gia hạn hợp đồng thuê & xác minh cư trú A1401",
+                "Hồ sơ cư trú căn hộ A1401 đã được Ban quản lý lưu hồ sơ định kỳ. Mọi thay đổi thành viên xin vui lòng cập nhật qua cổng cư dân.",
+                AnnouncementTargetType.APARTMENT, null, aptMap.get("A1401"), AnnouncementType.GENERAL, manager);
 
         // Personal notifications
-        ensureNotification(resUsers.get(0), "Hóa đơn tháng mới căn hộ A0101", "Hóa đơn dịch vụ tháng hiện tại đã được phát hành trên hệ thống.", NotificationType.INVOICE, "APARTMENT", aptMap.get("A0101").getId(), false);
+        ensureNotification(resUsers.get(0), "Hóa đơn tháng mới căn hộ A1301", "Hóa đơn dịch vụ tháng hiện tại đã được phát hành trên hệ thống.", NotificationType.INVOICE, "APARTMENT", aptMap.get("A1301").getId(), false);
         ensureNotification(resUsers.get(0), "Thông báo bảo trì thang máy Tòa A", "Lịch bảo trì định kỳ từ 09:00 - 11:30 Thứ Bảy tuần này.", NotificationType.ANNOUNCEMENT, "BUILDING", buildingA.getId(), true);
-        ensureNotification(resUsers.get(1), "Hồ sơ thuê căn hộ A0201 đã được duyệt", "Ban quản lý đã xác minh quyền cư trú (TENANT) tại căn hộ A0201.", NotificationType.RESIDENCY, "APARTMENT", aptMap.get("A0201").getId(), true);
+        ensureNotification(resUsers.get(1), "Hồ sơ thuê căn hộ A1401 đã được duyệt", "Ban quản lý đã xác minh quyền cư trú (TENANT) tại căn hộ A1401.", NotificationType.RESIDENCY, "APARTMENT", aptMap.get("A1401").getId(), true);
         ensureNotification(resUsers.get(11), "Phản ánh PA-2026-002 đã tiếp nhận", "Ban quản lý đã ghi nhận phản ánh về thang máy số 2 tầng 08.", NotificationType.COMPLAINT, "APARTMENT", aptMap.get("A0805").getId(), false);
 
         // 8. Residency Requests (PENDING OWNER, APPROVED TENANT/MEMBER, REJECTED, NEED_MORE_INFO, OFFLINE PENDING & APPROVED)
@@ -608,13 +614,13 @@ public class DemoDataSeeder {
                 null, null, null, LocalDate.now().minusDays(2), null,
                 "Đang chờ Ban quản lý xác minh hợp đồng mua bán căn A1102", null, null, null);
 
-        ensureResidencyRequest(r2, aptMap.get("A0201"), ResidencyRequestType.TENANCY,
+        ensureResidencyRequest(r2, aptMap.get("A1401"), ResidencyRequestType.TENANCY,
                 RelationshipType.TENANT, ResidencyRequestStatus.APPROVED, RegistrationChannel.ONLINE, resUsers.get(1),
                 false, null, null, null,
                 r14.getFullName(), r14.getPhone(), null, LocalDate.now().minusMonths(3), LocalDate.now().plusMonths(9),
                 "Hợp đồng thuê 12 tháng đã được duyệt", null, manager, LocalDateTime.now().minusMonths(3));
 
-        ensureResidencyRequest(familyResidents.get(0), aptMap.get("A0101"), ResidencyRequestType.FAMILY_MEMBER,
+        ensureResidencyRequest(familyResidents.get(0), aptMap.get("A1301"), ResidencyRequestType.FAMILY_MEMBER,
                 RelationshipType.MEMBER, ResidencyRequestStatus.APPROVED, RegistrationChannel.ONLINE, resUsers.get(0),
                 false, null, null, null,
                 null, null, r1.getFullName(), LocalDate.now().minusMonths(18), null,
@@ -720,12 +726,21 @@ public class DemoDataSeeder {
     }
 
     private Floor ensureFloor(Building building, int floorNumber, String name, String description) {
+        FloorZoneType expectedZone = FloorZoneType.defaultZoneForFloor(floorNumber);
         return floorRepository.findByBuildingIdAndFloorNumber(building.getId(), floorNumber)
+                .map(existing -> {
+                    if (existing.getZoneType() != expectedZone) {
+                        existing.setZoneType(expectedZone);
+                        return floorRepository.save(existing);
+                    }
+                    return existing;
+                })
                 .orElseGet(() -> floorRepository.save(Floor.builder()
                         .building(building)
                         .floorNumber(floorNumber)
                         .name(name)
                         .description(description)
+                        .zoneType(expectedZone)
                         .status("ACTIVE")
                         .build()));
     }

@@ -396,6 +396,7 @@ export function ResidencyRequestsPage() {
         </SearchFilterBar>
 
         <DataTable
+          compact
           loading={loading}
           error={error}
           onRetry={() => load(page)}
@@ -470,9 +471,11 @@ export function ResidencyRequestsPage() {
             {
               key: 'actions',
               title: 'Thao tác',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (r) => (
-                <Button size="sm" variant="secondary" onClick={() => openDetail(r.id)}>
-                  <Eye className="h-3.5 w-3.5" /> Kiểm tra
+                <Button size="sm" variant="secondary" className="!px-2 !gap-1" onClick={() => openDetail(r.id)}>
+                  <Eye className="h-3.5 w-3.5 shrink-0" /> Kiểm tra
                 </Button>
               ),
             },

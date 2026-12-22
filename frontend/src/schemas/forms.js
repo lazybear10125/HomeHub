@@ -88,7 +88,10 @@ export const floorSchema = z.object({
 
 export const apartmentSchema = z.object({
   buildingId: z.coerce.number().positive("Chọn tòa nhà"),
-  floorNumber: z.coerce.number().int("Số tầng phải là số nguyên").min(1, "Số tầng tối thiểu là 1"),
+  floorNumber: z.coerce
+    .number()
+    .int("Số tầng phải là số nguyên")
+    .min(5, "Tầng 1–4 là khu thương mại; chỉ tạo căn hộ cư dân từ tầng 5 trở lên"),
   apartmentNumber: z
     .string()
     .trim()
@@ -146,5 +149,36 @@ export const feeTypeSchema = z.object({
     "OTHER",
   ]),
   active: z.boolean().default(true),
+  description: z.string().optional(),
+});
+
+export const hvacEquipmentSchema = z.object({
+  equipmentCode: z
+    .string()
+    .trim()
+    .min(2, "Mã thiết bị tối thiểu 2 ký tự")
+    .max(40, "Mã thiết bị tối đa 40 ký tự")
+    .regex(/^[A-Za-z0-9_-]{2,40}$/, "Mã thiết bị chỉ gồm chữ, số, '-' hoặc '_'"),
+  name: z.string().trim().min(2, "Tên thiết bị không được để trống").max(150),
+  equipmentType: z.enum([
+    "CHILLER",
+    "AHU",
+    "FCU",
+    "COOLING_TOWER",
+    "CHILLED_WATER_PUMP",
+    "SENSOR",
+  ]),
+  manufacturer: z.string().optional(),
+  model: z.string().optional(),
+  serialNumber: z.string().optional(),
+  buildingName: z.string().optional(),
+  location: z.string().optional(),
+  floor: z.coerce.number().int().min(1).max(100).default(3),
+  zone: z.string().optional(),
+  ratedCapacity: z.string().optional(),
+  installationDate: z.string().optional(),
+  warrantyExpiryDate: z.string().optional(),
+  operatingStatus: z.enum(["RUNNING", "STOPPED", "MAINTENANCE", "WARNING", "FAULT"]).default("RUNNING"),
+  assignedTechnicianId: z.string().optional(),
   description: z.string().optional(),
 });

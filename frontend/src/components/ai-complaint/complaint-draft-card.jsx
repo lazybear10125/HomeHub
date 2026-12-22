@@ -164,7 +164,7 @@ export function ComplaintDraftCard({
           </div>
         ) : (
           <div className="space-y-4 min-w-0">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 2xl:grid-cols-2 gap-3">
               <Select
                 label="Căn hộ *"
                 aria-label="Căn hộ"
@@ -203,7 +203,7 @@ export function ComplaintDraftCard({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 2xl:grid-cols-2 gap-3">
               <div className="min-w-0">
                 <Select
                   label="Mức độ ưu tiên"
@@ -270,7 +270,7 @@ export function ComplaintDraftCard({
           </span>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-3 border-t border-ocean-border/10">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-ocean-border/10">
           <Button
             type="button"
             variant="secondary"
@@ -285,6 +285,7 @@ export function ComplaintDraftCard({
 
           <Button
             type="button"
+            size="sm"
             loading={submitting}
             disabled={submitting || apartments.length === 0}
             onClick={onConfirm}

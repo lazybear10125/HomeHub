@@ -1327,7 +1327,8 @@ export function FloatingChatWidget() {
               loadRooms();
             }}
             aria-label="Mở HomeHub Chat"
-            className="inline-flex items-center gap-2.5 rounded-full bg-ocean-primary px-4 py-3 text-sm font-semibold text-white shadow-xl transition-all duration-200 hover:scale-[1.03] hover:bg-ocean-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary focus-visible:ring-offset-2"
+            title="HomeHub Chat"
+            className="relative inline-flex h-12 w-12 items-center justify-center rounded-full bg-ocean-primary text-white shadow-xl transition-all duration-200 hover:scale-[1.05] hover:bg-ocean-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary focus-visible:ring-offset-2"
           >
             <span className="relative">
               <MessageCircle className="h-5 w-5" />
@@ -1339,9 +1340,8 @@ export function FloatingChatWidget() {
                 }`}
               />
             </span>
-            <span className="hidden sm:inline">HomeHub Chat</span>
             {totalUnreadCount > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-cyan-500 px-1.5 text-[11px] font-bold text-white shadow-sm">
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-semantic-danger px-1 text-[11px] font-bold text-white shadow-sm">
                 {totalUnreadCount > 99 ? "99+" : totalUnreadCount}
               </span>
             )}

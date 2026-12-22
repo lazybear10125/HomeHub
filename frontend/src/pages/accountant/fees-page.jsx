@@ -6,9 +6,14 @@ import { financeApi } from '../../services/endpoints';
 import { feeTypeSchema } from '../../schemas/forms';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
-import { extractApiError, formatCurrency } from '../../utils/formatters';
+import {
+  extractApiError,
+  FEE_CALC_METHOD_LABELS,
+  FEE_CATEGORY_LABELS,
+  formatCurrency,
+} from '../../utils/formatters';
 import { Badge, Button, Card, Checkbox, Input, Select, Textarea } from '../../components/ui';
-import { DataTable } from '../../components/data-table';
+import { DataTable, paginateItems, Pagination } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 
 export function FeesPage() {
@@ -16,6 +21,7 @@ export function FeesPage() {
   const { hasAnyRole } = useAuth();
   const canManageFees = hasAnyRole(['ADMIN', 'ACCOUNTANT']);
   const [fees, setFees] = useState([]);
+  const [feePage, setFeePage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -107,21 +113,59 @@ export function FeesPage() {
       </div>
 
       <Card>
-        <DataTable
-          data={fees}
-          loading={loading}
-          error={error}
-          onRetry={load}
+        {(() => {
+          const pagedFees = paginateItems(fees, feePage, 8);
+          return (
+            <>
+              <DataTable
+                compact
+                data={pagedFees.items}
+                loading={loading}
+                error={error}
+                onRetry={load}
           columns={[
-            { key: 'code', title: 'Mã phí', render: (f) => <span className="font-semibold">{f.code}</span> },
-            { key: 'name', title: 'Tên loại phí' },
-            { key: 'category', title: 'Nhóm phí' },
-            { key: 'calculationMethod', title: 'Cách tính' },
-            { key: 'unit', title: 'Đơn vị' },
-            { key: 'defaultUnitPrice', title: 'Đơn giá', render: (f) => <strong>{formatCurrency(f.defaultUnitPrice)}</strong> },
+            {
+              key: 'name',
+              title: 'Loại phí',
+              render: (f) => (
+                <div className="min-w-[160px]">
+                  <div className="font-semibold text-ocean-text">{f.name}</div>
+                  <div className="text-xs text-ocean-text/55 font-mono">{f.code}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'category',
+              title: 'Nhóm phí',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (f) => FEE_CATEGORY_LABELS[f.category] || f.category,
+            },
+            {
+              key: 'calculationMethod',
+              title: 'Cách tính',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (f) => FEE_CALC_METHOD_LABELS[f.calculationMethod] || f.calculationMethod,
+            },
+            {
+              key: 'unit',
+              title: 'Đơn vị',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+            },
+            {
+              key: 'defaultUnitPrice',
+              title: 'Đơn giá',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (f) => <strong>{formatCurrency(f.defaultUnitPrice)}</strong>,
+            },
             {
               key: 'active',
               title: 'Trạng thái',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (f) => <Badge variant={f.active ? 'success' : 'neutral'}>{f.active ? 'Đang áp dụng' : 'Ngừng áp dụng'}</Badge>,
             },
             ...(canManageFees
@@ -129,8 +173,10 @@ export function FeesPage() {
                   {
                     key: 'actions',
                     title: 'Thao tác',
+                    className: 'text-right whitespace-nowrap',
+                    tdClassName: 'text-right whitespace-nowrap',
                     render: (f) => (
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
+                      <Button size="sm" variant="ghost" className="!px-2" onClick={() => openEdit(f)} title="Chỉnh sửa loại phí">
                         <Edit2 className="h-4 w-4" />
                       </Button>
                     ),
@@ -139,6 +185,15 @@ export function FeesPage() {
               : []),
           ]}
         />
+              <Pagination
+                page={pagedFees.page}
+                totalPages={pagedFees.totalPages}
+                totalElements={pagedFees.totalElements}
+                onPageChange={setFeePage}
+              />
+            </>
+          );
+        })()}
       </Card>
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Cập nhật loại phí' : 'Thêm loại phí'}>
