@@ -205,7 +205,7 @@ export const fileAdapter = {
       path: cachePath,
     });
 
-    let savedToDocuments = false;
+    let savedToDocuments;
     let documentsUri = cacheUri;
     try {
       const perm = await Filesystem.checkPermissions().catch(() => ({ publicStorage: 'granted' }));

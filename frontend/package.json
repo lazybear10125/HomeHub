@@ -18,6 +18,9 @@
     "android:debug": "vite build --mode production && cap sync android && cd android && ./gradlew assembleDebug",
     "android:release": "vite build --mode production && cap sync android && cd android && ./gradlew assembleRelease bundleRelease",
     "preview": "vite preview",
+    "lint": "eslint src",
+    "format": "prettier --write \"src/**/*.{js,jsx,css}\"",
+    "format:check": "prettier --check \"src/**/*.{js,jsx,css}\"",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "node e2e/run-e2e.mjs"
   },
@@ -50,10 +53,15 @@
   "devDependencies": {
     "@capacitor/android": "^8.6.3",
     "@capacitor/cli": "^8.6.3",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
     "postcss": "^8.4.49",
+    "prettier": "^3.10.3",
     "tailwindcss": "^3.4.17"
   }
 }

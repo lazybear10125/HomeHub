@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { RefreshCw, WifiOff } from "lucide-react";
 import {
@@ -16,51 +16,55 @@ import { LoginPage } from "./pages/auth/login-page";
 import { RegisterPage } from "./pages/auth/register-page";
 import { ForgotPasswordPage } from "./pages/auth/forgot-password-page";
 import { ResetPasswordPage } from "./pages/auth/reset-password-page";
-import { ProfilePage } from "./pages/shared/profile-page";
-import { ComplaintDetailPage } from "./pages/shared/complaint-detail-page";
-import { DocumentsPage } from "./pages/shared/documents-page";
-import { HomeHubAiAssistantPage } from "./pages/shared/homehub-ai-assistant-page";
 
-import { AdminDashboardPage } from "./pages/admin/admin-dashboard-page";
-import { UsersPage } from "./pages/admin/users-page";
-import { FloorsPage } from "./pages/admin/floors-page";
-import { ApartmentsPage } from "./pages/admin/apartments-page";
-import { ResidentsPage } from "./pages/admin/residents-page";
-import { ResidencyRequestsPage } from "./pages/admin/residency-requests-page";
-import { ContractsPage } from "./pages/admin/contracts-page";
-import { VehiclesPage } from "./pages/admin/vehicles-page";
-import { TechniciansPage } from "./pages/admin/technicians-page";
-import { MaintenancePage } from "./pages/admin/maintenance-page";
-import { ComplaintsListPage } from "./pages/admin/complaints-list-page";
-import { AnnouncementsPage } from "./pages/admin/announcements-page";
-import { SettingsLogsPage } from "./pages/admin/settings-logs-page";
-import { GoogleSheetsPage } from "./pages/admin/google-sheets-page";
+const lazyPage = (loader, exportName) =>
+  lazy(() => loader().then((m) => ({ default: m[exportName] })));
 
-import { AccountantDashboardPage } from "./pages/accountant/accountant-dashboard-page";
-import { FeesPage } from "./pages/accountant/fees-page";
-import { UtilityReadingsPage } from "./pages/accountant/utility-readings-page";
-import { InvoicesPage } from "./pages/accountant/invoices-page";
-import { PaymentsPage } from "./pages/accountant/payments-page";
-import { ReportsPage } from "./pages/accountant/reports-page";
+const ProfilePage = lazyPage(() => import("./pages/shared/profile-page"), "ProfilePage");
+const ComplaintDetailPage = lazyPage(() => import("./pages/shared/complaint-detail-page"), "ComplaintDetailPage");
+const DocumentsPage = lazyPage(() => import("./pages/shared/documents-page"), "DocumentsPage");
+const HomeHubAiAssistantPage = lazyPage(() => import("./pages/shared/homehub-ai-assistant-page"), "HomeHubAiAssistantPage");
 
-import { TechnicianDashboardPage } from "./pages/technician/technician-dashboard-page";
-import { TechnicianTasksPage } from "./pages/technician/technician-tasks-page";
-import { TechnicianUtilityPage } from "./pages/technician/technician-utility-page";
+const AdminDashboardPage = lazyPage(() => import("./pages/admin/admin-dashboard-page"), "AdminDashboardPage");
+const UsersPage = lazyPage(() => import("./pages/admin/users-page"), "UsersPage");
+const FloorsPage = lazyPage(() => import("./pages/admin/floors-page"), "FloorsPage");
+const ApartmentsPage = lazyPage(() => import("./pages/admin/apartments-page"), "ApartmentsPage");
+const ResidentsPage = lazyPage(() => import("./pages/admin/residents-page"), "ResidentsPage");
+const ResidencyRequestsPage = lazyPage(() => import("./pages/admin/residency-requests-page"), "ResidencyRequestsPage");
+const ContractsPage = lazyPage(() => import("./pages/admin/contracts-page"), "ContractsPage");
+const VehiclesPage = lazyPage(() => import("./pages/admin/vehicles-page"), "VehiclesPage");
+const TechniciansPage = lazyPage(() => import("./pages/admin/technicians-page"), "TechniciansPage");
+const MaintenancePage = lazyPage(() => import("./pages/admin/maintenance-page"), "MaintenancePage");
+const ComplaintsListPage = lazyPage(() => import("./pages/admin/complaints-list-page"), "ComplaintsListPage");
+const AnnouncementsPage = lazyPage(() => import("./pages/admin/announcements-page"), "AnnouncementsPage");
+const SettingsLogsPage = lazyPage(() => import("./pages/admin/settings-logs-page"), "SettingsLogsPage");
+const GoogleSheetsPage = lazyPage(() => import("./pages/admin/google-sheets-page"), "GoogleSheetsPage");
 
-import { ResidentDashboardPage } from "./pages/resident/resident-dashboard-page";
-import { ResidentApartmentPage } from "./pages/resident/resident-apartment-page";
-import { ResidentUtilityPage } from "./pages/resident/resident-utility-page";
-import { CreateComplaintPage } from "./pages/resident/create-complaint-page";
-import { AiComplaintAssistantPage } from "./pages/resident/ai-complaint-assistant-page";
-import { ResidentNotificationsPage } from "./pages/resident/resident-notifications-page";
+const AccountantDashboardPage = lazyPage(() => import("./pages/accountant/accountant-dashboard-page"), "AccountantDashboardPage");
+const FeesPage = lazyPage(() => import("./pages/accountant/fees-page"), "FeesPage");
+const UtilityReadingsPage = lazyPage(() => import("./pages/accountant/utility-readings-page"), "UtilityReadingsPage");
+const InvoicesPage = lazyPage(() => import("./pages/accountant/invoices-page"), "InvoicesPage");
+const PaymentsPage = lazyPage(() => import("./pages/accountant/payments-page"), "PaymentsPage");
+const ReportsPage = lazyPage(() => import("./pages/accountant/reports-page"), "ReportsPage");
 
-import { HvacDashboardPage } from "./pages/hvac/HvacDashboardPage";
-import { HvacEquipmentListPage } from "./pages/hvac/HvacEquipmentListPage";
-import { HvacEquipmentDetailPage } from "./pages/hvac/HvacEquipmentDetailPage";
-import { HvacMonitoringPage } from "./pages/hvac/HvacMonitoringPage";
-import { HvacAiOptimizationPage } from "./pages/hvac/HvacAiOptimizationPage";
-import { HvacSchedulePage } from "./pages/hvac/HvacSchedulePage";
-import { HvacMaintenancePage } from "./pages/hvac/HvacMaintenancePage";
+const TechnicianDashboardPage = lazyPage(() => import("./pages/technician/technician-dashboard-page"), "TechnicianDashboardPage");
+const TechnicianTasksPage = lazyPage(() => import("./pages/technician/technician-tasks-page"), "TechnicianTasksPage");
+const TechnicianUtilityPage = lazyPage(() => import("./pages/technician/technician-utility-page"), "TechnicianUtilityPage");
+
+const ResidentDashboardPage = lazyPage(() => import("./pages/resident/resident-dashboard-page"), "ResidentDashboardPage");
+const ResidentApartmentPage = lazyPage(() => import("./pages/resident/resident-apartment-page"), "ResidentApartmentPage");
+const ResidentUtilityPage = lazyPage(() => import("./pages/resident/resident-utility-page"), "ResidentUtilityPage");
+const CreateComplaintPage = lazyPage(() => import("./pages/resident/create-complaint-page"), "CreateComplaintPage");
+const AiComplaintAssistantPage = lazyPage(() => import("./pages/resident/ai-complaint-assistant-page"), "AiComplaintAssistantPage");
+const ResidentNotificationsPage = lazyPage(() => import("./pages/resident/resident-notifications-page"), "ResidentNotificationsPage");
+
+const HvacDashboardPage = lazyPage(() => import("./pages/hvac/HvacDashboardPage"), "HvacDashboardPage");
+const HvacEquipmentListPage = lazyPage(() => import("./pages/hvac/HvacEquipmentListPage"), "HvacEquipmentListPage");
+const HvacEquipmentDetailPage = lazyPage(() => import("./pages/hvac/HvacEquipmentDetailPage"), "HvacEquipmentDetailPage");
+const HvacMonitoringPage = lazyPage(() => import("./pages/hvac/HvacMonitoringPage"), "HvacMonitoringPage");
+const HvacAiOptimizationPage = lazyPage(() => import("./pages/hvac/HvacAiOptimizationPage"), "HvacAiOptimizationPage");
+const HvacSchedulePage = lazyPage(() => import("./pages/hvac/HvacSchedulePage"), "HvacSchedulePage");
+const HvacMaintenancePage = lazyPage(() => import("./pages/hvac/HvacMaintenancePage"), "HvacMaintenancePage");
 
 function DeepLinkListener() {
   const navigate = useNavigate();
@@ -130,7 +134,14 @@ export default function App() {
       <DeepLinkListener />
       <ToastProvider>
         <AuthProvider>
-          <Routes>
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center bg-ocean-surface">
+                <LoadingState message="Đang tải trang..." />
+              </div>
+            }
+          >
+            <Routes>
             <Route element={<PublicOnlyRoute />}>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
@@ -330,6 +341,7 @@ export default function App() {
 
             <Route path="*" element={<RootRedirect />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

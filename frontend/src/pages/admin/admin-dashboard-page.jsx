@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, CheckCircle2, Clock, CreditCard, FileText, Users, Wrench } from 'lucide-react';
+import { Building2, CheckCircle2, Clock, CreditCard, Users, Wrench } from 'lucide-react';
 import {
   Bar,
   BarChart,

@@ -8,8 +8,6 @@ import { useToast } from '../../contexts/toast-context';
 import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
 import {
   formatShortTime,
-  HVAC_ANOMALY_SEVERITY_META,
-  HVAC_ANOMALY_STATUS_META,
   HVAC_EQUIPMENT_TYPE_LABELS,
   HVAC_MAINTENANCE_STATUS_META,
   HVAC_MAINTENANCE_TYPE_LABELS,
@@ -18,6 +16,7 @@ import {
 } from '../../utils/hvac-helpers';
 import { Badge, Button, Card, ErrorState, Input, LoadingState, Select } from '../../components/ui';
 import { DataTable } from '../../components/data-table';
+import { HvacAnomalyTable } from '../../components/hvac/HvacAnomalyTable';
 
 export function HvacEquipmentDetailPage() {
   const { id } = useParams();
@@ -176,55 +175,12 @@ export function HvacEquipmentDetailPage() {
 
       {/* Equipment Anomalies & Fault History */}
       <Card title="Cảnh báo bất thường & Lịch sử lỗi thiết bị" subtitle="Theo dõi và cập nhật trạng thái xử lý sự cố kỹ thuật">
-        <DataTable
-          compact
-          data={detail.anomalies || []}
+        <HvacAnomalyTable
+          anomalies={detail.anomalies || []}
+          busyId={busyAnomalyId}
+          onUpdateStatus={handleAnomalyStatus}
           emptyTitle="Chưa ghi nhận bất thường hoặc lỗi nào"
-          columns={[
-            {
-              key: 'severity',
-              title: 'Mức độ',
-              className: 'whitespace-nowrap',
-              tdClassName: 'whitespace-nowrap',
-              render: (a) => {
-                const m = HVAC_ANOMALY_SEVERITY_META[a.severity] || { label: a.severity, variant: 'neutral' };
-                return <Badge variant={m.variant}>{m.label}</Badge>;
-              },
-            },
-            { key: 'anomalyType', title: 'Loại sự cố', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap font-semibold' },
-            { key: 'description', title: 'Mô tả' },
-            {
-              key: 'status',
-              title: 'Trạng thái',
-              className: 'whitespace-nowrap',
-              tdClassName: 'whitespace-nowrap',
-              render: (a) => {
-                const m = HVAC_ANOMALY_STATUS_META[a.status] || { label: a.status, variant: 'neutral' };
-                return <Badge variant={m.variant}>{m.label}</Badge>;
-              },
-            },
-            { key: 'detectedAt', title: 'Thời gian', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (a) => formatDateTime(a.detectedAt) },
-            {
-              key: 'actions',
-              title: 'Thao tác',
-              className: 'whitespace-nowrap text-right',
-              tdClassName: 'whitespace-nowrap text-right',
-              render: (a) => (
-                <div className="inline-flex gap-1.5">
-                  {a.status === 'OPEN' && (
-                    <Button size="sm" variant="secondary" loading={busyAnomalyId === a.id} onClick={() => handleAnomalyStatus(a.id, 'ACKNOWLEDGED')}>
-                      Tiếp nhận
-                    </Button>
-                  )}
-                  {a.status !== 'RESOLVED' && (
-                    <Button size="sm" variant="success" loading={busyAnomalyId === a.id} onClick={() => handleAnomalyStatus(a.id, 'RESOLVED')}>
-                      Đã xử lý
-                    </Button>
-                  )}
-                </div>
-              ),
-            },
-          ]}
+          showRecommendation={false}
         />
       </Card>
 

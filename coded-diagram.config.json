@@ -1,0 +1,35 @@
+{
+  "rootDir": ".",
+  "include": [
+    "**/*"
+  ],
+  "exclude": [
+    "**/node_modules/**",
+    "**/.git/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/out/**",
+    "**/.next/**",
+    "**/.coded-diagram/**",
+    "**/coverage/**",
+    "**/target/**",
+    "**/__pycache__/**",
+    "**/.venv/**",
+    "**/vendor/**"
+  ],
+  "cacheDir": ".coded-diagram/cache",
+  "outputDir": ".coded-diagram/output",
+  "useCache": true,
+  "maxFileSizeBytes": 1048576,
+  "ai": {
+    "enabled": false,
+    "provider": "openai",
+    "baseUrl": "https://api.openai.com/v1",
+    "model": "gpt-4o-mini",
+    "allowCodeUpload": false,
+    "temperature": 0.2,
+    "maxTokens": 2048
+  },
+  "github": {},
+  "plugins": []
+}
