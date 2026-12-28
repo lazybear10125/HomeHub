@@ -93,7 +93,7 @@ public class VehicleService {
         }
 
         String plate = normalizeAndValidatePlate(req.getLicensePlate(), req.getVehicleType());
-        if (vehicleRepository.existsByLicensePlateIgnoreCaseAndStatus(plate, VehicleStatus.ACTIVE)) {
+        if (vehicleRepository.existsActiveByCanonicalPlate(canonicalPlate(plate))) {
             throw new ConflictException("Biển số xe " + plate + " đang được đăng ký hoạt động trên hệ thống");
         }
 
@@ -130,7 +130,7 @@ public class VehicleService {
 
         String plate = normalizeAndValidatePlate(req.getLicensePlate(), req.getVehicleType());
         if (vehicle.getStatus() == VehicleStatus.ACTIVE
-                && vehicleRepository.existsByLicensePlateIgnoreCaseAndStatusAndIdNot(plate, VehicleStatus.ACTIVE, id)) {
+                && vehicleRepository.existsActiveByCanonicalPlateAndIdNot(canonicalPlate(plate), id)) {
             throw new ConflictException("Biển số xe " + plate + " đã tồn tại ở phương tiện đang hoạt động");
         }
 
@@ -182,6 +182,10 @@ public class VehicleService {
             throw new BusinessException("Biển số xe không đúng định dạng Việt Nam (VD: 29A-12345, 30G-123.45, 29B1-56789)");
         }
         return normalized;
+    }
+
+    private static String canonicalPlate(String plate) {
+        return plate == null ? "" : plate.trim().toUpperCase(java.util.Locale.ROOT).replaceAll("[\\s.-]+", "");
     }
 
     private BuildingDtos.VehicleResponse toDto(Vehicle v) {

@@ -17,6 +17,21 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     boolean existsByLicensePlateIgnoreCaseAndStatusAndIdNot(String licensePlate, VehicleStatus status, Long id);
 
+    @Query("""
+            SELECT COUNT(v) > 0 FROM Vehicle v
+            WHERE v.status = com.buildingcare.entity.enums.VehicleStatus.ACTIVE
+              AND REPLACE(REPLACE(REPLACE(UPPER(v.licensePlate), '-', ''), '.', ''), ' ', '') = :canonicalPlate
+            """)
+    boolean existsActiveByCanonicalPlate(@Param("canonicalPlate") String canonicalPlate);
+
+    @Query("""
+            SELECT COUNT(v) > 0 FROM Vehicle v
+            WHERE v.status = com.buildingcare.entity.enums.VehicleStatus.ACTIVE
+              AND v.id <> :id
+              AND REPLACE(REPLACE(REPLACE(UPPER(v.licensePlate), '-', ''), '.', ''), ' ', '') = :canonicalPlate
+            """)
+    boolean existsActiveByCanonicalPlateAndIdNot(@Param("canonicalPlate") String canonicalPlate, @Param("id") Long id);
+
     List<Vehicle> findByApartmentIdAndStatus(Long apartmentId, VehicleStatus status);
 
     List<Vehicle> findByApartmentIdAndResidentIdAndStatus(Long apartmentId, Long residentId, VehicleStatus status);
