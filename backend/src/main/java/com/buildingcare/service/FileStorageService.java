@@ -16,6 +16,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -188,9 +189,9 @@ public class FileStorageService {
         validateMagicBytes(bytes, ext, true);
 
         if (isCloudinaryConfigured()) {
-            String cloudinaryUrl = uploadToCloudinary(bytes, originalName, "buildingcare-private");
-            if (cloudinaryUrl != null) {
-                return new StoredProtectedFile(cloudinaryUrl, originalName, contentType, file.getSize());
+            String cloudinaryRef = uploadToCloudinary(bytes, originalName, "buildingcare-private", true);
+            if (cloudinaryRef != null) {
+                return new StoredProtectedFile(cloudinaryRef, originalName, contentType, file.getSize());
             }
         }
 
@@ -252,9 +253,9 @@ public class FileStorageService {
 
         String resolvedContentType = normalizeChatContentType(ext, contentType);
         if (isCloudinaryConfigured()) {
-            String cloudinaryUrl = uploadToCloudinary(bytes, originalName, "buildingcare-chat");
-            if (cloudinaryUrl != null) {
-                return new StoredProtectedFile(cloudinaryUrl, originalName, resolvedContentType, file.getSize());
+            String cloudinaryRef = uploadToCloudinary(bytes, originalName, "buildingcare-chat", true);
+            if (cloudinaryRef != null) {
+                return new StoredProtectedFile(cloudinaryRef, originalName, resolvedContentType, file.getSize());
             }
             if (isProductionProfile()) {
                 throw new BusinessException("Không thể lưu tệp đính kèm lên kho lưu trữ đám mây. Vui lòng thử lại.");
@@ -383,9 +384,9 @@ public class FileStorageService {
         validateMagicBytes(bytes, ext, true);
 
         if (isCloudinaryConfigured()) {
-            String cloudinaryUrl = uploadToCloudinary(bytes, originalName, cloudinaryFolder);
-            if (cloudinaryUrl != null) {
-                return new StoredProtectedFile(cloudinaryUrl, originalName, contentType, file.getSize());
+            String cloudinaryRef = uploadToCloudinary(bytes, originalName, cloudinaryFolder, true);
+            if (cloudinaryRef != null) {
+                return new StoredProtectedFile(cloudinaryRef, originalName, contentType, file.getSize());
             }
         }
 
@@ -410,20 +411,12 @@ public class FileStorageService {
             throw new ResourceNotFoundException("Không tìm thấy tài liệu");
         }
         String trimmed = storedPath.trim();
+        if (trimmed.startsWith("cloudinary-auth://")) {
+            String signedUrl = buildCloudinaryAuthenticatedDownloadUrl(trimmed);
+            return fetchRemoteProtectedResource(signedUrl);
+        }
         if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
-            try {
-                ResponseEntity<byte[]> response = buildRestTemplate().getForEntity(trimmed, byte[].class);
-                byte[] body = response.getBody();
-                if (!response.getStatusCode().is2xxSuccessful() || body == null || body.length == 0) {
-                    throw new ResourceNotFoundException("Không thể tải tài liệu từ kho lưu trữ");
-                }
-                return new ByteArrayResource(body);
-            } catch (ResourceNotFoundException ex) {
-                throw ex;
-            } catch (RuntimeException ex) {
-                log.error("Failed to load protected document from remote storage", ex);
-                throw new ResourceNotFoundException("Tệp tài liệu không tồn tại hoặc tạm thời không khả dụng");
-            }
+            return fetchRemoteProtectedResource(trimmed);
         }
         Path root = Paths.get(privateUploadDir).resolve(subFolder).toAbsolutePath().normalize();
         Path target = root.resolve(trimmed).normalize();
@@ -501,10 +494,79 @@ public class FileStorageService {
     }
 
     @SuppressWarnings("unchecked")
+    private Resource fetchRemoteProtectedResource(String url) {
+        try {
+            ResponseEntity<byte[]> response = buildRestTemplate().getForEntity(url, byte[].class);
+            byte[] body = response.getBody();
+            if (!response.getStatusCode().is2xxSuccessful() || body == null || body.length == 0) {
+                throw new ResourceNotFoundException("Không thể tải tài liệu từ kho lưu trữ");
+            }
+            return new ByteArrayResource(body);
+        } catch (ResourceNotFoundException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            log.error("Failed to load protected document from remote storage", ex);
+            throw new ResourceNotFoundException("Tệp tài liệu không tồn tại hoặc tạm thời không khả dụng");
+        }
+    }
+
+    private String buildCloudinaryAuthenticatedDownloadUrl(String ref) {
+        if (!isCloudinaryConfigured()) {
+            throw new ResourceNotFoundException("Kho lưu trữ đám mây chưa được cấu hình");
+        }
+        String withoutScheme = ref.substring("cloudinary-auth://".length());
+        int slashIdx = withoutScheme.indexOf('/');
+        if (slashIdx <= 0 || slashIdx >= withoutScheme.length() - 1) {
+            throw new ResourceNotFoundException("Tham chiếu tài liệu không hợp lệ");
+        }
+        String resourceType = withoutScheme.substring(0, slashIdx);
+        String rest = withoutScheme.substring(slashIdx + 1);
+        String publicId = rest;
+        String format = null;
+        int queryIdx = rest.indexOf("?format=");
+        if (queryIdx > 0) {
+            publicId = rest.substring(0, queryIdx);
+            format = rest.substring(queryIdx + "?format=".length());
+        }
+        long expiresAt = (System.currentTimeMillis() / 1000L) + 120L;
+        try {
+            StringBuilder sigPayload = new StringBuilder();
+            sigPayload.append("expires_at=").append(expiresAt);
+            if (format != null && !format.isBlank()) {
+                sigPayload.append("&format=").append(format);
+            }
+            sigPayload.append("&public_id=").append(publicId);
+            sigPayload.append("&type=authenticated").append(cloudinaryApiSecret);
+            String signature = HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-1").digest(sigPayload.toString().getBytes(StandardCharsets.UTF_8)));
+
+            UriComponentsBuilder builder = UriComponentsBuilder
+                    .fromHttpUrl("https://api.cloudinary.com/v1_1/" + cloudinaryCloudName + "/" + resourceType + "/download")
+                    .queryParam("api_key", cloudinaryApiKey)
+                    .queryParam("expires_at", expiresAt);
+            if (format != null && !format.isBlank()) {
+                builder.queryParam("format", format);
+            }
+            return builder
+                    .queryParam("public_id", publicId)
+                    .queryParam("type", "authenticated")
+                    .queryParam("signature", signature)
+                    .toUriString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new ResourceNotFoundException("Không thể tạo chữ ký tải tài liệu");
+        }
+    }
+
     private String uploadToCloudinary(byte[] bytes, String originalName, String folder) {
+        return uploadToCloudinary(bytes, originalName, folder, false);
+    }
+
+    private String uploadToCloudinary(byte[] bytes, String originalName, String folder, boolean authenticated) {
         try {
             long timestamp = System.currentTimeMillis() / 1000L;
-            String signaturePayload = "folder=" + folder + "&timestamp=" + timestamp + cloudinaryApiSecret;
+            String signaturePayload = authenticated
+                    ? "folder=" + folder + "&timestamp=" + timestamp + "&type=authenticated" + cloudinaryApiSecret
+                    : "folder=" + folder + "&timestamp=" + timestamp + cloudinaryApiSecret;
             String signature = HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-1").digest(signaturePayload.getBytes(StandardCharsets.UTF_8)));
 
@@ -518,6 +580,9 @@ public class FileStorageService {
             body.add("api_key", cloudinaryApiKey);
             body.add("timestamp", String.valueOf(timestamp));
             body.add("folder", folder);
+            if (authenticated) {
+                body.add("type", "authenticated");
+            }
             body.add("signature", signature);
 
             HttpHeaders headers = new HttpHeaders();
@@ -527,9 +592,24 @@ public class FileStorageService {
                     new HttpEntity<>(body, headers),
                     Map.class);
             if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null) {
-                Object secureUrl = resp.getBody().get("secure_url");
-                if (secureUrl != null) {
-                    return secureUrl.toString();
+                if (authenticated) {
+                    Object publicIdObj = resp.getBody().get("public_id");
+                    if (publicIdObj != null) {
+                        String resourceType = resp.getBody().get("resource_type") != null
+                                ? resp.getBody().get("resource_type").toString()
+                                : "image";
+                        Object formatObj = resp.getBody().get("format");
+                        String ref = "cloudinary-auth://" + resourceType + "/" + publicIdObj;
+                        if (formatObj != null && !formatObj.toString().isBlank()) {
+                            ref += "?format=" + formatObj;
+                        }
+                        return ref;
+                    }
+                } else {
+                    Object secureUrl = resp.getBody().get("secure_url");
+                    if (secureUrl != null) {
+                        return secureUrl.toString();
+                    }
                 }
             }
         } catch (NoSuchAlgorithmException | RuntimeException ex) {
