@@ -308,30 +308,28 @@ public class AuthService {
             throw new UnauthorizedException("Refresh token không hợp lệ");
         }
         String hash = jwtService.hashToken(rawRefreshToken.trim());
-        synchronized (hash.intern()) {
-            RefreshToken tokenEntity = refreshTokenRepository.findByTokenHash(hash)
-                    .orElseThrow(() -> new UnauthorizedException("Refresh token không tồn tại"));
+        RefreshToken tokenEntity = refreshTokenRepository.findByTokenHashForUpdate(hash)
+                .orElseThrow(() -> new UnauthorizedException("Refresh token không tồn tại"));
 
-            if (tokenEntity.isRevoked() || tokenEntity.getExpiresAt().isBefore(LocalDateTime.now())) {
-                throw new UnauthorizedException("Refresh token đã hết hạn hoặc bị thu hồi");
-            }
-
-            User user = userRepository.findByIdWithRoles(tokenEntity.getUser().getId())
-                    .orElseThrow(() -> new UnauthorizedException("Không tìm thấy tài khoản"));
-            if (user.getStatus() == UserStatus.LOCKED) {
-                throw new UnauthorizedException("Tài khoản đã bị khóa");
-            }
-
-            tokenEntity.setRevoked(true);
-            tokenEntity.setRevokedAt(LocalDateTime.now());
-            refreshTokenRepository.save(tokenEntity);
-
-            CustomUserDetails principal = new CustomUserDetails(user);
-            String newAccessToken = jwtService.generateAccessToken(principal);
-            String newRefreshToken = createRefreshToken(user);
-
-            return buildAuthResponse(user, newAccessToken, newRefreshToken);
+        if (tokenEntity.isRevoked() || tokenEntity.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new UnauthorizedException("Refresh token đã hết hạn hoặc bị thu hồi");
         }
+
+        User user = userRepository.findByIdWithRoles(tokenEntity.getUser().getId())
+                .orElseThrow(() -> new UnauthorizedException("Không tìm thấy tài khoản"));
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new UnauthorizedException("Tài khoản đã bị khóa");
+        }
+
+        tokenEntity.setRevoked(true);
+        tokenEntity.setRevokedAt(LocalDateTime.now());
+        refreshTokenRepository.save(tokenEntity);
+
+        CustomUserDetails principal = new CustomUserDetails(user);
+        String newAccessToken = jwtService.generateAccessToken(principal);
+        String newRefreshToken = createRefreshToken(user);
+
+        return buildAuthResponse(user, newAccessToken, newRefreshToken);
     }
 
     @Transactional
