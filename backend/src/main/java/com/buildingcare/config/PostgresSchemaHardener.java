@@ -37,7 +37,8 @@ public class PostgresSchemaHardener implements ApplicationRunner {
             "V7__floating_realtime_chat.sql",
             "V8__chat_enhancements.sql",
             "V9__hvac_smart_module.sql",
-            "V10__building_zone_model.sql"
+            "V10__building_zone_model.sql",
+            "V11__finance_notifications_inspection_workforce.sql"
     );
 
     private final DataSource dataSource;
