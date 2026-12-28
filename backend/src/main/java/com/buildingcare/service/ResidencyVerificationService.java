@@ -924,7 +924,7 @@ public class ResidencyVerificationService {
 
     // --- Tenancy Expiration, Renewal & Ownership Termination ---
 
-    @Scheduled(cron = "0 5 0 * * *")
+    @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public int expireOverdueTenancies() {
         LocalDate today = LocalDate.now();

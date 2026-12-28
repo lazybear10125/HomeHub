@@ -42,7 +42,7 @@ public class ScheduledOperationsService {
     private final UtilityMeterService utilityMeterService;
     private final UtilityBillingPeriodRepository utilityBillingPeriodRepository;
 
-    @Scheduled(cron = "${app.jobs.utility-period-cron:0 0 6 1 * *}")
+    @Scheduled(cron = "${app.jobs.utility-period-cron:0 0 6 1 * *}", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public int runMonthlyUtilityPeriodGeneration() {
         int created = utilityMeterService.autoGenerateMonthlyPeriods(LocalDate.now());
@@ -52,7 +52,7 @@ public class ScheduledOperationsService {
         return created;
     }
 
-    @Scheduled(cron = "${app.jobs.utility-reminder-lock-cron:0 0 8 * * *}")
+    @Scheduled(cron = "${app.jobs.utility-reminder-lock-cron:0 0 8 * * *}", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public int processUtilityPeriodRemindersAndLocks() {
         LocalDateTime now = LocalDateTime.now();
@@ -84,7 +84,7 @@ public class ScheduledOperationsService {
         return actions;
     }
 
-    @Scheduled(cron = "${app.jobs.invoice-overdue-cron:0 15 0 * * *}")
+    @Scheduled(cron = "${app.jobs.invoice-overdue-cron:0 15 0 * * *}", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public int runOverdueInvoiceSweep() {
         int updated = financeService.markOverdueInvoices();
@@ -94,7 +94,7 @@ public class ScheduledOperationsService {
         return updated;
     }
 
-    @Scheduled(cron = "${app.jobs.complaint-sla-cron:0 0 * * * *}")
+    @Scheduled(cron = "${app.jobs.complaint-sla-cron:0 0 * * * *}", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public int scanOverdueComplaintSla() {
         LocalDateTime now = LocalDateTime.now();
@@ -155,7 +155,7 @@ public class ScheduledOperationsService {
         return alertedCount;
     }
 
-    @Scheduled(cron = "${app.jobs.maintenance-reminder-cron:0 30 7 * * *}")
+    @Scheduled(cron = "${app.jobs.maintenance-reminder-cron:0 30 7 * * *}", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public int scanUpcomingMaintenanceSchedules() {
         LocalDate deadline = LocalDate.now().plusDays(3);
@@ -188,7 +188,7 @@ public class ScheduledOperationsService {
         return notified;
     }
 
-    @Scheduled(cron = "${app.jobs.contract-expiry-cron:0 0 8 * * *}")
+    @Scheduled(cron = "${app.jobs.contract-expiry-cron:0 0 8 * * *}", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public int runContractExpiryAndAlertSweep() {
         int changed = contractService.sweepExpiredAndExpiringContracts();

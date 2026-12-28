@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: buildingcare-backend
+  jackson:
+    time-zone: Asia/Ho_Chi_Minh
 
   # Database - Auto-detects MariaDB / MySQL / PostgreSQL from DB_URL
   datasource:
@@ -91,6 +93,10 @@ app:
     username: ${APP_BOOTSTRAP_ADMIN_USERNAME:}
     password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
     email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@buildingcare.local}
+
+  jobs:
+    internal-secret: ${INTERNAL_JOB_SECRET:}
+    catchup-on-startup: ${APP_JOBS_CATCHUP_ON_STARTUP:true}
 
   # HomeHub Google Gemini AI (all credentials & models via env vars)
   ai:

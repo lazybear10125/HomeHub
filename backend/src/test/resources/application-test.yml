@@ -33,6 +33,8 @@ app:
     dir: ${java.io.tmpdir}/buildingcare-test-private-uploads
   seed:
     enabled: false
+  jobs:
+    catchup-on-startup: false
   ai:
     enabled: false
     provider: gemini

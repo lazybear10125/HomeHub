@@ -43,6 +43,20 @@ public class SettingService {
     }
 
     @Transactional
+    public void upsertInternal(String key, String value, String description) {
+        SystemSetting setting = settingRepository.findBySettingKey(key)
+                .orElseGet(() -> SystemSetting.builder()
+                        .settingKey(key)
+                        .description(description)
+                        .build());
+        setting.setSettingValue(value);
+        if (description != null && (setting.getDescription() == null || setting.getDescription().isBlank())) {
+            setting.setDescription(description);
+        }
+        settingRepository.save(setting);
+    }
+
+    @Transactional
     public NotificationDtos.SystemSettingDto updateSetting(String key, String value) {
         SystemSetting setting = settingRepository.findBySettingKey(key)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cấu hình: " + key));

@@ -92,6 +92,7 @@ public class SecurityConfig {
                                 "/api/auth/logout")
                         .permitAll()
                         .requestMatchers("/ws-chat", "/ws-chat/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/internal/jobs/run").permitAll()
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll();
                     if (!isProductionProfile()) {
