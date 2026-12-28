@@ -15,13 +15,22 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import java.security.Principal;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
 
-    private static final String TOPIC_ROOM_PREFIX = "/topic/chat.room.";
+    private static final Set<String> ALLOWED_STATIC_SUBSCRIPTIONS = Set.of(
+            "/user/queue/chat",
+            "/user/queue/chat.errors",
+            "/topic/chat.presence"
+    );
+    private static final Pattern TOPIC_ROOM_PATTERN = Pattern.compile("^/topic/chat\\.room\\.(\\d+)$");
+    private static final Pattern APP_ROOM_SEND_PATTERN = Pattern.compile("^/app/chat/rooms/(\\d+)/(send|read)$");
 
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
@@ -67,20 +76,29 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
 
         if (StompCommand.SUBSCRIBE == command) {
             CustomUserDetails user = requireAuthenticatedUser(accessor.getUser());
-            String destination = accessor.getDestination();
-            if (destination != null && destination.startsWith(TOPIC_ROOM_PREFIX)) {
-                Long roomId = parseRoomId(destination.substring(TOPIC_ROOM_PREFIX.length()));
-                if (roomId == null || !chatMemberRepository.findByRoomIdAndUserIdAndActiveTrue(roomId, user.getId())
-                        .filter(m -> !m.isBanned())
-                        .isPresent()) {
-                    throw new AccessDeniedException("Bạn không có quyền theo dõi phòng chat này");
-                }
+            String destination = validateDestinationNotWildcard(accessor.getDestination());
+            if (ALLOWED_STATIC_SUBSCRIPTIONS.contains(destination)) {
+                return message;
             }
-            return message;
+            Matcher roomMatcher = TOPIC_ROOM_PATTERN.matcher(destination);
+            if (roomMatcher.matches()) {
+                Long roomId = Long.parseLong(roomMatcher.group(1));
+                requireActiveRoomMember(roomId, user.getId());
+                return message;
+            }
+            throw new AccessDeniedException("Destination WebSocket không được phép theo dõi");
         }
 
         if (StompCommand.SEND == command) {
-            requireAuthenticatedUser(accessor.getUser());
+            CustomUserDetails user = requireAuthenticatedUser(accessor.getUser());
+            String destination = validateDestinationNotWildcard(accessor.getDestination());
+            Matcher sendMatcher = APP_ROOM_SEND_PATTERN.matcher(destination);
+            if (sendMatcher.matches()) {
+                Long roomId = Long.parseLong(sendMatcher.group(1));
+                requireActiveRoomMember(roomId, user.getId());
+                return message;
+            }
+            throw new AccessDeniedException("Destination WebSocket không được phép gửi");
         }
 
         return message;
@@ -93,17 +111,23 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         throw new AccessDeniedException("Phiên kết nối WebSocket chưa được xác thực");
     }
 
-    private Long parseRoomId(String suffix) {
-        if (suffix == null || suffix.isBlank()) {
-            return null;
+    private String validateDestinationNotWildcard(String destination) {
+        if (destination == null || destination.isBlank()) {
+            throw new AccessDeniedException("Thiếu destination WebSocket");
         }
-        String trimmed = suffix.trim();
-        int slashIdx = trimmed.indexOf('/');
-        String idPart = slashIdx >= 0 ? trimmed.substring(0, slashIdx) : trimmed;
-        try {
-            return Long.parseLong(idPart);
-        } catch (NumberFormatException ex) {
-            return null;
+        String trimmed = destination.trim();
+        if (trimmed.contains("*") || trimmed.contains("?")) {
+            throw new AccessDeniedException("Không cho phép ký tự đại diện trong destination WebSocket");
+        }
+        return trimmed;
+    }
+
+    private void requireActiveRoomMember(Long roomId, Long userId) {
+        boolean allowed = chatMemberRepository.findByRoomIdAndUserIdAndActiveTrue(roomId, userId)
+                .filter(m -> !m.isBanned())
+                .isPresent();
+        if (!allowed) {
+            throw new AccessDeniedException("Bạn không có quyền truy cập phòng chat này");
         }
     }
 }
