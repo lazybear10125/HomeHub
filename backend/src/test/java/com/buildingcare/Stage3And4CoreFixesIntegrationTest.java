@@ -166,9 +166,12 @@ class Stage3And4CoreFixesIntegrationTest {
                 eq("https://api.cloudinary.com/v1_1/demo-cloud/auto/upload"),
                 any(HttpEntity.class),
                 eq(Map.class)))
-                .thenReturn(ResponseEntity.ok(Map.of("secure_url", "https://res.cloudinary.com/demo-cloud/raw/upload/doc1.pdf")));
+                .thenReturn(ResponseEntity.ok(Map.of(
+                        "public_id", "buildingcare-private/doc1",
+                        "resource_type", "raw",
+                        "secure_url", "https://res.cloudinary.com/demo-cloud/raw/upload/doc1.pdf")));
         when(mockRestTemplate.getForEntity(
-                eq("https://res.cloudinary.com/demo-cloud/raw/upload/doc1.pdf"),
+                org.mockito.ArgumentMatchers.contains("/raw/download?"),
                 eq(byte[].class)))
                 .thenReturn(ResponseEntity.ok("%PDF-1.4 cloud content".getBytes(StandardCharsets.UTF_8)));
 
@@ -188,7 +191,7 @@ class Stage3And4CoreFixesIntegrationTest {
 
         MockMultipartFile realPdf = new MockMultipartFile("file", "contract.pdf", "application/pdf", "%PDF-1.4 valid".getBytes());
         FileStorageService.StoredProtectedFile stored = cloudService.storeProtectedResidencyDocument(realPdf);
-        assertEquals("https://res.cloudinary.com/demo-cloud/raw/upload/doc1.pdf", stored.storedPath());
+        assertEquals("cloudinary-auth://raw/buildingcare-private/doc1", stored.storedPath());
 
         Resource downloaded = cloudService.loadProtectedResidencyDocument(stored.storedPath());
         assertEquals("%PDF-1.4 cloud content", new String(downloaded.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
