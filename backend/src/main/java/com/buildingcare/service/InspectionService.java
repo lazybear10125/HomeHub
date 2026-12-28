@@ -345,6 +345,19 @@ public class InspectionService {
                 || req.getStatus() == InspectionStatus.PENDING_APPROVAL) {
             throw new ConflictException("Hồ sơ hiện không thể gửi phê duyệt từ trạng thái " + req.getStatus());
         }
+        if (req.getStatus() == InspectionStatus.NEEDS_REWORK) {
+            throw new BusinessException("Hồ sơ đang yêu cầu khắc phục. Vui lòng cập nhật lại kết quả checklist trước khi gửi nghiệm thu");
+        }
+        if (req.getReworkRound() > 1) {
+            boolean updatedInCurrentRound = historyRepository.findByInspectionRequestIdWithActor(id).stream()
+                    .anyMatch(h -> h.getRoundNumber() == req.getReworkRound()
+                            && ("SAVE_CHECKLIST_RESULTS".equals(h.getAction())
+                            || "GENERATE_CHECKLIST".equals(h.getAction())));
+            if (!updatedInCurrentRound) {
+                throw new BusinessException("Vui lòng cập nhật kết quả checklist cho vòng kiểm tra lại #"
+                        + req.getReworkRound() + " trước khi gửi nghiệm thu");
+            }
+        }
 
         List<InspectionChecklistItem> items = checklistRepository.findByInspectionRequestIdOrderByItemOrderAsc(id);
         if (items.isEmpty()) {

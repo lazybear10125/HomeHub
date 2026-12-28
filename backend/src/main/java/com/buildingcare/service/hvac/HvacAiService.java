@@ -211,6 +211,9 @@ public class HvacAiService {
         if (rec.getStatus() == HvacRecommendationStatus.INVALID) {
             throw new BusinessException("Không thể áp dụng đề xuất vi phạm Safety Rules: " + rec.getSafetyNote());
         }
+        if (rec.getStatus() != HvacRecommendationStatus.PENDING) {
+            throw new BusinessException("Chỉ có thể áp dụng đề xuất AI đang ở trạng thái chờ (PENDING)");
+        }
         var safety = safetyRulesService.validateDecision(
                 rec.getRecommendedMode(),
                 rec.getTargetTemperature(),
