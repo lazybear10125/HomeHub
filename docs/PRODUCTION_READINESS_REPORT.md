@@ -115,3 +115,48 @@
 ### P1.6 — Login Brute Force Protection & Trusted Proxy IP Resolution (`PASS`)
 - **Files:** `ClientIpResolver.java`, `LoginAttemptService.java`, `AuthService.java`, `AuthController.java`, `P16LoginBruteForceProtectionTest.java`
 - **Verification:** `P16LoginBruteForceProtectionTest` — **3/3 PASS**.
+
+
+---
+
+## P2 Potential Bugs & Concurrency Hardening (`fix/homehub-production-readiness`)
+
+### P2.1 & P2.2 — Payment Rejection Locking & Reusing Rejected `transaction_reference` (`PASS`)
+- **Commit:** `5c701dd`
+- **Files:** `Payment.java`, `PaymentRepository.java`, `FinanceService.java`, `PostgresSchemaHardener.java`, `V13__payment_active_tx_ref_and_residency_lock.sql` (MySQL & PostgreSQL), `database/apartment_management.sql`, `P21AndP22PaymentConcurrencyAndTxRefTest.java`
+- **Verification:** `P21AndP22PaymentConcurrencyAndTxRefTest` (2/2) + `P05SchemaValidationReproductionTest` (2/2) — **4/4 PASS**.
+
+### P2.3 — Concurrency Locks on Residency Approval, Inspection & Finance Notifications (`PASS`)
+- **Commit:** `205117f`
+- **Files:** `ApartmentResident.java`, `ApartmentResidentRepository.java`, `ResidencyVerificationService.java`, `InspectionRequestRepository.java`, `InspectionService.java`, `FinanceNotificationRepository.java`, `FinanceNotificationService.java`, `P23ConcurrencyLockingTest.java`
+- **Verification:** `P23ConcurrencyLockingTest` (1/1) + `P05SchemaValidationReproductionTest` (2/2) — **3/3 PASS**.
+
+### P2.4 — Vehicle License Plate Canonicalization (`29A-12345` vs `29A12345`) (`PASS`)
+- **Commit:** `b865f4c`
+- **Files:** `VehicleService.java`, `P24VehiclePlateNormalizationTest.java`
+- **Verification:** `P24VehiclePlateNormalizationTest` — **1/1 PASS**.
+
+### P2.6 — Cloudinary Protected Asset Storage (`type=authenticated`) (`PASS`)
+- **Commit:** `669a441`
+- **Files:** `FileStorageService.java`, `P26CloudinaryPrivateAssetTest.java`
+- **Verification:** `P26CloudinaryPrivateAssetTest` (1/1) + `ContractsInvoicesSheetsIntegrationTest` (4/4) — **5/5 PASS**.
+
+### P2.7 — Multi-Tab Refresh Token Coordination & Grace Cache (`PASS`)
+- **Commit:** `f3fc8e7`
+- **Files:** `AuthService.java`, `frontend/src/services/api.js`, `P27MultiTabRefreshTest.java`
+- **Verification:** `P27MultiTabRefreshTest` (1/1) + `ProductionSecurityConfigTest` (7/7) — **8/8 PASS**.
+
+### P2.8 & P2.9 — HVAC `PENDING` Recommendation Guard & Inspection `NEEDS_REWORK` Checklist Guard (`PASS`)
+- **Commit:** `475a168`
+- **Files:** `HvacAiService.java`, `InspectionService.java`, `P28AndP29HvacAndInspectionGuardsTest.java`
+- **Verification:** `P28AndP29HvacAndInspectionGuardsTest` + `*Hvac*` + `*Inspection*` — **10/10 PASS**.
+
+### P2.5, P2.10, P2.11 — Items Pending Business Decision (`NEEDS APPROVAL`)
+- **P2.5 (`NEEDS APPROVAL`):** `ComplaintService.getComplaints(...)` đã lọc theo `residentId` của chính người gửi (nên người thuê mới không xem được phản ánh của người ở trước). Cần xác nhận quyền xem SĐT/phản ánh giữa các thành viên đang cùng ở trong một hộ.
+- **P2.10 (`NEEDS APPROVAL`):** `FinanceService.java` hiện từ chối thanh toán vượt quá `remainingAmount`. Cần xác nhận khi cư dân chuyển khoản thừa tiền thật thì ghi nhận thành số dư tín dụng (credit balance) hay hoàn tiền (refund).
+- **P2.11 (`NEEDS APPROVAL`):**
+  1. `ContractService.terminateContract(...)` hiện chỉ tự động kết thúc cư trú (`endLinkedTenancy`) với `ContractType.RENT`, chưa kết thúc quyền sở hữu với `ContractType.SALE`. Cần xác nhận có kết thúc quyền sở hữu khi chấm dứt hợp đồng mua bán hay không.
+  2. `UtilityMeterService.confirmReading(...)` hiện gán `consumption = 0` khi chỉ số mới nhỏ hơn chỉ số cũ (`resolveDecreaseAnomaly == true`). Cần xác nhận nghiệp vụ khi thay đồng hồ.
+
+### Ghi chú các hạng mục P1 mở rộng mới phát sinh trong `LOI_TIEM_AN_HOMEHUB.md` (`PENDING`)
+- Các hạng mục `[C]` số `3` (`assignWorkOrder`), `4` (`returnTask`), `5` (`WAITING_RESIDENT`), `6` (`PENDING_APPROVAL` inspection lock), `7` (`reworkRound` acceptance record), và `12` (Cloudinary persistence) chưa nằm trong phạm vi P1 ban đầu và đang chờ xác nhận triển khai tiếp.
