@@ -503,7 +503,7 @@ export function ContractsPage({ residentMode = false }) {
                 value={filters.status}
                 onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               >
-                <option value="">Tất cả trạng thái</option>
+                <option value="">Mọi trạng thái</option>
                 {Object.entries(CONTRACT_STATUS_META).map(([k, m]) => (
                   <option key={k} value={k}>{m.label}</option>
                 ))}

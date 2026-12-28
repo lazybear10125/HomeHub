@@ -2,6 +2,7 @@ import { formatDateTime } from '../../utils/formatters';
 import {
   HVAC_ANOMALY_SEVERITY_META,
   HVAC_ANOMALY_STATUS_META,
+  HVAC_ANOMALY_TYPE_LABELS,
 } from '../../utils/hvac-helpers';
 import { Badge, Button } from '../ui';
 import { DataTable } from '../data-table';
@@ -32,6 +33,7 @@ export function HvacAnomalyTable({
       title: 'Loại bất thường',
       className: 'whitespace-nowrap',
       tdClassName: 'whitespace-nowrap font-semibold',
+      render: (a) => HVAC_ANOMALY_TYPE_LABELS[a.anomalyType] || a.anomalyType,
     },
     { key: 'description', title: 'Mô tả' },
   ];

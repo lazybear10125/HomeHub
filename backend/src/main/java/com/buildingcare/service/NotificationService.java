@@ -42,9 +42,9 @@ public class NotificationService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    public void notifyUser(User user, String title, String content, NotificationType type, String refType, Long refId) {
+    public Notification createNotification(User user, String title, String content, NotificationType type, String refType, Long refId) {
         if (user == null) {
-            return;
+            return null;
         }
         String safeTitle = title != null && title.length() > 200
                 ? title.substring(0, 197) + "..."
@@ -61,7 +61,12 @@ public class NotificationService {
                 .referenceId(refId)
                 .read(false)
                 .build();
-        notificationRepository.save(notification);
+        return notificationRepository.save(notification);
+    }
+
+    @Transactional
+    public void notifyUser(User user, String title, String content, NotificationType type, String refType, Long refId) {
+        createNotification(user, title, content, type, refType, refId);
     }
 
     @Transactional

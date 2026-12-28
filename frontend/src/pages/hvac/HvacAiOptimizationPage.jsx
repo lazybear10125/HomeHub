@@ -7,7 +7,9 @@ import { extractApiError, formatDateTime } from '../../utils/formatters';
 import {
   HVAC_ANOMALY_SEVERITY_META,
   HVAC_ANOMALY_STATUS_META,
+  HVAC_ANOMALY_TYPE_LABELS,
   HVAC_CONTROL_MODE_META,
+  HVAC_DECISION_SOURCE_LABELS,
   HVAC_LEVEL_LABELS,
   HVAC_OPERATING_MODE_LABELS,
   HVAC_RECOMMENDATION_STATUS_META,
@@ -214,7 +216,7 @@ export function HvacAiOptimizationPage() {
               </Button>
             </>
           )}
-          <Button variant="secondary" onClick={() => loadAll(historyPage, anomPage)}>
+          <Button variant="secondary" onClick={() => loadAll(historyPage, anomPage)} aria-label="Làm mới dữ liệu AI HVAC" title="Làm mới">
             <RefreshCw className="h-4 w-4" />
           </Button>
         </div>
@@ -307,10 +309,10 @@ export function HvacAiOptimizationPage() {
                 )}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-ocean-surface/60 p-3 rounded-lg">
-                <div>Chế độ: <strong>{latestRec.recommendedMode}</strong></div>
+                <div>Chế độ: <strong>{HVAC_OPERATING_MODE_LABELS[latestRec.recommendedMode] || latestRec.recommendedMode}</strong></div>
                 <div>Nhiệt độ: <strong>{latestRec.targetTemperature} °C</strong></div>
-                <div>Quạt: <strong>{latestRec.fanLevel}</strong></div>
-                <div>Thông gió: <strong>{latestRec.ventilationLevel}</strong></div>
+                <div>Quạt: <strong>{HVAC_LEVEL_LABELS[latestRec.fanLevel] || latestRec.fanLevel}</strong></div>
+                <div>Thông gió: <strong>{HVAC_LEVEL_LABELS[latestRec.ventilationLevel] || latestRec.ventilationLevel}</strong></div>
               </div>
               <p className="text-ocean-text/85 text-xs leading-relaxed">{latestRec.explanation}</p>
               {latestRec.safetyNote && (
@@ -390,7 +392,7 @@ export function HvacAiOptimizationPage() {
                 title: 'Chi tiết & Gợi ý',
                 render: (a) => (
                   <div className="text-xs space-y-0.5">
-                    <div className="font-semibold text-ocean-text">{a.anomalyType}</div>
+                    <div className="font-semibold text-ocean-text">{HVAC_ANOMALY_TYPE_LABELS[a.anomalyType] || a.anomalyType}</div>
                     <div>{a.description}</div>
                     {a.recommendation && <div className="text-ocean-primary-strong">→ {a.recommendation}</div>}
                   </div>
@@ -434,7 +436,9 @@ export function HvacAiOptimizationPage() {
                 title: 'Cấu hình đề xuất',
                 render: (r) => (
                   <div className="text-xs">
-                    <div className="font-semibold">{r.recommendedMode} · {r.targetTemperature}°C ({r.sourceEngine})</div>
+                    <div className="font-semibold">
+                      {HVAC_OPERATING_MODE_LABELS[r.recommendedMode] || r.recommendedMode} · {r.targetTemperature}°C ({r.sourceEngine})
+                    </div>
                     <div className="text-ocean-text/70 line-clamp-2">{r.explanation}</div>
                   </div>
                 ),
@@ -462,7 +466,13 @@ export function HvacAiOptimizationPage() {
           emptyTitle="Chưa có nhật ký vận hành"
           columns={[
             { key: 'createdAt', title: 'Thời gian', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (o) => formatDateTime(o.createdAt) },
-            { key: 'decisionSource', title: 'Nguồn', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap font-semibold text-xs' },
+            {
+              key: 'decisionSource',
+              title: 'Nguồn',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap font-semibold text-xs',
+              render: (o) => HVAC_DECISION_SOURCE_LABELS[o.decisionSource] || o.decisionSource,
+            },
             { key: 'actorUsername', title: 'Người thực hiện', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (o) => o.actorUsername || 'SYSTEM' },
             { key: 'explanation', title: 'Nội dung' },
           ]}

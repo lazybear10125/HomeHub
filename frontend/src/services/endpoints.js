@@ -150,6 +150,25 @@ export const financeApi = {
     unwrap(api.post("/payment-accounts", payload)),
   updatePaymentAccount: (id, payload) =>
     unwrap(api.put(`/payment-accounts/${id}`, payload)),
+
+  aiAnalyzeNotification: (payload) =>
+    unwrap(api.post("/finance/ai/analyze", payload)),
+  previewFinanceNotification: (payload) =>
+    unwrap(api.post("/finance/notifications/preview", payload)),
+  saveFinanceNotificationDraft: (payload) =>
+    unwrap(api.post("/finance/notifications/draft", payload)),
+  markFinanceNotificationReviewed: (id) =>
+    unwrap(api.post(`/finance/notifications/${id}/review`)),
+  sendFinanceNotification: (payload) =>
+    unwrap(api.post("/finance/notifications/send", payload)),
+  financeNotifications: (params) =>
+    unwrap(api.get("/finance/notifications", { params })),
+  financeNotificationStats: () =>
+    unwrap(api.get("/finance/notifications/stats")),
+  residentFinanceNotifications: (params) =>
+    unwrap(api.get("/resident/notifications", { params })),
+  residentFinanceNotificationDetail: (id) =>
+    unwrap(api.get(`/resident/notifications/${id}`)),
 };
 
 export const utilityApi = {
@@ -170,6 +189,7 @@ export const utilityApi = {
     );
   },
   confirmReading: (id, payload) => unwrap(api.post(`/utility-readings/${id}/confirm`, payload)),
+  aiAnalyzeAnomaly: (id) => unwrap(api.post(`/utility-readings/${id}/ai-analyze-anomaly`)),
   technicianTasks: (params) => unwrap(api.get("/utility-readings/my-tasks", { params })),
   technicianSubmit: (payload) => unwrap(api.post("/utility-readings/technician-submit", payload)),
   periods: () => unwrap(api.get("/utility-readings/periods")),
@@ -509,4 +529,51 @@ export const hvacApi = {
   cancelMaintenancePlan: (id) => unwrap(api.delete(`/hvac/maintenance/${id}`)),
   maintenanceHistory: (params) => unwrap(api.get("/hvac/maintenance/history", { params })),
   recordMaintenanceResult: (payload) => unwrap(api.post("/hvac/maintenance/history", payload)),
+};
+
+export const inspectionApi = {
+  list: (params) => unwrap(api.get("/inspections", { params })),
+  statistics: () => unwrap(api.get("/inspections/statistics")),
+  detail: (id) => unwrap(api.get(`/inspections/${id}`)),
+  create: (payload) => unwrap(api.post("/inspections", payload)),
+  update: (id, payload) => unwrap(api.put(`/inspections/${id}`, payload)),
+  generateChecklist: (id, payload) =>
+    unwrap(api.post(`/inspections/${id}/checklist`, payload || {})),
+  saveChecklistResults: (id, payload) =>
+    unwrap(api.put(`/inspections/${id}/checklist-results`, payload)),
+  runAiAnalysis: (id) => unwrap(api.post(`/inspections/${id}/ai-analysis`)),
+  aiAnalyses: (id) => unwrap(api.get(`/inspections/${id}/ai-analysis`)),
+  submit: (id) => unwrap(api.post(`/inspections/${id}/submit`)),
+  acceptanceRecords: (id) => unwrap(api.get(`/inspections/${id}/acceptance-records`)),
+  updateAcceptanceRecord: (id, payload) =>
+    unwrap(api.put(`/inspections/${id}/acceptance-record`, payload)),
+  downloadAcceptancePdf: (id) =>
+    api
+      .get(`/inspections/${id}/acceptance-record/pdf`, { responseType: "blob" })
+      .then((r) => r.data),
+  approve: (id, note) => unwrap(api.post(`/inspections/${id}/approve`, { note })),
+  reject: (id, note) => unwrap(api.post(`/inspections/${id}/reject`, { note })),
+  requestRework: (id, reason) =>
+    unwrap(api.post(`/inspections/${id}/request-rework`, { reason })),
+  history: (id) => unwrap(api.get(`/inspections/${id}/history`)),
+};
+
+export const workforceApi = {
+  teamOverview: () => unwrap(api.get("/technicians/team-overview")),
+  teams: () => unwrap(api.get("/technicians/teams")),
+  updateProfile: (id, payload) =>
+    unwrap(api.put(`/technicians/${id}/profile`, payload)),
+  recommend: (payload) => unwrap(api.post("/technicians/recommend", payload)),
+  assignWorkOrder: (payload) =>
+    unwrap(api.post("/technicians/assign-work-order", payload)),
+  assignmentLogs: (complaintId) =>
+    unwrap(api.get(`/technicians/work-orders/${complaintId}/logs`)),
+  kanban: (technicianId) =>
+    unwrap(
+      api.get("/technicians/kanban", {
+        params: technicianId ? { technicianId } : undefined,
+      }),
+    ),
+  updateKanbanStage: (sourceType, sourceId, payload) =>
+    unwrap(api.patch(`/technicians/kanban/${sourceType}/${sourceId}/stage`, payload)),
 };

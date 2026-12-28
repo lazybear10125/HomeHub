@@ -97,6 +97,13 @@ public class UtilityMeterController {
         return ApiResponse.ok("Xác nhận chỉ số thành công", utilityMeterService.confirmReading(id, req));
     }
 
+    @PostMapping("/{id}/ai-analyze-anomaly")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ACCOUNTANT', 'TECHNICIAN')")
+    public ApiResponse<UtilityDtos.AiAnomalyAnalysisResponse> aiAnalyzeAnomaly(@PathVariable Long id) {
+        return ApiResponse.ok("Đã phân tích cảnh báo tiêu thụ bất thường",
+                utilityMeterAiService.analyzeConsumptionAnomaly(id));
+    }
+
     @GetMapping("/periods")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'ACCOUNTANT')")
     public ApiResponse<List<UtilityDtos.BillingPeriodResponse>> listPeriods() {

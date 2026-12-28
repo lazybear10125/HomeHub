@@ -314,6 +314,176 @@ public class UtilityMeterAiService {
         return new AnomalyEvaluation(false, null);
     }
 
+    @Transactional(readOnly = true)
+    public UtilityDtos.AiAnomalyAnalysisResponse analyzeConsumptionAnomaly(Long readingId) {
+        UtilityMeterReading reading = readingRepository.findById(readingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản ghi chỉ số điện/nước"));
+
+        Apartment apt = reading.getApartment();
+        UtilityType type = reading.getUtilityType();
+        BigDecimal currentConsumption = reading.getConsumption() != null ? reading.getConsumption() : BigDecimal.ZERO;
+
+        List<UtilityMeterReading> history = readingRepository.findRecordedBefore(
+                apt.getId(), type, reading.getBillingYear(), reading.getBillingMonth());
+        List<BigDecimal> pastConsumptions = history.stream()
+                .limit(6)
+                .map(UtilityMeterReading::getConsumption)
+                .filter(c -> c != null && c.compareTo(BigDecimal.ZERO) > 0)
+                .toList();
+
+        BigDecimal avg = BigDecimal.ZERO;
+        if (!pastConsumptions.isEmpty()) {
+            avg = pastConsumptions.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .divide(BigDecimal.valueOf(pastConsumptions.size()), 2, RoundingMode.HALF_UP);
+        }
+        BigDecimal spikeRatio = avg.compareTo(BigDecimal.ZERO) > 0
+                ? currentConsumption.divide(avg, 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        String periodLabel = String.format("%02d/%d", reading.getBillingMonth(), reading.getBillingYear());
+        String unit = type == UtilityType.ELECTRICITY ? "kWh" : "m³";
+
+        if (aiProperties.isEnabled() && llmProviderClient.isConfigured()) {
+            try {
+                LlmProviderClient.LlmPrompt prompt = buildAnomalyAnalysisPrompt(
+                        apt.getApartmentCode(), type, periodLabel, unit,
+                        currentConsumption, avg, spikeRatio, pastConsumptions, reading.getAnomalyReason());
+                String raw = llmProviderClient.generateStructuredJson(prompt);
+                JsonNode node = objectMapper.readTree(raw);
+                String severity = normalizeSeverity(node.path("severity").asText("MEDIUM"));
+                String summary = node.path("summary").asText("").trim();
+                String recommendation = node.path("recommendation").asText("").trim();
+                List<String> causes = new java.util.ArrayList<>();
+                if (node.path("possibleCauses").isArray()) {
+                    for (JsonNode c : node.path("possibleCauses")) {
+                        String txt = c.asText("").trim();
+                        if (!txt.isEmpty()) causes.add(txt);
+                    }
+                }
+                if (!summary.isEmpty() && !recommendation.isEmpty() && !causes.isEmpty()) {
+                    return UtilityDtos.AiAnomalyAnalysisResponse.builder()
+                            .readingId(reading.getId())
+                            .apartmentCode(apt.getApartmentCode())
+                            .utilityType(type)
+                            .billingPeriod(periodLabel)
+                            .currentConsumption(currentConsumption)
+                            .averageConsumption(avg)
+                            .spikeRatio(spikeRatio)
+                            .severity(severity)
+                            .summary(summary)
+                            .possibleCauses(causes)
+                            .recommendation(recommendation)
+                            .sourceEngine("GEMINI")
+                            .anomalyReason(reading.getAnomalyReason())
+                            .build();
+                }
+            } catch (Exception ex) {
+                log.warn("Gemini utility anomaly analysis failed, using rule-based fallback: {}", ex.getMessage());
+            }
+        }
+
+        return buildRuleBasedAnomalyAnalysis(
+                reading, apt.getApartmentCode(), type, periodLabel, unit, currentConsumption, avg, spikeRatio);
+    }
+
+    private UtilityDtos.AiAnomalyAnalysisResponse buildRuleBasedAnomalyAnalysis(
+            UtilityMeterReading reading,
+            String apartmentCode,
+            UtilityType type,
+            String periodLabel,
+            String unit,
+            BigDecimal currentConsumption,
+            BigDecimal avg,
+            BigDecimal spikeRatio) {
+        boolean isHigh = spikeRatio.compareTo(new BigDecimal("3.0")) >= 0
+                || (type == UtilityType.ELECTRICITY && currentConsumption.compareTo(new BigDecimal("1500")) > 0)
+                || (type == UtilityType.WATER && currentConsumption.compareTo(new BigDecimal("80")) > 0);
+        String severity = isHigh ? "HIGH" : (reading.isAnomalyFlag() ? "MEDIUM" : "LOW");
+
+        String summary = avg.compareTo(BigDecimal.ZERO) > 0
+                ? String.format("Căn hộ %s tiêu thụ %s %s trong kỳ %s, gấp %s lần mức trung bình 6 kỳ trước (%s %s).",
+                        apartmentCode, currentConsumption.toPlainString(), unit, periodLabel,
+                        spikeRatio.toPlainString(), avg.toPlainString(), unit)
+                : String.format("Căn hộ %s tiêu thụ %s %s trong kỳ %s.",
+                        apartmentCode, currentConsumption.toPlainString(), unit, periodLabel);
+
+        List<String> causes = type == UtilityType.WATER
+                ? List.of(
+                        "Khả năng rò rỉ đường ống nước âm tường, bồn cầu hoặc van phao bồn chứa.",
+                        "Sai sót khi đọc hoặc nhập nhầm chữ số trên đồng hồ nước.",
+                        "Số lượng người sinh hoạt hoặc tần suất sử dụng nước tăng đột biến trong tháng.")
+                : List.of(
+                        "Thiết bị làm lạnh/điều hòa hoặc bình nóng lạnh hoạt động liên tục bất thường.",
+                        "Sai sót khi đọc hoặc nhập nhầm chỉ số công tơ điện.",
+                        "Phát sinh thêm thiết bị công suất lớn trong căn hộ.");
+
+        String recommendation = type == UtilityType.WATER
+                ? "Cử kỹ thuật viên kiểm tra thực tế đồng hồ nước, khóa tổng khi không dùng để kiểm tra rò rỉ và đối chiếu lại ảnh đồng hồ trước khi xác nhận hóa đơn."
+                : "Đối chiếu ảnh công tơ điện, kiểm tra aptomat/thiết bị tiêu thụ lớn và thông báo cho cư dân căn hộ xác nhận trước khi lập hóa đơn.";
+
+        return UtilityDtos.AiAnomalyAnalysisResponse.builder()
+                .readingId(reading.getId())
+                .apartmentCode(apartmentCode)
+                .utilityType(type)
+                .billingPeriod(periodLabel)
+                .currentConsumption(currentConsumption)
+                .averageConsumption(avg)
+                .spikeRatio(spikeRatio)
+                .severity(severity)
+                .summary(summary)
+                .possibleCauses(causes)
+                .recommendation(recommendation)
+                .sourceEngine("RULE_BASED_FALLBACK")
+                .anomalyReason(reading.getAnomalyReason())
+                .build();
+    }
+
+    private LlmProviderClient.LlmPrompt buildAnomalyAnalysisPrompt(
+            String apartmentCode,
+            UtilityType type,
+            String periodLabel,
+            String unit,
+            BigDecimal currentConsumption,
+            BigDecimal avg,
+            BigDecimal spikeRatio,
+            List<BigDecimal> pastConsumptions,
+            String anomalyReason) {
+        String systemPrompt = """
+                You are an AI Utility Analyst for HomeHub apartment building management.
+                Analyze abnormal electricity or water consumption for an apartment based strictly on provided meter metrics.
+                Respond in Vietnamese with concise, practical explanations and strictly match the JSON schema.
+                """;
+        String userPrompt = String.format(
+                "Căn hộ: %s | Loại: %s | Kỳ: %s | Tiêu thụ kỳ này: %s %s | TB 6 kỳ trước: %s %s | Tỷ lệ tăng: %sx | Lịch sử gần đây: %s | Cảnh báo rule-based: %s",
+                apartmentCode, type.name(), periodLabel,
+                currentConsumption.toPlainString(), unit,
+                avg.toPlainString(), unit,
+                spikeRatio.toPlainString(),
+                pastConsumptions,
+                anomalyReason != null ? anomalyReason : "Không có");
+
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "OBJECT");
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("severity", Map.of("type", "STRING", "enum", List.of("LOW", "MEDIUM", "HIGH")));
+        props.put("summary", Map.of("type", "STRING"));
+        props.put("possibleCauses", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")));
+        props.put("recommendation", Map.of("type", "STRING"));
+        schema.put("properties", props);
+        schema.put("required", List.of("severity", "summary", "possibleCauses", "recommendation"));
+        return new LlmProviderClient.LlmPrompt(
+                systemPrompt,
+                List.of(new LlmProviderClient.LlmTurn("user", userPrompt)),
+                schema);
+    }
+
+    private String normalizeSeverity(String raw) {
+        if ("HIGH".equalsIgnoreCase(raw) || "LOW".equalsIgnoreCase(raw)) {
+            return raw.toUpperCase();
+        }
+        return "MEDIUM";
+    }
+
     private BigDecimal resolvePreviousIndex(Long apartmentId, UtilityType utilityType, int year, int month) {
         List<UtilityMeterReading> previousList = readingRepository.findRecordedBefore(apartmentId, utilityType, year, month);
         if (!previousList.isEmpty() && previousList.get(0).getCurrentIndex() != null) {

@@ -45,6 +45,28 @@ export const HVAC_CONTROL_MODE_META = {
   AI_AUTOMATIC: { label: 'AI Tự động (AI_AUTOMATIC)', variant: 'success' },
 };
 
+export const HVAC_DECISION_SOURCE_LABELS = {
+  CONTROL_MODE: 'Chế độ điều khiển',
+  SIMULATION_STOP: 'Dừng mô phỏng',
+  SIMULATION_START: 'Bắt đầu mô phỏng',
+  AI_AUTOMATIC: 'AI Tự động',
+  AI_ASSISTED: 'AI Hỗ trợ',
+  SAFETY_GUARD: 'Bảo vệ an toàn',
+  SCHEDULE: 'Lịch vận hành',
+  MANUAL: 'Thủ công',
+};
+
+export const HVAC_ANOMALY_TYPE_LABELS = {
+  HIGH_CO2_PEAK: 'CO2 vượt ngưỡng cao',
+  ENERGY_SPIKE_WARNING: 'Tiêu thụ điện tăng đột biến',
+  FILTER_PRESSURE_DROP: 'Chênh áp lọc gió bất thường',
+  HIGH_TEMPERATURE: 'Nhiệt độ vượt ngưỡng',
+  HIGH_HUMIDITY: 'Độ ẩm vượt ngưỡng',
+  INEFFICIENT_COOLING: 'Làm lạnh kém hiệu quả',
+  EQUIPMENT_FAULT: 'Lỗi thiết bị mô phỏng',
+  MAINTENANCE_DUE: 'Sắp đến hạn bảo trì',
+};
+
 export const HVAC_MAINTENANCE_TYPE_LABELS = {
   PREVENTIVE: 'Bảo trì định kỳ',
   CORRECTIVE: 'Sửa chữa khắc phục',

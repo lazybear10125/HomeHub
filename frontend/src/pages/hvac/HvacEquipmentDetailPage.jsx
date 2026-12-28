@@ -9,8 +9,10 @@ import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../
 import {
   formatShortTime,
   HVAC_EQUIPMENT_TYPE_LABELS,
+  HVAC_DECISION_SOURCE_LABELS,
   HVAC_MAINTENANCE_STATUS_META,
   HVAC_MAINTENANCE_TYPE_LABELS,
+  HVAC_OPERATING_MODE_LABELS,
   HVAC_OPERATING_STATUS_META,
   HVAC_RECOMMENDATION_STATUS_META,
 } from '../../utils/hvac-helpers';
@@ -226,7 +228,11 @@ export function HvacEquipmentDetailPage() {
             data={detail.recommendations || []}
             emptyTitle="Chưa có đề xuất AI"
             columns={[
-              { key: 'recommendedMode', title: 'Chế độ', render: (r) => `${r.recommendedMode} (${r.targetTemperature}°C)` },
+              {
+                key: 'recommendedMode',
+                title: 'Chế độ',
+                render: (r) => `${HVAC_OPERATING_MODE_LABELS[r.recommendedMode] || r.recommendedMode} (${r.targetTemperature}°C)`,
+              },
               { key: 'explanation', title: 'Giải thích' },
               {
                 key: 'status',
@@ -247,7 +253,13 @@ export function HvacEquipmentDetailPage() {
             emptyTitle="Chưa có lịch sử vận hành"
             columns={[
               { key: 'createdAt', title: 'Thời gian', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (o) => formatDateTime(o.createdAt) },
-              { key: 'decisionSource', title: 'Nguồn', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap font-semibold text-xs' },
+              {
+                key: 'decisionSource',
+                title: 'Nguồn',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap font-semibold text-xs',
+                render: (o) => HVAC_DECISION_SOURCE_LABELS[o.decisionSource] || o.decisionSource,
+              },
               { key: 'explanation', title: 'Nội dung' },
             ]}
           />

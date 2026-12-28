@@ -37,6 +37,7 @@ import { extractApiError, formatDateTime } from '../../utils/formatters';
 import {
   formatShortTime,
   HVAC_CONTROL_MODE_META,
+  HVAC_DECISION_SOURCE_LABELS,
   HVAC_OPERATING_MODE_LABELS,
   HVAC_RECOMMENDATION_STATUS_META,
   HVAC_SCENARIO_LABELS,
@@ -348,7 +349,7 @@ export function HvacDashboardPage() {
                 render: (r) => (
                   <div>
                     <div className="font-semibold text-ocean-text">
-                      {r.recommendedMode} · {r.targetTemperature}°C
+                      {HVAC_OPERATING_MODE_LABELS[r.recommendedMode] || r.recommendedMode} · {r.targetTemperature}°C
                     </div>
                     <div className="text-xs text-ocean-text/60 truncate max-w-[200px]" title={r.explanation}>
                       {r.explanation}
@@ -388,6 +389,7 @@ export function HvacDashboardPage() {
                 title: 'Nguồn',
                 className: 'whitespace-nowrap',
                 tdClassName: 'whitespace-nowrap font-semibold text-xs',
+                render: (o) => HVAC_DECISION_SOURCE_LABELS[o.decisionSource] || o.decisionSource,
               },
               { key: 'explanation', title: 'Chi tiết điều chỉnh' },
             ]}

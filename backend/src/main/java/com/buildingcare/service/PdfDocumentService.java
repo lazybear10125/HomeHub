@@ -639,4 +639,40 @@ public class PdfDocumentService {
             totalPageTemplate.endText();
         }
     }
+
+    public byte[] renderTextDocumentPdf(String title, String docCode, String content) {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Document doc = new Document(PageSize.A4, 42, 42, 42, 48);
+            PdfWriter writer = PdfWriter.getInstance(doc, out);
+            BaseFont regular = createPdfBaseFont(false);
+            BaseFont bold = createPdfBaseFont(true);
+            writer.setPageEvent(new InvoicePageFooter(regular, "HomeHub BuildingCare · " + (docCode != null ? docCode : "")));
+            doc.open();
+
+            Font titleFont = new Font(bold, 15, Font.BOLD, TEXT_MAIN);
+            Font metaFont = new Font(regular, 9, Font.NORMAL, TEXT_MUTED);
+            Font bodyFont = new Font(regular, 10.5f, Font.NORMAL, TEXT_MAIN);
+
+            Paragraph pTitle = new Paragraph(title != null ? title : "Biên bản nghiệm thu", titleFont);
+            pTitle.setSpacingAfter(6f);
+            doc.add(pTitle);
+
+            if (docCode != null && !docCode.isBlank()) {
+                Paragraph pMeta = new Paragraph("Mã tài liệu: " + docCode, metaFont);
+                pMeta.setSpacingAfter(14f);
+                doc.add(pMeta);
+            }
+
+            for (String line : (content != null ? content : "").split("\\R")) {
+                Paragraph p = new Paragraph(line.isEmpty() ? " " : line, bodyFont);
+                p.setLeading(16f);
+                doc.add(p);
+            }
+
+            doc.close();
+            return out.toByteArray();
+        } catch (Exception ex) {
+            throw new IllegalStateException("Không thể xuất PDF biên bản nghiệm thu", ex);
+        }
+    }
 }

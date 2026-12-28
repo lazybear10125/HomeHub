@@ -20,6 +20,7 @@ import { confirmAction } from '../../utils/swal';
 import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Select, StatCard } from '../../components/ui';
 import { Pagination } from '../../components/data-table';
+import { Modal } from '../../components/modal';
 import { PERIOD_STATUS_META, READING_STATUS_META, paginateRows } from '../../components/utility/utility-constants';
 import { UtilityAiScanModal } from '../../components/utility/utility-ai-scan-modal';
 import { UtilityPeriodModal } from '../../components/utility/utility-period-modal';
@@ -60,8 +61,23 @@ export function UtilityReadingsPage() {
   const [error, setError] = useState('');
 
   const [scanModalRow, setScanModalRow] = useState(null);
+  const [anomalyAnalysis, setAnomalyAnalysis] = useState(null);
+  const [analyzingId, setAnalyzingId] = useState(null);
   const [periodModalOpen, setPeriodModalOpen] = useState(false);
   const [page, setPage] = useState(0);
+
+  const handleAnalyzeAnomaly = async (row) => {
+    if (!row?.readingId) return;
+    setAnalyzingId(row.readingId);
+    try {
+      const res = await utilityApi.aiAnalyzeAnomaly(row.readingId);
+      setAnomalyAnalysis(res);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    } finally {
+      setAnalyzingId(null);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -608,6 +624,17 @@ export function UtilityReadingsPage() {
 
                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
+                            {row.readingId && (row.anomalyFlag || row.status === 'ANOMALY') && (
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                loading={analyzingId === row.readingId}
+                                onClick={() => handleAnalyzeAnomaly(row)}
+                                title="Dùng AI phân tích nguyên nhân tiêu thụ bất thường"
+                              >
+                                <Sparkles className="h-3.5 w-3.5" /> Phân tích AI
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="secondary"
@@ -679,6 +706,84 @@ export function UtilityReadingsPage() {
           onSaved={load}
         />
       )}
+
+      <Modal
+        open={Boolean(anomalyAnalysis)}
+        onClose={() => setAnomalyAnalysis(null)}
+        maxWidth="max-w-xl"
+        title={
+          anomalyAnalysis
+            ? `Phân tích AI bất thường — ${anomalyAnalysis.apartmentCode} (${anomalyAnalysis.billingPeriod})`
+            : 'Phân tích AI bất thường'
+        }
+      >
+        {anomalyAnalysis && (
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant={
+                  anomalyAnalysis.severity === 'HIGH'
+                    ? 'danger'
+                    : anomalyAnalysis.severity === 'MEDIUM'
+                      ? 'warning'
+                      : 'neutral'
+                }
+              >
+                Mức độ: {anomalyAnalysis.severity}
+              </Badge>
+              <Badge variant={anomalyAnalysis.sourceEngine === 'GEMINI' ? 'info' : 'neutral'}>
+                {anomalyAnalysis.sourceEngine === 'GEMINI' ? 'Gemini AI' : 'Rule-based Fallback'}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 rounded-lg bg-ocean-surface p-3 text-xs">
+              <div>
+                <div className="text-ocean-text/60">Tiêu thụ kỳ này</div>
+                <div className="font-bold text-ocean-text text-sm">
+                  {anomalyAnalysis.currentConsumption}{' '}
+                  {anomalyAnalysis.utilityType === 'ELECTRICITY' ? 'kWh' : 'm³'}
+                </div>
+              </div>
+              <div>
+                <div className="text-ocean-text/60">TB 6 kỳ trước</div>
+                <div className="font-bold text-ocean-text text-sm">
+                  {anomalyAnalysis.averageConsumption}{' '}
+                  {anomalyAnalysis.utilityType === 'ELECTRICITY' ? 'kWh' : 'm³'}
+                </div>
+              </div>
+              <div>
+                <div className="text-ocean-text/60">Tỷ lệ tăng</div>
+                <div className="font-bold text-red-700 text-sm">
+                  {anomalyAnalysis.spikeRatio}x
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div className="font-semibold text-ocean-text mb-1">Đánh giá tổng quan</div>
+              <p className="text-ocean-text/80">{anomalyAnalysis.summary}</p>
+            </div>
+
+            {anomalyAnalysis.possibleCauses?.length > 0 && (
+              <div>
+                <div className="font-semibold text-ocean-text mb-1">Nguyên nhân có thể</div>
+                <ul className="list-disc pl-5 space-y-1 text-ocean-text/80">
+                  {anomalyAnalysis.possibleCauses.map((cause, idx) => (
+                    <li key={idx}>{cause}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <div className="font-semibold text-amber-900 text-xs uppercase mb-1">
+                Khuyến nghị xử lý
+              </div>
+              <p className="text-amber-950">{anomalyAnalysis.recommendation}</p>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

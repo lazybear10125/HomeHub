@@ -457,4 +457,24 @@ public final class UtilityDtos {
         private List<FloorConsumptionDto> floorSummaries;
         private List<MonthlyConsumptionDto> monthlyComparison;
     }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AiAnomalyAnalysisResponse {
+        private Long readingId;
+        private String apartmentCode;
+        private UtilityType utilityType;
+        private String billingPeriod;
+        private BigDecimal currentConsumption;
+        private BigDecimal averageConsumption;
+        private BigDecimal spikeRatio;
+        private String severity;
+        private String summary;
+        private List<String> possibleCauses;
+        private String recommendation;
+        private String sourceEngine;
+        private String anomalyReason;
+    }
 }

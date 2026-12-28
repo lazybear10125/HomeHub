@@ -91,6 +91,7 @@ function getMenuSections(roles = []) {
             },
             { to: "/admin/technicians", label: "Kỹ thuật viên", icon: Wrench },
             { to: "/admin/maintenance", label: "Bảo trì thiết bị", icon: Wrench },
+            { to: "/admin/inspections", label: "Nghiệm thu công việc AI", icon: FileCheck2 },
           ],
         },
         {
@@ -202,6 +203,11 @@ function getMenuSections(roles = []) {
               to: "/technician/maintenance",
               label: "Bảo trì thiết bị",
               icon: Wrench,
+            },
+            {
+              to: "/technician/inspections",
+              label: "Nghiệm thu công việc AI",
+              icon: FileCheck2,
             },
             {
               to: "/technician/utility-readings",

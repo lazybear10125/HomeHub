@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Droplets, Eye, Image as ImageIcon, Zap } from 'lucide-react';
+import { AlertTriangle, Droplets, Eye, Image as ImageIcon, Zap } from 'lucide-react';
 import { utilityApi } from '../../services/endpoints';
 import { extractApiError, formatCurrency, formatDateTime, resolveMediaUrl } from '../../utils/formatters';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingState, Select } from '../../components/ui';
@@ -41,11 +41,25 @@ export function ResidentUtilityPage() {
   }, [utilityFilter]);
 
   const paginatedRows = useMemo(() => paginateRows(filtered, page), [filtered, page]);
+  const anomalyRows = useMemo(() => rows.filter((r) => r.anomalyFlag), [rows]);
 
   const breakdown = selectedRow ? parseBreakdownJson(selectedRow.tariffBreakdownJson) : null;
 
   return (
     <div className="space-y-6">
+      {anomalyRows.length > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 flex items-start gap-2.5">
+          <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+          <div>
+            <div className="font-semibold">
+              Cảnh báo tiêu thụ điện / nước bất thường ({anomalyRows.length} kỳ ghi)
+            </div>
+            <div className="text-xs mt-0.5 text-red-800">
+              {anomalyRows[0].anomalyReason || 'Hệ thống phát hiện sản lượng tăng đột biến. Vui lòng kiểm tra đồng hồ hoặc liên hệ Ban quản lý.'}
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-ocean-text">Chỉ số Điện / Nước căn hộ</h1>
@@ -118,8 +132,20 @@ export function ResidentUtilityPage() {
                       <td className="py-2.5 px-3 font-semibold text-ocean-primary-strong">
                         {row.calculatedTotalAmount != null ? formatCurrency(row.calculatedTotalAmount) : '—'}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                      <td className="py-2.5 px-3 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                          {row.anomalyFlag && row.status !== 'ANOMALY' && (
+                            <Badge variant="danger">
+                              <AlertTriangle className="h-3 w-3 inline mr-0.5" /> Bất thường
+                            </Badge>
+                          )}
+                        </div>
+                        {row.anomalyReason && (
+                          <div className="text-[11px] text-red-700 max-w-[180px] truncate" title={row.anomalyReason}>
+                            {row.anomalyReason}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <Button size="sm" variant="secondary" onClick={() => setSelectedRow(row)}>

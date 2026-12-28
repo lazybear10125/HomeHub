@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CreditCard, Download, Edit2, Eye, Image as ImageIcon, Layers, Plus, Printer, Share2, XCircle } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { CreditCard, Download, Edit2, Eye, Image as ImageIcon, Layers, Plus, Printer, Share2, Sparkles, XCircle } from 'lucide-react';
 import { buildingApi, financeApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
@@ -20,6 +21,7 @@ import { DataTable, Pagination, SearchFilterBar } from '../../components/data-ta
 import { Modal } from '../../components/modal';
 import { FileUpload } from '../../components/file-upload';
 import { InvoicePrintPreview } from '../../components/invoice-print-preview';
+import { FinanceNotificationModal } from '../../components/finance-notification-modal';
 
 export function InvoicesPage({ residentMode = false }) {
   const toast = useToast();
@@ -46,6 +48,8 @@ export function InvoicesPage({ residentMode = false }) {
   const [singleModal, setSingleModal] = useState(false);
   const [batchModal, setBatchModal] = useState(false);
   const [payModal, setPayModal] = useState(false);
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [searchParams] = useSearchParams();
 
   const now = new Date();
   const [singleForm, setSingleForm] = useState({
@@ -122,6 +126,13 @@ export function InvoicesPage({ residentMode = false }) {
   useEffect(() => {
     load(0);
   }, [debouncedKeyword, statusFilter, residentMode]);
+
+  useEffect(() => {
+    const targetId = searchParams.get('invoiceId');
+    if (targetId) {
+      openDetail(Number(targetId));
+    }
+  }, [searchParams]);
 
   const openDetail = async (id) => {
     try {
@@ -397,6 +408,9 @@ export function InvoicesPage({ residentMode = false }) {
         </div>
         {canCreate && (
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setNotifModalOpen(true)}>
+              <Sparkles className="h-4 w-4" /> AI Thông báo phí
+            </Button>
             <Button variant="secondary" onClick={handleMarkOverdue}>
               Cập nhật quá hạn
             </Button>
@@ -897,6 +911,14 @@ export function InvoicesPage({ residentMode = false }) {
           </div>
         </form>
       </Modal>
+
+      {canCreate && (
+        <FinanceNotificationModal
+          open={notifModalOpen}
+          onClose={() => setNotifModalOpen(false)}
+          apartments={apartments}
+        />
+      )}
     </div>
   );
 }

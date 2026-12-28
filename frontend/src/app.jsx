@@ -35,6 +35,8 @@ const ContractsPage = lazyPage(() => import("./pages/admin/contracts-page"), "Co
 const VehiclesPage = lazyPage(() => import("./pages/admin/vehicles-page"), "VehiclesPage");
 const TechniciansPage = lazyPage(() => import("./pages/admin/technicians-page"), "TechniciansPage");
 const MaintenancePage = lazyPage(() => import("./pages/admin/maintenance-page"), "MaintenancePage");
+const InspectionsPage = lazyPage(() => import("./pages/shared/inspections-page"), "InspectionsPage");
+const InspectionDetailPage = lazyPage(() => import("./pages/shared/inspection-detail-page"), "InspectionDetailPage");
 const ComplaintsListPage = lazyPage(() => import("./pages/admin/complaints-list-page"), "ComplaintsListPage");
 const AnnouncementsPage = lazyPage(() => import("./pages/admin/announcements-page"), "AnnouncementsPage");
 const SettingsLogsPage = lazyPage(() => import("./pages/admin/settings-logs-page"), "SettingsLogsPage");
@@ -183,6 +185,8 @@ export default function App() {
                   path="/admin/maintenance"
                   element={<MaintenancePage />}
                 />
+                <Route path="/admin/inspections" element={<InspectionsPage />} />
+                <Route path="/admin/inspections/:id" element={<InspectionDetailPage />} />
                 <Route path="/admin/fees" element={<FeesPage />} />
                 <Route path="/admin/utility-readings" element={<UtilityReadingsPage />} />
                 <Route path="/admin/invoices" element={<InvoicesPage />} />
@@ -264,6 +268,14 @@ export default function App() {
                 <Route
                   path="/technician/maintenance"
                   element={<MaintenancePage />}
+                />
+                <Route
+                  path="/technician/inspections"
+                  element={<InspectionsPage technicianMode />}
+                />
+                <Route
+                  path="/technician/inspections/:id"
+                  element={<InspectionDetailPage technicianMode />}
                 />
                 <Route
                   path="/technician/utility-readings"

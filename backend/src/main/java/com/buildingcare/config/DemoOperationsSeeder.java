@@ -14,6 +14,7 @@ import com.lowagie.text.pdf.PdfWriter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,7 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Idempotent operational & media demo seeder for non-production environments.
@@ -57,6 +59,17 @@ public class DemoOperationsSeeder {
     private final ComplaintAttachmentRepository attachmentRepository;
     private final FileStorageService fileStorageService;
     private final UtilityTariffService tariffService;
+    private final FloorRepository floorRepository;
+    private final InspectionRequestRepository inspectionRequestRepository;
+    private final InspectionChecklistItemRepository inspectionChecklistRepository;
+    private final InspectionAiAnalysisRepository inspectionAiAnalysisRepository;
+    private final AcceptanceRecordRepository acceptanceRecordRepository;
+    private final InspectionHistoryRepository inspectionHistoryRepository;
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final TechnicianTeamRepository technicianTeamRepository;
+    private final TechnicianProfileRepository technicianProfileRepository;
 
     @Transactional
     public void seedOperationsData(
@@ -74,6 +87,8 @@ public class DemoOperationsSeeder {
         seedDemoMaintenance(buildingA, manager, tech1, tech2);
         seedDemoUtilityTariffsPeriodsAndReadings(aptMap, manager, accountant, tech1);
         seedDemoComplaintAttachments(manager, tech1, tech2);
+        seedDemoTechnicianWorkforce(tech1, tech2);
+        seedDemoInspections(buildingA, manager, tech1, tech2);
     }
 
     private void seedDemoContracts(Map<String, Apartment> aptMap, List<Resident> residents, User admin, User manager) {
@@ -442,6 +457,52 @@ public class DemoOperationsSeeder {
                         keepEmptyForE2e, waterTariff, waterSampleImg, accountant, tech1);
             }
         }
+
+        ensureMinimumDemoAnomalies(currentYm, UtilityType.ELECTRICITY, elecSampleImg);
+        ensureMinimumDemoAnomalies(currentYm, UtilityType.WATER, waterSampleImg);
+    }
+
+    private void ensureMinimumDemoAnomalies(YearMonth currentYm, UtilityType type, String sampleImgUrl) {
+        List<UtilityMeterReading> periodRows = readingRepository.findByPeriodWithApartment(
+                currentYm.getYear(), currentYm.getMonthValue(), type);
+        long existingAnomalies = periodRows.stream()
+                .filter(r -> r.getStatus() == UtilityReadingStatus.ANOMALY)
+                .count();
+        if (existingAnomalies >= 6) {
+            return;
+        }
+        boolean isElec = type == UtilityType.ELECTRICITY;
+        BigDecimal[] spikes = isElec
+                ? new BigDecimal[]{new BigDecimal("540"), new BigDecimal("680"), new BigDecimal("790"), new BigDecimal("920"), new BigDecimal("610"), new BigDecimal("730")}
+                : new BigDecimal[]{new BigDecimal("48"), new BigDecimal("58"), new BigDecimal("72"), new BigDecimal("86"), new BigDecimal("54"), new BigDecimal("64")};
+        int idx = 0;
+        for (UtilityMeterReading r : periodRows) {
+            if (existingAnomalies >= 6) break;
+            if (r.getStatus() == UtilityReadingStatus.PENDING_CONFIRMATION
+                    && r.getNote() != null && r.getNote().startsWith("[DEMO]")) {
+                BigDecimal spike = spikes[idx % spikes.length];
+                BigDecimal prev = r.getPreviousIndex() != null ? r.getPreviousIndex() : BigDecimal.ZERO;
+                BigDecimal curr = prev.add(spike);
+                r.setCurrentIndex(curr);
+                r.setConsumption(spike);
+                r.setStatus(UtilityReadingStatus.ANOMALY);
+                r.setAnomalyFlag(true);
+                r.setAnomalyReason(String.format("Tiêu thụ tăng đột biến (%s %s so với mức trung bình các kỳ trước)",
+                        spike.toPlainString(), isElec ? "kWh" : "m³"));
+                r.setAiDetectedIndex(curr);
+                r.setAiDetectedUtilityType(type);
+                r.setAiConfidence(new BigDecimal("0.9200"));
+                r.setAiMethod("DEMO_SEED");
+                r.setAiImageQuality("CLEAR");
+                if (r.getMeterImageUrl() == null) {
+                    r.setMeterImageUrl(sampleImgUrl);
+                }
+                r.setNote("[DEMO] Cần kiểm tra rò rỉ hoặc thiết bị công suất cao trước khi xác nhận");
+                readingRepository.save(r);
+                existingAnomalies++;
+                idx++;
+            }
+        }
     }
 
     private UtilityTariff ensureTariff(
@@ -623,8 +684,12 @@ public class DemoOperationsSeeder {
                     .assignedTechnician(tech1)
                     .note("[DEMO] Chờ kỹ thuật viên ghi nhận")
                     .build());
-        } else if (aIdx == 7 || aIdx == 23) {
-            BigDecimal spikeConsumption = isElec ? new BigDecimal("520") : new BigDecimal("48");
+        } else if (Set.of(3, 7, 11, 15, 19, 23, 27, 31).contains(aIdx)) {
+            BigDecimal[] elecSpikes = {new BigDecimal("520"), new BigDecimal("640"), new BigDecimal("780"), new BigDecimal("910")};
+            BigDecimal[] waterSpikes = {new BigDecimal("48"), new BigDecimal("56"), new BigDecimal("72"), new BigDecimal("88")};
+            BigDecimal spikeConsumption = isElec
+                    ? elecSpikes[(aIdx / 4) % elecSpikes.length]
+                    : waterSpikes[(aIdx / 4) % waterSpikes.length];
             BigDecimal anomalyCurr = prevIdx.add(spikeConsumption);
             readingRepository.save(UtilityMeterReading.builder()
                     .apartment(apt)
@@ -643,7 +708,8 @@ public class DemoOperationsSeeder {
                     .aiMethod("DEMO_SEED")
                     .aiImageQuality("CLEAR")
                     .anomalyFlag(true)
-                    .anomalyReason("Tiêu thụ tăng cao bất thường so với trung bình các kỳ trước (" + spikeConsumption + ")")
+                    .anomalyReason("Tiêu thụ tăng cao bất thường so với trung bình các kỳ trước ("
+                            + spikeConsumption.toPlainString() + (isElec ? " kWh" : " m³") + ")")
                     .recordedBy(tech1)
                     .recordedAt(LocalDateTime.now().minusDays(1))
                     .assignedTechnician(tech1)
@@ -800,5 +866,305 @@ public class DemoOperationsSeeder {
         } catch (Exception ex) {
             throw new IllegalStateException("Cannot encode demo PNG", ex);
         }
+    }
+
+    private void seedDemoInspections(Building buildingA, User manager, User tech1, User tech2) {
+        if (inspectionRequestRepository.count() > 0) {
+            return;
+        }
+        Floor floor2 = floorRepository.findByBuildingIdOrderByFloorNumberAsc(buildingA.getId())
+                .stream().filter(f -> f.getFloorNumber() == 2).findFirst().orElse(null);
+        Floor floor3 = floorRepository.findByBuildingIdOrderByFloorNumberAsc(buildingA.getId())
+                .stream().filter(f -> f.getFloorNumber() == 3).findFirst().orElse(null);
+        List<BuildingAsset> allAssets = assetRepository.findAllWithBuildingOrderByCode();
+        BuildingAsset gen = allAssets.stream().filter(a -> "GEN-B01".equals(a.getCode())).findFirst().orElse(null);
+        BuildingAsset hvac = allAssets.stream().filter(a -> "HVAC-ROOF-01".equals(a.getCode())).findFirst().orElse(null);
+        BuildingAsset pump = allAssets.stream().filter(a -> "PUMP-B01".equals(a.getCode())).findFirst().orElse(null);
+        BuildingAsset elv = allAssets.stream().filter(a -> "ELV-A01".equals(a.getCode())).findFirst().orElse(null);
+
+        String sampleUrl = fileStorageService.ensurePublicDemoImage(
+                "demo-inspection-evidence.png",
+                createComplaintSamplePng("Nghiem thu ky thuat DEMO", new Color(14, 116, 144))
+        );
+
+        // 1. Lighting repair on Floor 2 Commercial -> PENDING_APPROVAL
+        InspectionRequest req1 = inspectionRequestRepository.save(InspectionRequest.builder()
+                .requestCode("INSP-202612-1001")
+                .title("Sửa chữa hệ thống đèn chiếu sáng hành lang Tầng 2")
+                .workType(InspectionWorkType.LIGHTING_REPAIR)
+                .floor(floor2)
+                .locationDetail("Tầng 2 - Khu mua sắm thương mại (Hành lang Đông)")
+                .assignedTechnician(tech1)
+                .workCompletedAt(LocalDateTime.now().minusHours(5))
+                .requestedAt(LocalDateTime.now().minusHours(4))
+                .executionSummary("Đã thay thế 6 bộ driver LED và cân chỉnh lại công tắc line B2.")
+                .evidenceImagesJson("[\"" + sampleUrl + "\"]")
+                .status(InspectionStatus.PENDING_APPROVAL)
+                .reworkRound(1)
+                .createdBy(tech1)
+                .build());
+        seedChecklistAndAiForDemo(req1, tech1, manager, sampleUrl, false, "PASS");
+
+        // 2. Electrical maintenance -> NEEDS_REWORK
+        InspectionRequest req2 = inspectionRequestRepository.save(InspectionRequest.builder()
+                .requestCode("INSP-202612-1002")
+                .title("Bảo trì tủ điện và máy phát điện dự phòng 450kVA")
+                .workType(InspectionWorkType.ELECTRICAL_MAINTENANCE)
+                .asset(gen)
+                .locationDetail("Phòng máy phát điện Tầng hầm B1")
+                .assignedTechnician(tech2)
+                .inspector(manager)
+                .workCompletedAt(LocalDateTime.now().minusDays(1))
+                .requestedAt(LocalDateTime.now().minusHours(20))
+                .executionSummary("Đã kiểm tra điện áp 3 pha, vệ sinh thanh cái và thử tải không tải 15 phút.")
+                .evidenceImagesJson("[\"" + sampleUrl + "\"]")
+                .status(InspectionStatus.NEEDS_REWORK)
+                .reworkRound(2)
+                .reworkReason("Đầu cos pha C còn dấu hiệu lỏng nhẹ, cần siết lại lực và bổ sung ảnh chụp nhiệt.")
+                .createdBy(tech2)
+                .build());
+        seedChecklistAndAiForDemo(req2, tech2, manager, sampleUrl, true, "NEEDS_REWORK");
+
+        // 3. Ventilation repair on Floor 3 Commercial -> INSPECTION_IN_PROGRESS
+        InspectionRequest req3 = inspectionRequestRepository.save(InspectionRequest.builder()
+                .requestCode("INSP-202612-1003")
+                .title("Sửa chữa thiết bị thông gió & quạt tăng áp Tầng 3")
+                .workType(InspectionWorkType.VENTILATION_REPAIR)
+                .asset(hvac)
+                .floor(floor3)
+                .locationDetail("Tầng 3 - Khu thương mại & phòng kỹ thuật")
+                .assignedTechnician(tech1)
+                .workCompletedAt(LocalDateTime.now().minusHours(2))
+                .requestedAt(LocalDateTime.now().minusHours(1))
+                .executionSummary("Đã thay dây curoa và căn chỉnh lại độ căng puly quạt tăng áp.")
+                .evidenceImagesJson("[]")
+                .status(InspectionStatus.INSPECTION_IN_PROGRESS)
+                .reworkRound(1)
+                .createdBy(tech1)
+                .build());
+        inspectionChecklistRepository.save(InspectionChecklistItem.builder()
+                .inspectionRequest(req3).itemOrder(1)
+                .criteriaName("Kiểm tra lưu lượng gió và độ ồn vận hành")
+                .requirementDescription("Quạt chạy êm, không rung lắc hay tiếng ồn bất thường")
+                .mandatory(true).result(ChecklistItemResult.PASS).note("Độ ồn đạt 58dB").aiGenerated(true).build());
+        inspectionChecklistRepository.save(InspectionChecklistItem.builder()
+                .inspectionRequest(req3).itemOrder(2)
+                .criteriaName("Kiểm tra an toàn điện và tủ điều khiển")
+                .requirementDescription("Rơ-le bảo vệ và dây tín hiệu đấu nối chắc chắn")
+                .mandatory(true).result(ChecklistItemResult.PENDING).aiGenerated(true).build());
+        inspectionHistoryRepository.save(InspectionHistory.builder()
+                .inspectionRequest(req3).roundNumber(1).action("CREATE_REQUEST")
+                .toStatus(InspectionStatus.INSPECTION_IN_PROGRESS).actor(tech1)
+                .note("Tạo yêu cầu nghiệm thu sửa chữa thông gió Tầng 3").build());
+
+        // 4. Plumbing maintenance -> APPROVED
+        InspectionRequest req4 = inspectionRequestRepository.save(InspectionRequest.builder()
+                .requestCode("INSP-202612-1004")
+                .title("Bảo trì cụm máy bơm cấp nước tăng áp số 01")
+                .workType(InspectionWorkType.PLUMBING_MAINTENANCE)
+                .asset(pump)
+                .locationDetail("Phòng bơm nước Tầng hầm B1")
+                .assignedTechnician(tech2)
+                .inspector(manager)
+                .workCompletedAt(LocalDateTime.now().minusDays(2))
+                .requestedAt(LocalDateTime.now().minusDays(2))
+                .executionSummary("Đã thay gioăng mặt bích và hiệu chỉnh rơ-le áp lực 4.2 bar.")
+                .evidenceImagesJson("[\"" + sampleUrl + "\"]")
+                .status(InspectionStatus.APPROVED)
+                .reworkRound(1)
+                .createdBy(tech2)
+                .build());
+        seedChecklistAndAiForDemo(req4, tech2, manager, sampleUrl, false, "APPROVED");
+
+        // 5. Elevator maintenance -> PENDING_APPROVAL
+        InspectionRequest req5 = inspectionRequestRepository.save(InspectionRequest.builder()
+                .requestCode("INSP-202612-1005")
+                .title("Nghiệm thu bảo dưỡng định kỳ Thang máy khách số 01")
+                .workType(InspectionWorkType.ELEVATOR_MAINTENANCE)
+                .asset(elv)
+                .locationDetail("Sảnh thang máy Tòa A")
+                .assignedTechnician(tech1)
+                .workCompletedAt(LocalDateTime.now().minusHours(6))
+                .requestedAt(LocalDateTime.now().minusHours(5))
+                .executionSummary("Đã hiệu chỉnh phanh tầng, bôi trơn ray dẫn hướng và test chuông cứu hộ.")
+                .evidenceImagesJson("[\"" + sampleUrl + "\"]")
+                .status(InspectionStatus.PENDING_APPROVAL)
+                .reworkRound(1)
+                .createdBy(tech1)
+                .build());
+        seedChecklistAndAiForDemo(req5, tech1, manager, sampleUrl, false, "PASS");
+    }
+
+    private void seedChecklistAndAiForDemo(
+            InspectionRequest req,
+            User tech,
+            User manager,
+            String sampleUrl,
+            boolean hasFailItem,
+            String recordDecision) {
+        inspectionChecklistRepository.save(InspectionChecklistItem.builder()
+                .inspectionRequest(req).itemOrder(1)
+                .criteriaName("Kiểm tra vận hành ổn định sau sửa chữa")
+                .requirementDescription("Thiết bị/hệ thống hoạt động đúng thông số thiết kế")
+                .mandatory(true).result(ChecklistItemResult.PASS)
+                .note("Đã đo kiểm thực tế đạt chuẩn").evidenceImageUrl(sampleUrl).aiGenerated(true).build());
+        inspectionChecklistRepository.save(InspectionChecklistItem.builder()
+                .inspectionRequest(req).itemOrder(2)
+                .criteriaName("Kiểm tra kết nối điện và an toàn kỹ thuật")
+                .requirementDescription("Đầu nối chắc chắn, không phát nhiệt hay rò rỉ")
+                .mandatory(true)
+                .result(hasFailItem ? ChecklistItemResult.FAIL : ChecklistItemResult.PASS)
+                .note(hasFailItem ? "Phát hiện đầu cos pha C lỏng nhẹ" : "Tiếp xúc tốt, an toàn")
+                .remediationSuggestion("Siết lại lực đầu cos và kiểm tra bằng camera nhiệt")
+                .aiGenerated(true).build());
+        inspectionChecklistRepository.save(InspectionChecklistItem.builder()
+                .inspectionRequest(req).itemOrder(3)
+                .criteriaName("Kiểm tra vệ sinh và bàn giao khu vực")
+                .requirementDescription("Thu dọn sạch sẽ vật tư thừa sau thi công")
+                .mandatory(true).result(ChecklistItemResult.PASS)
+                .note("Khu vực sạch sẽ").aiGenerated(true).build());
+
+        InspectionSuggestedDecision suggested = hasFailItem
+                ? InspectionSuggestedDecision.NEEDS_REWORK
+                : InspectionSuggestedDecision.PASS;
+        InspectionRiskLevel risk = hasFailItem ? InspectionRiskLevel.HIGH : InspectionRiskLevel.LOW;
+
+        inspectionAiAnalysisRepository.save(InspectionAiAnalysis.builder()
+                .inspectionRequest(req)
+                .roundNumber(req.getReworkRound())
+                .overallAssessment(hasFailItem
+                        ? "Phát hiện 1 hạng mục không đạt về kết nối điện pha C và thiếu ảnh chụp minh chứng lỗi."
+                        : "Toàn bộ 3/3 hạng mục kiểm tra đều đạt yêu cầu kỹ thuật, đủ minh chứng.")
+                .completionPercentage(100)
+                .passedItemsJson("[\"Kiểm tra vận hành ổn định sau sửa chữa\",\"Kiểm tra vệ sinh và bàn giao khu vực\"]")
+                .failedItemsJson(hasFailItem ? "[\"Kiểm tra kết nối điện và an toàn kỹ thuật\"]" : "[]")
+                .missingEvidenceJson(hasFailItem ? "[\"Hạng mục không đạt chưa có ảnh chụp nhiệt\"]" : "[]")
+                .riskLevel(risk)
+                .issuesJson(hasFailItem ? "[\"Đầu cos pha C lỏng nhẹ có nguy cơ phát nhiệt\"]" : "[]")
+                .recommendationsJson(hasFailItem
+                        ? "[\"Siết lại lực đầu cos pha C và chụp ảnh xác nhận lại\"]"
+                        : "[\"Đủ điều kiện trình Manager phê duyệt nghiệm thu\"]")
+                .suggestedDecision(suggested)
+                .summary(hasFailItem
+                        ? "Cần khắc phục đầu cos pha C trước khi nghiệm thu."
+                        : "Hoàn thành 100% tiêu chí đạt yêu cầu.")
+                .aiGenerated(false)
+                .modelName("DEMO_SEED")
+                .build());
+
+        acceptanceRecordRepository.save(AcceptanceRecord.builder()
+                .inspectionRequest(req)
+                .recordCode("BB-" + req.getRequestCode() + "-R" + req.getReworkRound())
+                .roundNumber(req.getReworkRound())
+                .title("Biên bản nghiệm thu: " + req.getTitle())
+                .content("Mã yêu cầu: " + req.getRequestCode() + "\nCông việc: " + req.getTitle()
+                        + "\nNội dung thực hiện: " + req.getExecutionSummary())
+                .aiOverallComment(hasFailItem ? "Cần khắc phục đầu cos pha C." : "Đạt 100% tiêu chí nghiệm thu.")
+                .aiRecommendations(hasFailItem ? "Siết lại đầu cos và kiểm tra lại." : "Đề xuất phê duyệt.")
+                .aiSuggestedDecision(suggested)
+                .decision("APPROVED".equals(recordDecision) ? "APPROVED"
+                        : ("NEEDS_REWORK".equals(recordDecision) ? "NEEDS_REWORK" : "DRAFT"))
+                .preparedBy(tech)
+                .approvedBy("APPROVED".equals(recordDecision) ? manager : null)
+                .approvedAt("APPROVED".equals(recordDecision) ? LocalDateTime.now().minusDays(1) : null)
+                .build());
+
+        inspectionHistoryRepository.save(InspectionHistory.builder()
+                .inspectionRequest(req).roundNumber(req.getReworkRound()).action("CREATE_REQUEST")
+                .toStatus(req.getStatus()).actor(tech)
+                .note("Khởi tạo hồ sơ kiểm tra & nghiệm thu").build());
+    }
+
+    private void seedDemoTechnicianWorkforce(User tech1, User tech2) {
+        TechnicianTeam elecTeam = ensureTeam("TEAM-ELEC", "Nhóm Kỹ thuật Điện", TechnicianSpecialty.ELECTRICAL,
+                "Phụ trách hệ thống điện trung/hạ thế, chiếu sáng và máy phát dự phòng", tech1);
+        TechnicianTeam plumbTeam = ensureTeam("TEAM-PLUMB", "Nhóm Kỹ thuật Nước", TechnicianSpecialty.PLUMBING,
+                "Phụ trách cấp thoát nước, trạm bơm tăng áp và xử lý rò rỉ", tech2);
+        TechnicianTeam hvacTeam = ensureTeam("TEAM-HVAC", "Nhóm Điều hòa & Thông gió", TechnicianSpecialty.HVAC,
+                "Phụ trách Chiller, AHU, FCU và quạt thông gió tòa nhà", null);
+        TechnicianTeam equipTeam = ensureTeam("TEAM-EQUIP", "Nhóm Thiết bị & Bảo trì", TechnicianSpecialty.EQUIPMENT,
+                "Phụ trách thang máy, PCCC và bảo trì cơ điện tổng hợp", null);
+
+        Role techRole = roleRepository.findByCode(RoleCode.TECHNICIAN).orElse(null);
+        if (techRole == null) return;
+
+        ensureTechProfile(tech1, "TECH-001", TechnicianSpecialty.ELECTRICAL, elecTeam,
+                "Điện công nghiệp,Chiếu sáng LED,Máy phát điện,An toàn điện",
+                TechnicianWorkStatus.AVAILABLE, TechnicianShift.MORNING, 5);
+        ensureTechProfile(tech2, "TECH-002", TechnicianSpecialty.PLUMBING, plumbTeam,
+                "Cấp thoát nước,Máy bơm tăng áp,Xử lý rò rỉ",
+                TechnicianWorkStatus.AVAILABLE, TechnicianShift.FULL_DAY, 5);
+
+        record TechSpec(String username, String fullName, String email, String phone, String code,
+                        TechnicianSpecialty specialty, TechnicianTeam team, String skills,
+                        TechnicianWorkStatus status, TechnicianShift shift) {}
+
+        List<TechSpec> extras = List.of(
+                new TechSpec("tech3", "Nguyễn Văn Hùng", "tech3@buildingcare.vn", "0901000013", "TECH-003",
+                        TechnicianSpecialty.HVAC, hvacTeam, "Điều hòa trung tâm,AHU/FCU,Thông gió", TechnicianWorkStatus.AVAILABLE, TechnicianShift.MORNING),
+                new TechSpec("tech4", "Trần Quốc Bảo", "tech4@buildingcare.vn", "0901000014", "TECH-004",
+                        TechnicianSpecialty.HVAC, hvacTeam, "Chiller,Cooling Tower,Điện lạnh", TechnicianWorkStatus.AVAILABLE, TechnicianShift.AFTERNOON),
+                new TechSpec("tech5", "Lê Minh Tuấn", "tech5@buildingcare.vn", "0901000015", "TECH-005",
+                        TechnicianSpecialty.EQUIPMENT, equipTeam, "Thang máy,PCCC,Kiểm định an toàn", TechnicianWorkStatus.AVAILABLE, TechnicianShift.FULL_DAY),
+                new TechSpec("tech6", "Phạm Đức Thắng", "tech6@buildingcare.vn", "0901000016", "TECH-006",
+                        TechnicianSpecialty.ELECTRICAL, elecTeam, "Tủ điện,UPS,Chiếu sáng,Điện nhẹ", TechnicianWorkStatus.BUSY, TechnicianShift.AFTERNOON),
+                new TechSpec("tech7", "Vũ Hoàng Nam", "tech7@buildingcare.vn", "0901000017", "TECH-007",
+                        TechnicianSpecialty.PLUMBING, plumbTeam, "Ống nước trục đứng,Van áp lực,Bơm chìm", TechnicianWorkStatus.AVAILABLE, TechnicianShift.NIGHT),
+                new TechSpec("tech8", "Đặng Công Minh", "tech8@buildingcare.vn", "0901000018", "TECH-008",
+                        TechnicianSpecialty.GENERAL_MAINTENANCE, equipTeam, "Bảo trì tổng hợp,Cơ khí,Sơn sửa", TechnicianWorkStatus.AVAILABLE, TechnicianShift.FULL_DAY),
+                new TechSpec("tech9", "Bùi Quang Hải", "tech9@buildingcare.vn", "0901000019", "TECH-009",
+                        TechnicianSpecialty.EQUIPMENT, equipTeam, "PCCC,Bơm chữa cháy,Cảm biến khói", TechnicianWorkStatus.ON_LEAVE, TechnicianShift.MORNING),
+                new TechSpec("tech10", "Ngô Thành Đạt", "tech10@buildingcare.vn", "0901000020", "TECH-010",
+                        TechnicianSpecialty.GENERAL_MAINTENANCE, elecTeam, "Điện dân dụng,Nước,Bảo trì căn hộ", TechnicianWorkStatus.SUSPENDED, TechnicianShift.AFTERNOON)
+        );
+
+        for (TechSpec s : extras) {
+            User u = userRepository.findByUsernameWithRoles(s.username())
+                    .or(() -> userRepository.findByEmailWithRoles(s.email()))
+                    .orElseGet(() -> {
+                        User created = User.builder()
+                                .username(s.username())
+                                .passwordHash(passwordEncoder.encode("1"))
+                                .fullName(s.fullName())
+                                .email(s.email())
+                                .phone(s.phone())
+                                .status(UserStatus.ACTIVE)
+                                .build();
+                        created.getUserRoles().add(UserRole.builder().user(created).role(techRole).build());
+                        return userRepository.save(created);
+                    });
+            ensureTechProfile(u, s.code(), s.specialty(), s.team(), s.skills(), s.status(), s.shift(), 5);
+        }
+    }
+
+    private TechnicianTeam ensureTeam(String code, String name, TechnicianSpecialty specialty, String desc, User lead) {
+        return technicianTeamRepository.findByCode(code).orElseGet(() -> technicianTeamRepository.save(
+                TechnicianTeam.builder()
+                        .code(code)
+                        .name(name)
+                        .specialty(specialty)
+                        .description(desc)
+                        .leadTechnician(lead)
+                        .active(true)
+                        .build()));
+    }
+
+    private void ensureTechProfile(User user, String empCode, TechnicianSpecialty specialty,
+                                   TechnicianTeam team, String skillsCsv,
+                                   TechnicianWorkStatus status, TechnicianShift shift, int maxTasks) {
+        if (technicianProfileRepository.findByUserId(user.getId()).isPresent()
+                || technicianProfileRepository.existsByEmployeeCode(empCode)) {
+            return;
+        }
+        technicianProfileRepository.save(TechnicianProfile.builder()
+                .user(user)
+                .employeeCode(empCode)
+                .primarySpecialty(specialty)
+                .team(team)
+                .skillsCsv(skillsCsv)
+                .workStatus(status)
+                .shift(shift)
+                .maxConcurrentTasks(maxTasks)
+                .build());
     }
 }

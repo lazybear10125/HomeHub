@@ -72,7 +72,7 @@ export function AdminDashboardPage() {
         <StatCard
           label="Tổng căn hộ"
           value={data.totalApartments}
-          subtext={`Đang sử dụng: ${data.occupiedApartments} | Trống: ${data.emptyApartments}`}
+          subtext={`Đang sử dụng: ${data.occupiedApartments} | Trống: ${data.emptyApartments} | Bảo trì: ${Math.max(0, (data.totalApartments || 0) - (data.occupiedApartments || 0) - (data.emptyApartments || 0))}`}
           icon={Building2}
           tone="blue"
         />

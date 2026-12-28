@@ -524,6 +524,21 @@ class UtilityMeterAiAndBillingIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"utilityType\":\"ELECTRICITY\",\"billingMonth\":6,\"billingYear\":2026,\"readings\":[{\"apartmentId\":1,\"previousIndex\":0,\"currentIndex\":10}]}"))
                 .andExpect(status().isForbidden());
+
+        // AI anomaly analysis on recorded reading (fallback when AI disabled/unconfigured + RBAC)
+        Long readingId = readingRepository.findAll().stream().findFirst().orElseThrow().getId();
+        mockMvc.perform(post("/api/utility-readings/" + readingId + "/ai-analyze-anomaly")
+                        .header("Authorization", "Bearer " + tokenFor(residentUser)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/utility-readings/" + readingId + "/ai-analyze-anomaly")
+                        .header("Authorization", "Bearer " + tokenFor(accountantUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.readingId").value(readingId))
+                .andExpect(jsonPath("$.data.sourceEngine").value("RULE_BASED_FALLBACK"))
+                .andExpect(jsonPath("$.data.possibleCauses[0]").isNotEmpty())
+                .andExpect(jsonPath("$.data.recommendation").isNotEmpty());
     }
 
     private User createUser(String username, String phone, RoleCode roleCode) {

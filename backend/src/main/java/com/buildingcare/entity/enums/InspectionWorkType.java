@@ -1,0 +1,12 @@
+package com.buildingcare.entity.enums;
+
+public enum InspectionWorkType {
+    LIGHTING_REPAIR,
+    ELECTRICAL_MAINTENANCE,
+    VENTILATION_REPAIR,
+    PLUMBING_MAINTENANCE,
+    HVAC_REPAIR,
+    ELEVATOR_MAINTENANCE,
+    FIRE_SAFETY_CHECK,
+    GENERAL_REPAIR
+}

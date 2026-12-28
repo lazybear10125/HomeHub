@@ -351,6 +351,12 @@ export const ACTIVITY_ACTION_LABELS = {
   TECH_SUBMIT_UTILITY_READING: 'KTV gửi chỉ số điện/nước',
   CONFIRM_UTILITY_READING: 'Xác nhận chỉ số điện/nước',
   AI_SCAN_UTILITY_METER: 'AI quét chỉ số đồng hồ',
+  WORK_ORDER_ASSIGN: 'Phân công kỹ thuật viên',
+  FINANCE_NOTIFICATION_SEND: 'Gửi thông báo tài chính AI',
+  INSPECTION_CREATE: 'Tạo yêu cầu nghiệm thu',
+  INSPECTION_APPROVE: 'Phê duyệt nghiệm thu',
+  INSPECTION_REJECT: 'Từ chối nghiệm thu',
+  INSPECTION_REWORK: 'Yêu cầu khắc phục nghiệm thu',
 };
 
 export const ACTIVITY_ENTITY_LABELS = {
@@ -373,6 +379,8 @@ export const ACTIVITY_ENTITY_LABELS = {
   UTILITY_READING: 'Chỉ số điện/nước',
   UTILITY_PERIOD: 'Kỳ ghi chỉ số',
   UTILITY_TARIFF: 'Biểu giá điện/nước',
+  FINANCE_NOTIFICATION: 'Thông báo tài chính',
+  INSPECTION: 'Nghiệm thu công việc',
   GOOGLE_SHEETS: 'Google Sheets',
 };
 
