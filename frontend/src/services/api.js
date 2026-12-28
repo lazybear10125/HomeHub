@@ -71,7 +71,9 @@ let onUnauthorizedCallback = null;
 let isLoggingOut = false;
 
 const authChannel =
-  typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('homehub_auth_sync') : null;
+  typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('homehub_auth_sync')
+    : null;
 if (authChannel) {
   authChannel.onmessage = (event) => {
     const msg = event?.data;
