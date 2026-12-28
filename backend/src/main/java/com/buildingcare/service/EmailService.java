@@ -47,18 +47,32 @@ public class EmailService {
                     "Dịch vụ gửi email chưa được cấu hình trên máy chủ. Vui lòng liên hệ quản trị viên");
         }
 
-        try {
-            MimeMessage message = sender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
-            helper.setFrom(mailFrom);
-            helper.setTo(toEmail);
-            helper.setSubject("[BuildingCare] Yêu cầu đặt lại mật khẩu");
-            helper.setText(buildPasswordResetHtml(fullName, resetLink, expirationMinutes), true);
-            sender.send(message);
-        } catch (MailException | MessagingException ex) {
-            log.error("Failed to send password reset email: {}", ex.getClass().getSimpleName());
-            throw new ServiceUnavailableException(
-                    "Không thể gửi email đặt lại mật khẩu lúc này. Vui lòng thử lại sau");
+        int maxAttempts = 2;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                MimeMessage message = sender.createMimeMessage();
+                MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+                helper.setFrom(mailFrom);
+                helper.setTo(toEmail);
+                helper.setSubject("[BuildingCare] Yêu cầu đặt lại mật khẩu");
+                helper.setText(buildPasswordResetHtml(fullName, resetLink, expirationMinutes), true);
+                sender.send(message);
+                return;
+            } catch (MailException ex) {
+                if (attempt < maxAttempts) {
+                    log.warn("Transient failure sending password reset email (attempt {}/{}): {}",
+                            attempt, maxAttempts, ex.getClass().getSimpleName());
+                    continue;
+                }
+                log.error("Failed to send password reset email after {} attempts: {}",
+                        maxAttempts, ex.getClass().getSimpleName());
+                throw new ServiceUnavailableException(
+                        "Không thể gửi email đặt lại mật khẩu lúc này. Vui lòng thử lại sau");
+            } catch (MessagingException ex) {
+                log.error("Failed to compose password reset email: {}", ex.getClass().getSimpleName());
+                throw new ServiceUnavailableException(
+                        "Không thể gửi email đặt lại mật khẩu lúc này. Vui lòng thử lại sau");
+            }
         }
     }
 
