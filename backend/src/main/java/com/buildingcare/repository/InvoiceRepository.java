@@ -20,7 +20,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     boolean existsByApartmentIdAndBillingYearAndBillingMonth(Long apartmentId, Integer billingYear, Integer billingMonth);
 
+    boolean existsByApartmentIdAndBillingYearAndBillingMonthAndStatusNot(
+            Long apartmentId, Integer billingYear, Integer billingMonth, InvoiceStatus status);
+
     Optional<Invoice> findByApartmentIdAndBillingYearAndBillingMonth(Long apartmentId, Integer billingYear, Integer billingMonth);
+
+    Optional<Invoice> findFirstByApartmentIdAndBillingYearAndBillingMonthAndStatusNotOrderByIdDesc(
+            Long apartmentId, Integer billingYear, Integer billingMonth, InvoiceStatus status);
 
     boolean existsByInvoiceCode(String invoiceCode);
 

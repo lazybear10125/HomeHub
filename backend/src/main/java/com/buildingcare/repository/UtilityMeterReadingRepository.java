@@ -13,6 +13,8 @@ import java.util.Optional;
 
 public interface UtilityMeterReadingRepository extends JpaRepository<UtilityMeterReading, Long> {
 
+    List<UtilityMeterReading> findByBilledInvoiceId(Long billedInvoiceId);
+
     @Query("""
             SELECT r FROM UtilityMeterReading r
             JOIN FETCH r.apartment a

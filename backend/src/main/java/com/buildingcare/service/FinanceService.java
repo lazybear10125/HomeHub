@@ -143,8 +143,8 @@ public class FinanceService {
         Apartment apartment = apartmentRepository.findByIdAndDeletedAtIsNull(req.getApartmentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy căn hộ"));
 
-        if (invoiceRepository.existsByApartmentIdAndBillingYearAndBillingMonth(
-                apartment.getId(), req.getBillingYear(), req.getBillingMonth())) {
+        if (invoiceRepository.existsByApartmentIdAndBillingYearAndBillingMonthAndStatusNot(
+                apartment.getId(), req.getBillingYear(), req.getBillingMonth(), InvoiceStatus.CANCELLED)) {
             throw new ConflictException("Hóa đơn kỳ " + req.getBillingMonth() + "/" + req.getBillingYear()
                     + " của căn hộ " + apartment.getApartmentCode() + " đã tồn tại");
         }
@@ -180,7 +180,12 @@ public class FinanceService {
         invoice.setTotalAmount(total);
         invoice.setPaidAmount(BigDecimal.ZERO);
         invoice.setRemainingAmount(total);
-        invoice = invoiceRepository.save(invoice);
+        try {
+            invoice = invoiceRepository.saveAndFlush(invoice);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw new ConflictException("Hóa đơn kỳ " + req.getBillingMonth() + "/" + req.getBillingYear()
+                    + " của căn hộ " + apartment.getApartmentCode() + " đã tồn tại hoặc đang được xử lý");
+        }
         markReadingsAsBilled(billedReadings, invoice.getId());
 
         notificationService.notifyApartmentResidents(apartment.getId(),
@@ -260,10 +265,12 @@ public class FinanceService {
         String reason = req.getReason().trim();
         BigDecimal beforeTotal = invoice.getTotalAmount();
         invoice.setStatus(InvoiceStatus.CANCELLED);
+        invoice.setActivePeriodKey(null);
         invoice.setRemainingAmount(BigDecimal.ZERO);
         invoice.setNote((invoice.getNote() != null && !invoice.getNote().isBlank() ? invoice.getNote() + " | " : "")
                 + "Hủy hóa đơn: " + reason);
         invoice = invoiceRepository.save(invoice);
+        releaseReadingsForCancelledInvoice(invoice.getId());
 
         activityLogService.log(actor.getId(), actor.getUsername(), "CANCEL_INVOICE",
                 "INVOICE", invoice.getId(),
@@ -294,8 +301,8 @@ public class FinanceService {
         List<String> skippedApartments = new ArrayList<>();
 
         for (Apartment apt : apartments) {
-            if (invoiceRepository.existsByApartmentIdAndBillingYearAndBillingMonth(
-                    apt.getId(), req.getBillingYear(), req.getBillingMonth())) {
+            if (invoiceRepository.existsByApartmentIdAndBillingYearAndBillingMonthAndStatusNot(
+                    apt.getId(), req.getBillingYear(), req.getBillingMonth(), InvoiceStatus.CANCELLED)) {
                 skippedApartments.add(apt.getApartmentCode());
                 continue;
             }
@@ -1101,8 +1108,29 @@ public class FinanceService {
         };
     }
 
+    private void releaseReadingsForCancelledInvoice(Long invoiceId) {
+        if (invoiceId == null) {
+            return;
+        }
+        List<UtilityMeterReading> readings = utilityMeterReadingRepository.findByBilledInvoiceId(invoiceId);
+        for (UtilityMeterReading reading : readings) {
+            reading.setStatus(UtilityReadingStatus.CONFIRMED);
+            reading.setBilledInvoiceId(null);
+            reading.setBilledAt(null);
+            utilityMeterReadingRepository.save(reading);
+        }
+    }
+
     private String generateInvoiceCode(String apartmentCode, int year, int month) {
-        return String.format("HD-%d%02d-%s", year, month, apartmentCode.replaceAll("[^A-Za-z0-9]", ""));
+        String base = String.format("HD-%d%02d-%s", year, month, apartmentCode.replaceAll("[^A-Za-z0-9]", ""));
+        if (!invoiceRepository.existsByInvoiceCode(base)) {
+            return base;
+        }
+        int seq = 2;
+        while (invoiceRepository.existsByInvoiceCode(base + "-R" + seq)) {
+            seq++;
+        }
+        return base + "-R" + seq;
     }
 
     private String buildDefaultTransferContent(Invoice invoice) {

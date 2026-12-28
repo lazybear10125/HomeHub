@@ -12,7 +12,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "invoices", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_invoices_apartment_period", columnNames = {"apartment_id", "billing_year", "billing_month"})
+        @UniqueConstraint(name = "uk_invoices_active_period", columnNames = {"active_period_key"})
 })
 @Getter
 @Setter
@@ -60,6 +60,9 @@ public class Invoice {
     @Column(length = 500)
     private String note;
 
+    @Column(name = "active_period_key", length = 64)
+    private String activePeriodKey;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by_user_id", nullable = false)
     private User createdBy;
@@ -82,10 +85,24 @@ public class Invoice {
         if (this.status == null) {
             this.status = InvoiceStatus.UNPAID;
         }
+        syncActivePeriodKey();
     }
 
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+        syncActivePeriodKey();
+    }
+
+    public void syncActivePeriodKey() {
+        if (this.status == InvoiceStatus.CANCELLED
+                || this.apartment == null
+                || this.apartment.getId() == null
+                || this.billingYear == null
+                || this.billingMonth == null) {
+            this.activePeriodKey = null;
+        } else {
+            this.activePeriodKey = this.apartment.getId() + ":" + this.billingYear + ":" + this.billingMonth;
+        }
     }
 }
