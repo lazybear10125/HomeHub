@@ -42,7 +42,7 @@ export function InvoicesPage({ residentMode = false }) {
   const [detailInvoice, setDetailInvoice] = useState(null);
   const [previewInvoice, setPreviewInvoice] = useState(null);
   const [editInvoiceModal, setEditInvoiceModal] = useState(false);
-  const [editForm, setEditForm] = useState({ id: null, dueDate: '', note: '', items: [] });
+  const [editForm, setEditForm] = useState({ id: null, dueDate: '', note: '', items: [], initialItems: [] });
   const [cancelModal, setCancelModal] = useState({ open: false, invoice: null, reason: '' });
   const [exporting, setExporting] = useState(false);
   const [singleModal, setSingleModal] = useState(false);
@@ -240,14 +240,17 @@ export function InvoicesPage({ residentMode = false }) {
   };
 
   const openEditInvoiceModal = (inv) => {
+    const mappedItems = (inv.items || []).map((it) => ({
+      id: it.id ?? null,
+      feeTypeId: it.feeTypeId ? String(it.feeTypeId) : '',
+      quantity: it.quantity ?? 0,
+    }));
     setEditForm({
       id: inv.id,
       dueDate: inv.dueDate || '',
       note: inv.note || '',
-      items: (inv.items || []).map((it) => ({
-        feeTypeId: it.feeTypeId,
-        quantity: it.quantity,
-      })),
+      items: mappedItems,
+      initialItems: mappedItems.map((it) => ({ ...it })),
     });
     setEditInvoiceModal(true);
   };
@@ -256,14 +259,36 @@ export function InvoicesPage({ residentMode = false }) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const items = editForm.items
-        .filter((it) => it.feeTypeId && Number(it.quantity) > 0)
-        .map((it) => ({ feeTypeId: Number(it.feeTypeId), quantity: Number(it.quantity) }));
-      const updated = await financeApi.updateInvoice(editForm.id, {
+      const normalizeItems = (list) =>
+        (list || [])
+          .filter((it) => it.feeTypeId && Number(it.quantity) > 0)
+          .map((it) => ({
+            id: it.id ?? null,
+            feeTypeId: Number(it.feeTypeId),
+            quantity: Number(it.quantity),
+          }));
+      const currentItems = normalizeItems(editForm.items);
+      const initialItems = normalizeItems(editForm.initialItems);
+      const itemsChanged =
+        currentItems.length !== initialItems.length ||
+        currentItems.some(
+          (it, idx) =>
+            it.id !== initialItems[idx].id ||
+            it.feeTypeId !== initialItems[idx].feeTypeId ||
+            it.quantity !== initialItems[idx].quantity
+        );
+
+      const payload = {
         dueDate: editForm.dueDate || null,
         note: editForm.note,
-        items: items.length ? items : undefined,
-      });
+      };
+      if (itemsChanged) {
+        payload.items = currentItems.map(({ id, feeTypeId, quantity }) =>
+          id != null ? { id, feeTypeId, quantity } : { feeTypeId, quantity }
+        );
+      }
+
+      const updated = await financeApi.updateInvoice(editForm.id, payload);
       toast.success('Đã điều chỉnh hóa đơn');
       setEditInvoiceModal(false);
       setDetailInvoice(updated);

@@ -62,6 +62,8 @@ public final class FinanceDtos {
 
     @Data
     public static class InvoiceItemInput {
+        private Long id;
+
         @NotNull(message = "Loại phí không được để trống")
         private Long feeTypeId;
 

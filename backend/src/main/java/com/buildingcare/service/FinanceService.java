@@ -220,13 +220,11 @@ public class FinanceService {
         if (req.getNote() != null) {
             invoice.setNote(req.getNote().trim());
         }
-        List<UtilityMeterReading> billedReadings = new ArrayList<>();
-        if (req.getItems() != null && !req.getItems().isEmpty()) {
-            List<InvoiceItem> rebuilt = buildItemsForApartment(
-                    invoice, invoice.getApartment(), invoice.getBillingYear(), invoice.getBillingMonth(), req.getItems(), billedReadings);
-            if (rebuilt.isEmpty()) {
+        if (req.getItems() != null) {
+            if (req.getItems().isEmpty()) {
                 throw new BusinessException("Hóa đơn phải có ít nhất một khoản phí hợp lệ");
             }
+            List<InvoiceItem> rebuilt = rebuildUpdatedItems(invoice, req.getItems());
             invoice.getItems().clear();
             invoice.getItems().addAll(rebuilt);
             BigDecimal newTotal = rebuilt.stream().map(InvoiceItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -234,7 +232,6 @@ public class FinanceService {
             invoice.setRemainingAmount(newTotal.subtract(invoice.getPaidAmount()).max(BigDecimal.ZERO));
         }
         invoice = invoiceRepository.save(invoice);
-        markReadingsAsBilled(billedReadings, invoice.getId());
 
         activityLogService.log(actor.getId(), actor.getUsername(), "UPDATE_INVOICE",
                 "INVOICE", invoice.getId(),
@@ -837,6 +834,127 @@ public class FinanceService {
                     .build());
         }
         return items;
+    }
+
+    private List<InvoiceItem> rebuildUpdatedItems(Invoice invoice, List<FinanceDtos.InvoiceItemInput> itemInputs) {
+        List<InvoiceItem> remainingExisting = new ArrayList<>(invoice.getItems());
+        List<InvoiceItem> rebuilt = new ArrayList<>();
+
+        for (FinanceDtos.InvoiceItemInput input : itemInputs) {
+            InvoiceItem existing = matchExistingItem(remainingExisting, input);
+            FeeType fee = (existing != null && existing.getFeeType().getId().equals(input.getFeeTypeId()))
+                    ? existing.getFeeType()
+                    : feeTypeRepository.findById(input.getFeeTypeId())
+                            .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy loại phí ID " + input.getFeeTypeId()));
+
+            BigDecimal qty = input.getQuantity() != null
+                    ? input.getQuantity()
+                    : (existing != null ? existing.getQuantity()
+                    : resolveAutoQuantity(invoice.getApartment(), fee, invoice.getBillingYear(), invoice.getBillingMonth()));
+
+            if (existing != null && existing.getFeeType().getId().equals(fee.getId())) {
+                boolean qtyUnchanged = existing.getQuantity() != null
+                        && qty != null
+                        && existing.getQuantity().compareTo(qty) == 0;
+                if (qtyUnchanged && input.getCustomUnitPrice() == null) {
+                    rebuilt.add(InvoiceItem.builder()
+                            .invoice(invoice)
+                            .feeType(fee)
+                            .feeNameSnapshot(existing.getFeeNameSnapshot())
+                            .unitSnapshot(existing.getUnitSnapshot())
+                            .calculationMethodSnapshot(existing.getCalculationMethodSnapshot())
+                            .quantity(existing.getQuantity())
+                            .unitPriceSnapshot(existing.getUnitPriceSnapshot())
+                            .amount(existing.getAmount())
+                            .note(input.getNote() != null ? input.getNote() : existing.getNote())
+                            .calculationDetailJson(existing.getCalculationDetailJson())
+                            .build());
+                    continue;
+                }
+                BigDecimal fallbackUnitPrice = input.getCustomUnitPrice() != null
+                        ? input.getCustomUnitPrice()
+                        : existing.getUnitPriceSnapshot();
+                rebuilt.add(buildItemWithPricing(
+                        invoice, fee, qty, input.getCustomUnitPrice(), fallbackUnitPrice,
+                        input.getNote() != null ? input.getNote() : existing.getNote()));
+            } else {
+                rebuilt.add(buildItemWithPricing(
+                        invoice, fee, qty, input.getCustomUnitPrice(), fee.getDefaultUnitPrice(), input.getNote()));
+            }
+        }
+        return rebuilt;
+    }
+
+    private InvoiceItem matchExistingItem(List<InvoiceItem> remainingExisting, FinanceDtos.InvoiceItemInput input) {
+        if (input.getId() != null) {
+            for (int i = 0; i < remainingExisting.size(); i++) {
+                if (input.getId().equals(remainingExisting.get(i).getId())) {
+                    return remainingExisting.remove(i);
+                }
+            }
+        }
+        if (input.getFeeTypeId() != null) {
+            for (int i = 0; i < remainingExisting.size(); i++) {
+                if (remainingExisting.get(i).getFeeType() != null
+                        && input.getFeeTypeId().equals(remainingExisting.get(i).getFeeType().getId())) {
+                    return remainingExisting.remove(i);
+                }
+            }
+        }
+        return null;
+    }
+
+    private InvoiceItem buildItemWithPricing(Invoice invoice,
+                                             FeeType fee,
+                                             BigDecimal qty,
+                                             BigDecimal explicitCustomUnitPrice,
+                                             BigDecimal fallbackUnitPrice,
+                                             String note) {
+        BigDecimal unitPrice;
+        BigDecimal amount;
+        String resolvedNote = note;
+        String detailJson = null;
+
+        if (explicitCustomUnitPrice != null) {
+            unitPrice = explicitCustomUnitPrice;
+            amount = unitPrice.multiply(qty).setScale(2, RoundingMode.HALF_UP);
+        } else {
+            UtilityType utilityType = fee.getCalculationMethod() == CalculationMethod.USAGE
+                    ? (fee.getCategory() == FeeCategory.ELECTRICITY ? UtilityType.ELECTRICITY
+                    : (fee.getCategory() == FeeCategory.WATER ? UtilityType.WATER : null))
+                    : null;
+            var tariffOpt = utilityType != null
+                    ? utilityTariffService.resolveEffectiveTariff(utilityType, invoice.getBillingYear(), invoice.getBillingMonth())
+                    : java.util.Optional.<UtilityTariff>empty();
+
+            if (tariffOpt.isPresent()) {
+                UtilityDtos.CostCalculationDto calc = utilityTariffService.calculateCost(qty, tariffOpt.get());
+                amount = calc.getTotalAmount();
+                unitPrice = qty.compareTo(BigDecimal.ZERO) > 0
+                        ? amount.divide(qty, 2, RoundingMode.HALF_UP)
+                        : BigDecimal.ZERO;
+                detailJson = calc.getBreakdownJson();
+                if (resolvedNote == null || resolvedNote.isBlank() || resolvedNote.startsWith("Biểu giá ")) {
+                    resolvedNote = "Biểu giá " + calc.getTariffCode() + " (VAT " + calc.getVatPercent() + "%)";
+                }
+            } else {
+                unitPrice = fallbackUnitPrice != null ? fallbackUnitPrice : fee.getDefaultUnitPrice();
+                amount = unitPrice.multiply(qty).setScale(2, RoundingMode.HALF_UP);
+            }
+        }
+
+        return InvoiceItem.builder()
+                .invoice(invoice)
+                .feeType(fee)
+                .feeNameSnapshot(fee.getName())
+                .unitSnapshot(fee.getUnit())
+                .calculationMethodSnapshot(fee.getCalculationMethod())
+                .quantity(qty)
+                .unitPriceSnapshot(unitPrice)
+                .amount(amount)
+                .note(resolvedNote)
+                .calculationDetailJson(detailJson)
+                .build();
     }
 
     private java.util.Optional<InvoiceItem> buildAutoItemForFee(
