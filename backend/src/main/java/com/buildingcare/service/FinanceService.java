@@ -301,9 +301,50 @@ public class FinanceService {
         List<String> skippedApartments = new ArrayList<>();
 
         for (Apartment apt : apartments) {
-            if (invoiceRepository.existsByApartmentIdAndBillingYearAndBillingMonthAndStatusNot(
-                    apt.getId(), req.getBillingYear(), req.getBillingMonth(), InvoiceStatus.CANCELLED)) {
-                skippedApartments.add(apt.getApartmentCode());
+            Optional<Invoice> existingOpt = invoiceRepository
+                    .findFirstByApartmentIdAndBillingYearAndBillingMonthAndStatusNotOrderByIdDesc(
+                            apt.getId(), req.getBillingYear(), req.getBillingMonth(), InvoiceStatus.CANCELLED);
+            if (existingOpt.isPresent()) {
+                Invoice existing = invoiceRepository.findByIdForUpdate(existingOpt.get().getId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
+                if (existing.getStatus() != InvoiceStatus.UNPAID
+                        || existing.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
+                    skippedApartments.add(apt.getApartmentCode());
+                    continue;
+                }
+                java.util.Set<Long> existingFeeTypeIds = existing.getItems().stream()
+                        .map(item -> item.getFeeType().getId())
+                        .collect(java.util.stream.Collectors.toSet());
+                List<InvoiceItem> addedItems = new ArrayList<>();
+                List<UtilityMeterReading> billedReadings = new ArrayList<>();
+                for (FeeType fee : activeAutoFees) {
+                    if (existingFeeTypeIds.contains(fee.getId())) {
+                        continue;
+                    }
+                    buildAutoItemForFee(existing, apt, fee, req.getBillingYear(), req.getBillingMonth(), billedReadings)
+                            .ifPresent(item -> {
+                                addedItems.add(item);
+                                existingFeeTypeIds.add(fee.getId());
+                            });
+                }
+                if (addedItems.isEmpty()) {
+                    skippedApartments.add(apt.getApartmentCode());
+                    continue;
+                }
+                existing.getItems().addAll(addedItems);
+                BigDecimal updatedTotal = existing.getItems().stream()
+                        .map(InvoiceItem::getAmount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                existing.setTotalAmount(updatedTotal);
+                existing.setRemainingAmount(updatedTotal.subtract(existing.getPaidAmount()).max(BigDecimal.ZERO));
+                existing = invoiceRepository.save(existing);
+                markReadingsAsBilled(billedReadings, existing.getId());
+                createdCodes.add(existing.getInvoiceCode());
+                publishSync("INVOICES", existing.getId());
+                notificationService.notifyApartmentResidents(apt.getId(),
+                        "Cập nhật hóa đơn tháng " + req.getBillingMonth() + "/" + req.getBillingYear(),
+                        "Hóa đơn " + existing.getInvoiceCode() + " đã được bổ sung các khoản phí định kỳ.",
+                        NotificationType.INVOICE, "INVOICE", existing.getId());
                 continue;
             }
 

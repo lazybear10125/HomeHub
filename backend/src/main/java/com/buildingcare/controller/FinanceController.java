@@ -97,12 +97,16 @@ public class FinanceController {
         return ApiResponse.ok("Đã hủy hóa đơn", financeService.cancelInvoice(id, req));
     }
 
+    private static final Object BATCH_LOCK = new Object();
+
     @PostMapping("/invoices/generate-batch")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT')")
     public ApiResponse<FinanceDtos.BatchInvoiceResultDto> generateBatch(
             @Valid @RequestBody FinanceDtos.GenerateBatchInvoiceRequest req) {
-        return ApiResponse.ok("Hoàn tất tạo hóa đơn hàng loạt", financeService.generateBatchInvoices(req));
+        synchronized (BATCH_LOCK) {
+            return ApiResponse.ok("Hoàn tất tạo hóa đơn hàng loạt", financeService.generateBatchInvoices(req));
+        }
     }
 
     @PostMapping("/invoices/mark-overdue")
