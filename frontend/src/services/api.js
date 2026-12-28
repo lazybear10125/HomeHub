@@ -24,6 +24,7 @@ export function normalizeApiBaseUrl(rawValue, options = {}) {
   // On Native Android/iOS, window.location.hostname is 'localhost' inside the WebView,
   // so it must NEVER be treated as a local backend host in production builds.
   const effectiveLocalWebDev = !isNative && isLocalHostname(hostname);
+  const isSelfHostedWeb = !isNative && String(env?.VITE_SELF_HOSTED || '').toLowerCase() === 'true';
 
   const candidateRaw =
     isNative && !isProd && env?.VITE_NATIVE_DEV_API_BASE_URL
@@ -47,6 +48,9 @@ export function normalizeApiBaseUrl(rawValue, options = {}) {
   normalized = normalized.replace(/\/api\/api$/i, '/api');
 
   const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:|\/|$)/i.test(normalized);
+  if (isSelfHostedWeb && normalized === '/api') {
+    return '/api';
+  }
   if (isProd && !effectiveLocalWebDev && (pointsToLocalhost || normalized === '/api')) {
     return PRODUCTION_BACKEND_API_URL;
   }

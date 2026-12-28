@@ -41,3 +41,24 @@ test('normalizeApiBaseUrl preserves local dev configuration on localhost', () =>
     '/api'
   );
 });
+
+test('normalizeApiBaseUrl preserves /api for Docker self-hosted web on custom IP/domain without breaking Native APK', () => {
+  assert.equal(
+    normalizeApiBaseUrl('/api', {
+      isProd: true,
+      isNative: false,
+      hostname: '192.168.1.50',
+      env: { VITE_SELF_HOSTED: 'true' },
+    }),
+    '/api'
+  );
+  assert.equal(
+    normalizeApiBaseUrl('/api', {
+      isProd: true,
+      isNative: true,
+      hostname: 'localhost',
+      env: { VITE_SELF_HOSTED: 'true' },
+    }),
+    PROD_BACKEND
+  );
+});
