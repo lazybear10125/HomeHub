@@ -8,6 +8,7 @@ import com.buildingcare.dto.auth.LoginRequest;
 import com.buildingcare.dto.auth.RegisterRequest;
 import com.buildingcare.dto.auth.ResetPasswordRequest;
 import com.buildingcare.exception.UnauthorizedException;
+import com.buildingcare.security.ClientIpResolver;
 import com.buildingcare.service.AuthService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,6 +32,7 @@ public class AuthController {
     private static final Object REGISTER_LOCK = new Object();
 
     private final AuthService authService;
+    private final ClientIpResolver clientIpResolver;
 
     @Value("${app.jwt.cookie-secure:false}")
     private boolean cookieSecure;
@@ -45,7 +47,7 @@ public class AuthController {
     public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse response) {
-        AuthResponse auth = authService.login(request);
+        AuthResponse auth = authService.login(request, clientIpResolver.resolve(httpRequest));
         setRefreshCookie(httpRequest, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
         attachMobileRefreshTokenIfEligible(httpRequest, auth);
         return ApiResponse.ok("Đăng nhập thành công", auth);
@@ -120,11 +122,7 @@ public class AuthController {
     }
 
     private String extractClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+        return clientIpResolver.resolve(request);
     }
 
     private String extractRefreshToken(HttpServletRequest request, Map<String, String> body) {

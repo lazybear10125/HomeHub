@@ -28,6 +28,7 @@ import com.buildingcare.repository.RoleRepository;
 import com.buildingcare.repository.UserRepository;
 import com.buildingcare.security.CustomUserDetails;
 import com.buildingcare.security.JwtService;
+import com.buildingcare.security.LoginAttemptService;
 import com.buildingcare.security.PasswordResetRateLimiter;
 import com.buildingcare.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +36,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +63,7 @@ public class AuthService {
     private final ActivityLogService activityLogService;
     private final EmailService emailService;
     private final PasswordResetRateLimiter passwordResetRateLimiter;
+    private final LoginAttemptService loginAttemptService;
 
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
@@ -70,8 +73,22 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        Authentication auth = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername().trim(), request.getPassword()));
+        return login(request, null);
+    }
+
+    @Transactional
+    public AuthResponse login(LoginRequest request, String clientIp) {
+        String normalizedUsername = request.getUsername().trim();
+        loginAttemptService.checkAllowed(normalizedUsername, clientIp);
+
+        Authentication auth;
+        try {
+            auth = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(normalizedUsername, request.getPassword()));
+        } catch (AuthenticationException ex) {
+            loginAttemptService.recordFailure(normalizedUsername, clientIp);
+            throw ex;
+        }
 
         CustomUserDetails principal = (CustomUserDetails) auth.getPrincipal();
         User user = userRepository.findByIdWithRoles(principal.getId())
@@ -81,6 +98,7 @@ public class AuthService {
             throw new UnauthorizedException("Tài khoản đã bị khóa");
         }
 
+        loginAttemptService.recordSuccess(normalizedUsername, clientIp);
         user.setLastLoginAt(LocalDateTime.now());
         userRepository.save(user);
 
