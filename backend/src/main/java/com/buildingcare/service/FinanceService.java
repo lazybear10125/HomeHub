@@ -590,7 +590,7 @@ public class FinanceService {
 
         String txRef = (req.getTransactionReference() != null && !req.getTransactionReference().isBlank())
                 ? req.getTransactionReference().trim() : null;
-        if (txRef != null && paymentRepository.existsByTransactionReferenceIgnoreCase(txRef)) {
+        if (txRef != null && paymentRepository.existsByTransactionReferenceIgnoreCaseAndStatusNot(txRef, PaymentStatus.REJECTED)) {
             throw new ConflictException("Mã giao dịch " + txRef + " đã tồn tại trong hệ thống");
         }
 
@@ -689,7 +689,7 @@ public class FinanceService {
 
     @Transactional
     public FinanceDtos.PaymentResponse rejectPayment(Long paymentId, FinanceDtos.RejectPaymentRequest req) {
-        Payment payment = paymentRepository.findById(paymentId)
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giao dịch thanh toán"));
         if (payment.getStatus() != PaymentStatus.PENDING) {
             throw new BusinessException("Chỉ có thể từ chối giao dịch đang chờ xác nhận");
@@ -698,6 +698,7 @@ public class FinanceService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
 
         payment.setStatus(PaymentStatus.REJECTED);
+        payment.setActiveTxReference(null);
         payment.setRejectionReason(req.getReason().trim());
         payment.setConfirmedBy(actor);
         payment.setConfirmedAt(LocalDateTime.now());

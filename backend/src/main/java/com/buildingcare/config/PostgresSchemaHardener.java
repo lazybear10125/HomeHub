@@ -39,7 +39,8 @@ public class PostgresSchemaHardener implements ApplicationRunner {
             "V9__hvac_smart_module.sql",
             "V10__building_zone_model.sql",
             "V11__finance_notifications_inspection_workforce.sql",
-            "V12__invoice_active_period_key.sql"
+            "V12__invoice_active_period_key.sql",
+            "V13__payment_locking_and_tx_ref.sql"
     );
 
     private final DataSource dataSource;

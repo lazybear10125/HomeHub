@@ -19,6 +19,8 @@ import java.util.Optional;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     boolean existsByTransactionReferenceIgnoreCase(String transactionReference);
 
+    boolean existsByTransactionReferenceIgnoreCaseAndStatusNot(String transactionReference, com.buildingcare.entity.enums.PaymentStatus status);
+
     boolean existsByPaymentCode(String paymentCode);
 
     long countByStatus(PaymentStatus status);

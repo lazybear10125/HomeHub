@@ -81,7 +81,7 @@ class P05SchemaValidationReproductionTest {
         assertDoesNotThrow(hardener::applyPostgresMigrations);
 
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM app_schema_migrations", Integer.class);
-        assertEquals(12, count);
+        assertEquals(13, count);
     }
 
     private static List<String> toH2MysqlStatements(String rawSql) {

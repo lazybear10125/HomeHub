@@ -43,8 +43,14 @@ public class Payment {
     @Builder.Default
     private PaymentStatus status = PaymentStatus.PENDING;
 
-    @Column(name = "transaction_reference", unique = true, length = 100)
+    @Column(name = "transaction_reference", length = 100)
     private String transactionReference;
+
+    @Column(name = "active_tx_reference", unique = true, length = 100)
+    private String activeTxReference;
+
+    @Version
+    private Long version;
 
     @Column(name = "transfer_content", length = 200)
     private String transferContent;
@@ -89,10 +95,22 @@ public class Payment {
         if (this.status == null) {
             this.status = PaymentStatus.PENDING;
         }
+        syncActiveTxReference();
     }
 
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+        syncActiveTxReference();
+    }
+
+    public void syncActiveTxReference() {
+        if (this.status == PaymentStatus.REJECTED
+                || this.transactionReference == null
+                || this.transactionReference.isBlank()) {
+            this.activeTxReference = null;
+        } else {
+            this.activeTxReference = this.transactionReference.trim().toUpperCase(java.util.Locale.ROOT);
+        }
     }
 }
