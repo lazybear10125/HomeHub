@@ -109,6 +109,9 @@ public class ResidencyRequest {
     @Builder.Default
     private int resubmittedCount = 0;
 
+    @Version
+    private Long version;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

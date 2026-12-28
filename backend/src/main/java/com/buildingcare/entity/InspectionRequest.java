@@ -92,6 +92,9 @@ public class InspectionRequest {
     @JoinColumn(name = "created_by_user_id", nullable = false)
     private User createdBy;
 
+    @Version
+    private Long version;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

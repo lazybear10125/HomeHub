@@ -3,9 +3,11 @@ package com.buildingcare.repository;
 import com.buildingcare.entity.ResidencyRequest;
 import com.buildingcare.entity.enums.ResidencyRequestStatus;
 import com.buildingcare.entity.enums.ResidencyRequestType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +16,9 @@ import java.util.Locale;
 import java.util.Optional;
 
 public interface ResidencyRequestRepository extends JpaRepository<ResidencyRequest, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT rr FROM ResidencyRequest rr WHERE rr.id = :id")
+    Optional<ResidencyRequest> findByIdForUpdate(@Param("id") Long id);
     @Query("""
             SELECT rr FROM ResidencyRequest rr
             JOIN FETCH rr.resident r

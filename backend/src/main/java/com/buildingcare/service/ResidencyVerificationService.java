@@ -549,7 +549,8 @@ public class ResidencyVerificationService {
 
     @Transactional
     public ResidencyDtos.ResidencyRequestResponse approveRequest(Long requestId) {
-        ResidencyRequest req = findRequestOrThrow(requestId);
+        ResidencyRequest req = requestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ cư trú"));
         if (req.getStatus() != ResidencyRequestStatus.PENDING) {
             throw new ConflictException("Yêu cầu này đã được xử lý trước đó");
         }
@@ -698,7 +699,8 @@ public class ResidencyVerificationService {
 
     @Transactional
     public ResidencyDtos.ResidencyRequestResponse rejectRequest(Long requestId, ResidencyDtos.RejectResidencyRequest dto) {
-        ResidencyRequest req = findRequestOrThrow(requestId);
+        ResidencyRequest req = requestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ cư trú"));
         if (req.getStatus() != ResidencyRequestStatus.PENDING
                 && req.getStatus() != ResidencyRequestStatus.NEED_MORE_INFO) {
             throw new ConflictException("Yêu cầu này đã được xử lý trước đó");

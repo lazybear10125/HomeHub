@@ -68,6 +68,9 @@ public class AcceptanceRecord {
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;
 
+    @Version
+    private Long version;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

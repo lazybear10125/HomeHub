@@ -260,6 +260,7 @@ CREATE TABLE IF NOT EXISTS residency_requests (
     reviewed_at DATETIME NULL,
     rejection_reason VARCHAR(500) NULL,
     resubmitted_count INT NOT NULL DEFAULT 0,
+    version BIGINT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uk_res_req_active_dedupe UNIQUE (active_dedupe_key),
