@@ -28,6 +28,7 @@ import java.util.Map;
 public class AuthController {
 
     private static final String REFRESH_COOKIE_NAME = "bc_refresh_token";
+    private static final Object REGISTER_LOCK = new Object();
 
     private final AuthService authService;
 
@@ -54,7 +55,10 @@ public class AuthController {
     public ApiResponse<AuthResponse> register(@Valid @RequestBody RegisterRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse response) {
-        AuthResponse auth = authService.register(request);
+        AuthResponse auth;
+        synchronized (REGISTER_LOCK) {
+            auth = authService.register(request);
+        }
         setRefreshCookie(httpRequest, response, auth.getRefreshToken(), refreshExpirationMs / 1000L);
         attachMobileRefreshTokenIfEligible(httpRequest, auth);
         return ApiResponse.ok("Đăng ký tài khoản thành công", auth);

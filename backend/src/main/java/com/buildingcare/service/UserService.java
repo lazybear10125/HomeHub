@@ -176,31 +176,18 @@ public class UserService {
         if (residentRepository.findByUserIdAndDeletedAtIsNull(user.getId()).isPresent()) {
             return;
         }
-        Resident existing = null;
-        if (user.getEmail() != null && !user.getEmail().isBlank()) {
-            existing = residentRepository.findFirstByEmailIgnoreCaseAndUserIsNullAndDeletedAtIsNull(user.getEmail().trim())
-                    .orElse(null);
-        }
-        if (existing == null && user.getPhone() != null && !user.getPhone().isBlank()) {
-            existing = residentRepository.findFirstByPhoneAndUserIsNullAndDeletedAtIsNull(user.getPhone().trim())
-                    .orElse(null);
-        }
-        if (existing != null) {
-            existing.setUser(user);
-            if (existing.getFullName() == null || existing.getFullName().isBlank()) {
-                existing.setFullName(user.getFullName());
-            }
-            residentRepository.save(existing);
-            return;
-        }
         String phone = (user.getPhone() != null && !user.getPhone().isBlank()) ? user.getPhone().trim() : null;
         if (phone != null && residentRepository.existsByPhoneAndDeletedAtIsNull(phone)) {
-            phone = null;
+            throw new ConflictException("Số điện thoại đã thuộc về hồ sơ cư dân khác");
+        }
+        String email = (user.getEmail() != null && !user.getEmail().isBlank()) ? user.getEmail().trim() : null;
+        if (email != null && residentRepository.findFirstByEmailIgnoreCaseAndDeletedAtIsNull(email).isPresent()) {
+            throw new ConflictException("Email đã thuộc về hồ sơ cư dân khác");
         }
         residentRepository.save(Resident.builder()
                 .user(user)
                 .fullName(user.getFullName())
-                .email(user.getEmail())
+                .email(email)
                 .phone(phone)
                 .status(user.getStatus() == UserStatus.LOCKED ? "INACTIVE" : "ACTIVE")
                 .build());

@@ -102,6 +102,9 @@ public class AuthService {
         if (userRepository.existsByEmailAndDeletedAtIsNull(email)) {
             throw new ConflictException("Email đã được sử dụng");
         }
+        if (residentRepository.findFirstByEmailIgnoreCaseAndDeletedAtIsNull(email).isPresent()) {
+            throw new ConflictException("Email đã gắn với hồ sơ cư dân khác. Vui lòng liên hệ Ban quản lý để kích hoạt tài khoản.");
+        }
 
         String phone = request.getPhone().trim().replaceAll("[\\s.-]", "");
         if (!VN_PHONE_PATTERN.matcher(phone).matches()) {
@@ -109,6 +112,9 @@ public class AuthService {
         }
         if (userRepository.existsByPhoneAndDeletedAtIsNull(phone)) {
             throw new ConflictException("Số điện thoại đã được sử dụng");
+        }
+        if (residentRepository.existsByPhoneAndDeletedAtIsNull(phone)) {
+            throw new ConflictException("Số điện thoại đã gắn với hồ sơ cư dân khác. Vui lòng liên hệ Ban quản lý để kích hoạt tài khoản.");
         }
 
         String rawUsername = request.getUsername();
@@ -137,17 +143,13 @@ public class AuthService {
         user.getUserRoles().add(UserRole.builder().user(user).role(residentRole).build());
         user = userRepository.save(user);
 
-        Resident resident = residentRepository.findFirstByEmailIgnoreCaseAndUserIsNullAndDeletedAtIsNull(email)
-                .or(() -> residentRepository.findFirstByPhoneAndUserIsNullAndDeletedAtIsNull(phone))
-                .orElseGet(() -> Resident.builder().status("ACTIVE").build());
-        resident.setUser(user);
-        resident.setFullName(user.getFullName());
-        resident.setPhone(phone);
-        resident.setEmail(email);
-        if (resident.getStatus() == null || resident.getStatus().isBlank()) {
-            resident.setStatus("ACTIVE");
-        }
-        resident = residentRepository.save(resident);
+        Resident resident = residentRepository.save(Resident.builder()
+                .user(user)
+                .fullName(user.getFullName())
+                .phone(phone)
+                .email(email)
+                .status("ACTIVE")
+                .build());
 
         List<ResidentInvitation> pendingInvitations = residentInvitationRepository.findPendingMatchingInvitee(
                 InvitationStatus.PENDING, email, phone);
