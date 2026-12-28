@@ -38,16 +38,13 @@ public class SecurityConfig {
 
     private static final List<String> OFFICIAL_VERCEL_ORIGINS = List.of(
             "https://frontend-tiktok-ui.vercel.app",
-            "https://frontend-tiktok-ui-*.vercel.app",
-            "https://home-hub-tiktok-ui.vercel.app",
-            "https://home-hub-tiktok-ui-*.vercel.app"
+            "https://home-hub-tiktok-ui.vercel.app"
     );
 
     private static final List<String> CAPACITOR_NATIVE_ORIGINS = List.of(
             "capacitor://localhost",
             "ionic://localhost",
-            "https://localhost",
-            "https://localhost:*"
+            "https://localhost"
     );
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -143,23 +140,27 @@ public class SecurityConfig {
     }
 
     public List<String> resolveAllowedOriginPatterns() {
+        boolean production = isProductionProfile();
         Set<String> originPatterns = new LinkedHashSet<>();
 
         Arrays.stream(allowedOrigins.split(","))
                 .map(SecurityConfig::normalizeOriginPattern)
-                .filter(SecurityConfig::isSafeOriginPattern)
+                .filter(pattern -> isSafeOriginPattern(pattern, production))
                 .forEach(originPatterns::add);
 
         String normalizedFrontend = normalizeOriginPattern(frontendUrl);
-        if (isSafeOriginPattern(normalizedFrontend)) {
+        if (isSafeOriginPattern(normalizedFrontend, production)) {
             originPatterns.add(normalizedFrontend);
         }
 
-        // Always allow the official HomeHub Vercel frontends, Capacitor Native origins, and local development origins
+        // Allow only verified production web domains and exact Capacitor native origins in all profiles
         originPatterns.addAll(OFFICIAL_VERCEL_ORIGINS);
         originPatterns.addAll(CAPACITOR_NATIVE_ORIGINS);
-        originPatterns.add("http://localhost:*");
-        originPatterns.add("http://127.0.0.1:*");
+
+        if (!production) {
+            originPatterns.add("http://localhost:*");
+            originPatterns.add("http://127.0.0.1:*");
+        }
 
         return List.copyOf(originPatterns);
     }
@@ -175,12 +176,15 @@ public class SecurityConfig {
         return trimmed;
     }
 
-    private static boolean isSafeOriginPattern(String pattern) {
+    private static boolean isSafeOriginPattern(String pattern, boolean production) {
         if (pattern == null || pattern.isEmpty()) {
             return false;
         }
         if ("*".equals(pattern) || "http://*".equalsIgnoreCase(pattern) || "https://*".equalsIgnoreCase(pattern)
                 || "https://*.vercel.app".equalsIgnoreCase(pattern)) {
+            return false;
+        }
+        if (production && (pattern.contains("*") || pattern.contains("?"))) {
             return false;
         }
         try {
@@ -190,6 +194,15 @@ public class SecurityConfig {
             String host = uri.getHost();
             if ("capacitor".equalsIgnoreCase(scheme) || "ionic".equalsIgnoreCase(scheme)) {
                 return "localhost".equalsIgnoreCase(host);
+            }
+            if (production) {
+                if (!"https".equalsIgnoreCase(scheme) || host == null || host.isBlank()) {
+                    return false;
+                }
+                if ("localhost".equalsIgnoreCase(host)) {
+                    return uri.getPort() == -1;
+                }
+                return !"127.0.0.1".equals(host) && !"::1".equals(host) && !"[::1]".equals(host);
             }
             return ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
                     && host != null

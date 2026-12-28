@@ -249,7 +249,7 @@ class ProductionSecurityConfigTest {
     }
 
     @Test
-    @DisplayName("CORS allows official Vercel Production domain & localhost, handles preflight OPTIONS without JWT, and blocks arbitrary domains")
+    @DisplayName("CORS allows official Vercel Production domain, blocks localhost & arbitrary domains in prod, and handles preflight OPTIONS without JWT")
     void corsAllowsVercelProductionAndLocalhostAndBlocksArbitraryOrigins() throws Exception {
         for (String vercelOrigin : List.of(
                 "https://frontend-tiktok-ui.vercel.app",
@@ -279,14 +279,13 @@ class ProductionSecurityConfigTest {
 
         String vercelOrigin = "https://frontend-tiktok-ui.vercel.app";
 
-        // 3. Localhost dev origin still allowed
+        // 3. Localhost dev origin is rejected in production profile
         mockMvc.perform(options("/api/auth/login")
                         .header("Origin", "http://localhost:5173")
                         .header("Access-Control-Request-Method", "POST")
                         .header("Access-Control-Request-Headers", "content-type"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
-                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
 
         // 4. Arbitrary third-party origin is rejected (403 Invalid CORS request, no ACAO header)
         mockMvc.perform(options("/api/auth/login")
