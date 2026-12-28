@@ -43,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 @Service
@@ -302,40 +303,58 @@ public class AuthService {
         return candidate;
     }
 
+    private static final long ROTATION_GRACE_SECONDS = 10L;
+
+    private record CachedRotation(AuthResponse response, LocalDateTime expiresAt) {}
+    private final ConcurrentHashMap<String, CachedRotation> recentRotations = new ConcurrentHashMap<>();
+
     @Transactional
     public AuthResponse refresh(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             throw new UnauthorizedException("Refresh token không hợp lệ");
         }
         String hash = jwtService.hashToken(rawRefreshToken.trim());
-        RefreshToken tokenEntity = refreshTokenRepository.findByTokenHash(hash)
-                .orElseThrow(() -> new UnauthorizedException("Refresh token không tồn tại"));
+        synchronized (hash.intern()) {
+            CachedRotation cached = recentRotations.get(hash);
+            if (cached != null) {
+                if (LocalDateTime.now().isBefore(cached.expiresAt())) {
+                    return cached.response();
+                }
+                recentRotations.remove(hash);
+            }
 
-        if (tokenEntity.isRevoked() || tokenEntity.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new UnauthorizedException("Refresh token đã hết hạn hoặc bị thu hồi");
+            RefreshToken tokenEntity = refreshTokenRepository.findByTokenHash(hash)
+                    .orElseThrow(() -> new UnauthorizedException("Refresh token không tồn tại"));
+
+            if (tokenEntity.isRevoked() || tokenEntity.getExpiresAt().isBefore(LocalDateTime.now())) {
+                throw new UnauthorizedException("Refresh token đã hết hạn hoặc bị thu hồi");
+            }
+
+            User user = userRepository.findByIdWithRoles(tokenEntity.getUser().getId())
+                    .orElseThrow(() -> new UnauthorizedException("Không tìm thấy tài khoản"));
+            if (user.getStatus() == UserStatus.LOCKED) {
+                throw new UnauthorizedException("Tài khoản đã bị khóa");
+            }
+
+            tokenEntity.setRevoked(true);
+            tokenEntity.setRevokedAt(LocalDateTime.now());
+            refreshTokenRepository.save(tokenEntity);
+
+            CustomUserDetails principal = new CustomUserDetails(user);
+            String newAccessToken = jwtService.generateAccessToken(principal);
+            String newRefreshToken = createRefreshToken(user);
+
+            AuthResponse response = buildAuthResponse(user, newAccessToken, newRefreshToken);
+            recentRotations.put(hash, new CachedRotation(response, LocalDateTime.now().plusSeconds(ROTATION_GRACE_SECONDS)));
+            return response;
         }
-
-        User user = userRepository.findByIdWithRoles(tokenEntity.getUser().getId())
-                .orElseThrow(() -> new UnauthorizedException("Không tìm thấy tài khoản"));
-        if (user.getStatus() == UserStatus.LOCKED) {
-            throw new UnauthorizedException("Tài khoản đã bị khóa");
-        }
-
-        tokenEntity.setRevoked(true);
-        tokenEntity.setRevokedAt(LocalDateTime.now());
-        refreshTokenRepository.save(tokenEntity);
-
-        CustomUserDetails principal = new CustomUserDetails(user);
-        String newAccessToken = jwtService.generateAccessToken(principal);
-        String newRefreshToken = createRefreshToken(user);
-
-        return buildAuthResponse(user, newAccessToken, newRefreshToken);
     }
 
     @Transactional
     public void logout(String rawRefreshToken) {
         if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
             String hash = jwtService.hashToken(rawRefreshToken.trim());
+            recentRotations.remove(hash);
             refreshTokenRepository.findByTokenHash(hash).ifPresent(rt -> {
                 rt.setRevoked(true);
                 rt.setRevokedAt(LocalDateTime.now());

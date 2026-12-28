@@ -70,6 +70,20 @@ let inMemoryAccessToken = null;
 let onUnauthorizedCallback = null;
 let isLoggingOut = false;
 
+const authChannel =
+  typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('homehub_auth_sync') : null;
+if (authChannel) {
+  authChannel.onmessage = (event) => {
+    const msg = event?.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'TOKEN_REFRESHED' && msg.accessToken) {
+      inMemoryAccessToken = msg.accessToken;
+    } else if (msg.type === 'LOGOUT') {
+      inMemoryAccessToken = null;
+    }
+  };
+}
+
 export function setAccessToken(token) {
   inMemoryAccessToken = token || null;
 }
@@ -94,6 +108,7 @@ export function isAccessTokenExpiringSoon(token = inMemoryAccessToken, bufferSec
 }
 
 let isRefreshing = false;
+let refreshPromise = null;
 let failedQueue = [];
 
 function processQueue(error, authPayload = null) {
@@ -112,51 +127,66 @@ function processQueue(error, authPayload = null) {
  */
 export async function refreshAuthSession() {
   if (isLoggingOut) return null;
-  if (isRefreshing) {
-    return new Promise((resolve, reject) => {
-      failedQueue.push({ resolve, reject });
-    });
+  if (refreshPromise) {
+    return refreshPromise;
   }
 
-  isRefreshing = true;
-  try {
-    const platform = getPlatform();
-    const native = isNativePlatform();
-    const body = {};
-    if (native) {
-      const storedRefreshToken = await secureAuthStorage.getRefreshToken();
-      if (!storedRefreshToken) {
-        throw new Error('No native refresh token available');
+  const runRefresh = async () => {
+    if (inMemoryAccessToken && !isAccessTokenExpiringSoon(inMemoryAccessToken, 20)) {
+      return { accessToken: inMemoryAccessToken };
+    }
+
+    isRefreshing = true;
+    try {
+      const platform = getPlatform();
+      const native = isNativePlatform();
+      const body = {};
+      if (native) {
+        const storedRefreshToken = await secureAuthStorage.getRefreshToken();
+        if (!storedRefreshToken) {
+          throw new Error('No native refresh token available');
+        }
+        body.refreshToken = storedRefreshToken;
       }
-      body.refreshToken = storedRefreshToken;
-    }
 
-    const res = await axios.post(`${API_BASE_URL}/auth/refresh`, body, {
-      withCredentials: true,
-      timeout: 30000,
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Client-Platform': platform,
-      },
-    });
-    const authData = res.data?.data;
-    const newToken = authData?.accessToken;
-    if (!newToken || isLoggingOut) {
-      throw new Error('Refresh failed');
-    }
+      const res = await axios.post(`${API_BASE_URL}/auth/refresh`, body, {
+        withCredentials: true,
+        timeout: 30000,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Client-Platform': platform,
+        },
+      });
+      const authData = res.data?.data;
+      const newToken = authData?.accessToken;
+      if (!newToken || isLoggingOut) {
+        throw new Error('Refresh failed');
+      }
 
-    setAccessToken(newToken);
-    if (native && authData?.refreshToken) {
-      await secureAuthStorage.setRefreshToken(authData.refreshToken);
+      setAccessToken(newToken);
+      if (authChannel) {
+        authChannel.postMessage({ type: 'TOKEN_REFRESHED', accessToken: newToken });
+      }
+      if (native && authData?.refreshToken) {
+        await secureAuthStorage.setRefreshToken(authData.refreshToken);
+      }
+      processQueue(null, authData);
+      return authData;
+    } catch (err) {
+      processQueue(err, null);
+      throw err;
+    } finally {
+      isRefreshing = false;
+      refreshPromise = null;
     }
-    processQueue(null, authData);
-    return authData;
-  } catch (err) {
-    processQueue(err, null);
-    throw err;
-  } finally {
-    isRefreshing = false;
+  };
+
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    refreshPromise = navigator.locks.request('homehub_auth_refresh', runRefresh);
+  } else {
+    refreshPromise = runRefresh();
   }
+  return refreshPromise;
 }
 
 export async function refreshAccessToken() {
@@ -181,6 +211,10 @@ export function setLoggingOut(loggingOut) {
   if (isLoggingOut) {
     processQueue(new Error('Logging out'), null);
     isRefreshing = false;
+    refreshPromise = null;
+    if (authChannel) {
+      authChannel.postMessage({ type: 'LOGOUT' });
+    }
   }
 }
 
