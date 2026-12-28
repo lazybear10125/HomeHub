@@ -82,3 +82,36 @@
 - **Removed from Production:** `https://frontend-tiktok-ui-*.vercel.app`, `https://home-hub-tiktok-ui-*.vercel.app`, `https://localhost:*`, `http://localhost:*`, `http://127.0.0.1:*`
 - **Development Allowed Origins:** `http://localhost:*`, `http://127.0.0.1:*` (plus configured `app.cors.allowed-origins` / `app.frontend-url` when active profile is not `prod`/`production`/`render`)
 - **Verification:** `P03ProductionCorsHardeningTest` (5/5) + `FloatingChatIntegrationTest` (4/4) + `ProductionSecurityConfigTest` (7/7) — **16/16 PASS** (`task-1827`).
+
+---
+
+## P1 Business Logic & Deployment Hardening (`fix/homehub-production-readiness`)
+
+### P1.1 — Invoice Cancellation & Re-Billing (`PASS`)
+- **Commit:** `6be6a1f`
+- **Files:** `Invoice.java`, `InvoiceRepository.java`, `UtilityMeterReadingRepository.java`, `FinanceService.java`, `PostgresSchemaHardener.java`, `V12__invoice_active_period_key.sql` (MySQL & PostgreSQL), `database/apartment_management.sql`, `P11InvoiceCancellationTest.java`, `P05SchemaValidationReproductionTest.java`
+- **Verification:** `P11InvoiceCancellationTest` (3/3) + `P05SchemaValidationReproductionTest` (2/2) + `ContractsInvoicesSheetsIntegrationTest` (4/4) + `Stage5And6OperationsIntegrationTest` (3/3) — **12/12 PASS**.
+
+### P1.2 — Batch Invoice Supplementation After Utility Invoices (`PASS`)
+- **Commit:** `9cfa232`
+- **Files:** `FinanceController.java`, `FinanceService.java`, `P12BatchAfterUtilityInvoicesTest.java`
+- **Verification:** `P12BatchAfterUtilityInvoicesTest` (2/2) + `P11InvoiceCancellationTest` (3/3) + `Stage5And6OperationsIntegrationTest` (3/3) — **8/8 PASS**.
+
+### P1.3 — `Asia/Ho_Chi_Minh` Timezone & Cron Recovery (`PASS`)
+- **Commit:** `9bf26d3`
+- **Files:** `BuildingCareApplication.java`, `backend/Dockerfile`, `application.yml`, `ScheduledOperationsService.java`, `ResidencyVerificationService.java`, `SettingService.java`, `ScheduledOperationsCoordinator.java`, `InternalJobsController.java`, `SecurityConfig.java`, `frontend/src/utils/formatters.js`, `application-test.yml`, `P13TimezoneAndCronHardeningTest.java`
+- **Verification:** `P13TimezoneAndCronHardeningTest` — **2/2 PASS**. (Dữ liệu lịch sử cũ trong DB được giữ nguyên, chỉ chuẩn hóa runtime `Asia/Ho_Chi_Minh`).
+
+### P1.4 — Docker Self-Hosted Web, Nginx & WebSocket Proxy (`PASS` config / `BLOCKED` Docker runtime)
+- **Commit:** `5bcad8b`
+- **Files:** `frontend/src/services/api.js`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, `frontend/tests/api-url.test.mjs`
+- **Verification:** `npm test` (**33/33 PASS**), `npm run lint` (**0 errors**), `npm run build` (**PASS**). `docker compose up` runtime trên máy hiện tại ghi nhận **BLOCKED** do không có `docker`.
+
+### P1.5 — Email Environment & Transient Retry (`PASS`)
+- **Commit:** `3fc68c2`
+- **Files:** `render.yaml`, `EmailService.java`, `P15EmailConfigurationTest.java`
+- **Verification:** `P15EmailConfigurationTest` — **3/3 PASS**.
+
+### P1.6 — Login Brute Force Protection & Trusted Proxy IP Resolution (`PASS`)
+- **Files:** `ClientIpResolver.java`, `LoginAttemptService.java`, `AuthService.java`, `AuthController.java`, `P16LoginBruteForceProtectionTest.java`
+- **Verification:** `P16LoginBruteForceProtectionTest` — **3/3 PASS**.
