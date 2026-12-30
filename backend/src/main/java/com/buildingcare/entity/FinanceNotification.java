@@ -99,7 +99,8 @@ public class FinanceNotification {
     private int failedCount = 0;
 
     @Version
-    private Long version;
+    @Builder.Default
+    private Long version = 0L;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

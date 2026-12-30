@@ -50,7 +50,8 @@ public class Payment {
     private String activeTxReference;
 
     @Version
-    private Long version;
+    @Builder.Default
+    private Long version = 0L;
 
     @Column(name = "transfer_content", length = 200)
     private String transferContent;
@@ -94,6 +95,9 @@ public class Payment {
         }
         if (this.status == null) {
             this.status = PaymentStatus.PENDING;
+        }
+        if (this.version == null) {
+            this.version = 0L;
         }
         syncActiveTxReference();
     }

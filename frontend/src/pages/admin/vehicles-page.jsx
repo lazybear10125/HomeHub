@@ -27,6 +27,8 @@ export function VehiclesPage({ residentMode = false }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deactivateTarget, setDeactivateTarget] = useState(null);
+  const [aptSearch, setAptSearch] = useState('');
+  const debouncedAptSearch = useDebounce(aptSearch, 300);
 
   const debouncedKeyword = useDebounce(keyword);
 
@@ -67,21 +69,17 @@ export function VehiclesPage({ residentMode = false }) {
           setTotalPages(tp);
           setTotalElements(filtered.length);
         } else {
-          const [vehRes, aptRes] = await Promise.all([
-            vehiclesApi.list({
-              keyword: debouncedKeyword || undefined,
-              vehicleType: typeFilter || undefined,
-              status: statusFilter || undefined,
-              page: targetPage,
-              size: 10,
-            }),
-            buildingApi.apartments({ page: 0, size: 200 }),
-          ]);
+          const vehRes = await vehiclesApi.list({
+            keyword: debouncedKeyword || undefined,
+            vehicleType: typeFilter || undefined,
+            status: statusFilter || undefined,
+            page: targetPage,
+            size: 10,
+          });
           setVehicles(vehRes.content || []);
           setPage(vehRes.page);
           setTotalPages(vehRes.totalPages);
           setTotalElements(vehRes.totalElements);
-          setApartments(aptRes.content || []);
         }
       } catch (err) {
         setError(extractApiError(err));
@@ -96,10 +94,45 @@ export function VehiclesPage({ residentMode = false }) {
     load(0);
   }, [load]);
 
+  useEffect(() => {
+    if (residentMode) return;
+    let active = true;
+    const fetchApartments = async () => {
+      try {
+        const kw = debouncedAptSearch.trim() || undefined;
+        const first = await buildingApi.apartments({ keyword: kw, page: 0, size: 100 });
+        let all = first?.content || [];
+        const totalP = first?.totalPages || 1;
+        if (!kw && totalP > 1) {
+          const rest = await Promise.all(
+            Array.from({ length: totalP - 1 }, (_, idx) =>
+              buildingApi.apartments({ page: idx + 1, size: 100 }),
+            ),
+          );
+          all = all.concat(...rest.map((r) => r?.content || []));
+        }
+        if (active) {
+          setApartments(all);
+        }
+      } catch {
+        // Ignore silent lookup error; main load handles page error state
+      }
+    };
+    fetchApartments();
+    return () => {
+      active = false;
+    };
+  }, [residentMode, debouncedAptSearch]);
+
+  const isApartmentOccupied = (a) =>
+    residentMode || a.status === 'OCCUPIED' || Number(a.activeResidentCount || 0) > 0;
+
   const openCreate = () => {
     setEditing(null);
+    setAptSearch('');
+    const firstOccupied = apartments.find(isApartmentOccupied);
     reset({
-      apartmentId: apartments[0]?.id || '',
+      apartmentId: firstOccupied?.id || '',
       vehicleType: 'MOTORBIKE',
       licensePlate: '',
       brand: '',
@@ -285,6 +318,14 @@ export function VehiclesPage({ residentMode = false }) {
         title={editing ? 'Cập nhật phương tiện' : 'Đăng ký phương tiện'}
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          {!residentMode && !editing && (
+            <Input
+              label="Tìm nhanh căn hộ (mã căn hoặc tầng)"
+              placeholder="VD: A0502, A0101..."
+              value={aptSearch}
+              onChange={(e) => setAptSearch(e.target.value)}
+            />
+          )}
           <Select
             label="Căn hộ"
             error={errors.apartmentId?.message}
@@ -292,11 +333,16 @@ export function VehiclesPage({ residentMode = false }) {
             {...register('apartmentId')}
           >
             <option value="">-- Chọn căn hộ --</option>
-            {apartments.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.apartmentCode}
-              </option>
-            ))}
+            {apartments.map((a) => {
+              const occupied = isApartmentOccupied(a);
+              const statusText = occupied ? 'Đang sử dụng' : 'Trống - chưa có cư dân';
+              return (
+                <option key={a.id} value={a.id} disabled={!occupied}>
+                  {a.apartmentCode}
+                  {a.floorNumber ? ` (Tầng ${a.floorNumber})` : ''} — {statusText}
+                </option>
+              );
+            })}
           </Select>
           <div className="grid grid-cols-2 gap-3">
             <Select

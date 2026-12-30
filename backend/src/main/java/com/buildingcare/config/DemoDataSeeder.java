@@ -940,6 +940,7 @@ public class DemoDataSeeder {
         }
         paymentRepository.save(Payment.builder()
                 .paymentCode(paymentCode)
+                .version(0L)
                 .invoice(invoice)
                 .apartment(invoice.getApartment())
                 .amount(amount)
