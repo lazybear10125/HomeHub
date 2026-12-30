@@ -8,6 +8,7 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
+  MAINTENANCE_RESULT_META,
   PRIORITY_META,
 } from '../../utils/formatters';
 import {
@@ -469,6 +470,13 @@ export function HvacMaintenancePage() {
                 title: 'Kết quả',
                 className: 'whitespace-nowrap',
                 tdClassName: 'whitespace-nowrap',
+                render: (h) => {
+                  const meta = MAINTENANCE_RESULT_META[h.result] || {
+                    label: h.result || '—',
+                    variant: 'neutral',
+                  };
+                  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+                },
               },
               {
                 key: 'cost',

@@ -55,7 +55,7 @@ export function LoginPage() {
       authToast.success(`Đăng nhập thành công! Chào mừng ${user.fullName}`);
       navigate(getHomePathForUser(user), { replace: true });
     } catch (err) {
-      await authAlert.error({
+      authAlert.error({
         title: 'Đăng nhập thất bại',
         text: mapAuthApiError(err, 'Email hoặc mật khẩu không chính xác'),
       });

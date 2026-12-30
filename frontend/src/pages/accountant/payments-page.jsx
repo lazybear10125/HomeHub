@@ -202,7 +202,7 @@ export function PaymentsPage() {
               key: 'paymentCode',
               title: 'Giao dịch',
               render: (p) => (
-                <div className="min-w-0 max-w-[150px]">
+                <div className="min-w-0 max-w-[125px]">
                   <div className="font-semibold text-ocean-text whitespace-nowrap">
                     {p.paymentCode}
                   </div>
@@ -228,7 +228,6 @@ export function PaymentsPage() {
             {
               key: 'paymentMethod',
               title: 'Phương thức',
-              tdClassName: 'whitespace-nowrap',
               render: (p) => (
                 <div>
                   <div>{PAYMENT_METHOD_LABELS[p.paymentMethod] || p.paymentMethod}</div>
@@ -267,8 +266,7 @@ export function PaymentsPage() {
             {
               key: 'paidAt',
               title: 'Thời gian',
-              className: 'whitespace-nowrap',
-              tdClassName: 'whitespace-nowrap text-xs text-ocean-text/75',
+              tdClassName: 'text-xs text-ocean-text/75 max-w-[115px]',
               render: (p) => formatDateTime(p.paidAt),
             },
             {

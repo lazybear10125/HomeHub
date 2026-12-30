@@ -48,7 +48,7 @@ export function Pagination({ page, totalPages, totalElements, onPageChange }) {
         Trang <strong className="text-ocean-text">{page + 1}</strong> / {totalPages} (
         {totalElements} bản ghi)
       </span>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 sm:pr-20">
         <Button
           variant="secondary"
           size="sm"

@@ -58,6 +58,7 @@ export const authAlert = {
       title,
       text,
       confirmButtonText,
+      showCancelButton: false,
       buttonsStyling: false,
       customClass: BASE_POPUP_CLASSES,
     });
@@ -72,6 +73,7 @@ export const authAlert = {
       title,
       text,
       confirmButtonText,
+      showCancelButton: false,
       buttonsStyling: false,
       customClass: BASE_POPUP_CLASSES,
     });

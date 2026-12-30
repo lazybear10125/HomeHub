@@ -28,7 +28,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[10000] flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-[300px] sm:max-w-[320px] lg:left-auto lg:translate-x-0 lg:bottom-4 lg:right-4 lg:max-w-sm lg:w-full pointer-events-none">
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[10000] flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-[300px] sm:max-w-[320px] lg:left-auto lg:translate-x-0 lg:bottom-20 lg:right-5 lg:max-w-sm lg:w-full pointer-events-none">
         {toasts.map((t) => {
           const styles =
             t.type === 'success'
