@@ -9,7 +9,7 @@ import {
   formatDateTime,
   PRIORITY_META,
 } from '../../utils/formatters';
-import { Badge, Button, Card, Select } from '../../components/ui';
+import { Badge, buttonVariants, Card, Select } from '../../components/ui';
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 
 export function ComplaintsListPage({ residentMode = false }) {
@@ -73,15 +73,14 @@ export function ComplaintsListPage({ residentMode = false }) {
         </div>
         {residentMode && (
           <div className="flex flex-wrap gap-2">
-            <Link to="/resident/complaints/ai-assistant">
-              <Button variant="secondary">
-                <Bot className="h-4 w-4" /> Gửi phản ánh bằng AI
-              </Button>
+            <Link
+              to="/resident/complaints/ai-assistant"
+              className={buttonVariants({ variant: 'secondary' })}
+            >
+              <Bot className="h-4 w-4" /> Gửi phản ánh bằng AI
             </Link>
-            <Link to="/resident/complaints/create">
-              <Button>
-                <Plus className="h-4 w-4" /> Gửi phản ánh mới
-              </Button>
+            <Link to="/resident/complaints/create" className={buttonVariants()}>
+              <Plus className="h-4 w-4" /> Gửi phản ánh mới
             </Link>
           </div>
         )}
@@ -194,10 +193,15 @@ export function ComplaintsListPage({ residentMode = false }) {
               className: 'text-right whitespace-nowrap',
               tdClassName: 'text-right whitespace-nowrap',
               render: (c) => (
-                <Link to={`${basePath}/${c.id}`}>
-                  <Button size="sm" variant="secondary" className="!px-2 !gap-1">
-                    <Eye className="h-3.5 w-3.5 shrink-0" /> Xem
-                  </Button>
+                <Link
+                  to={`${basePath}/${c.id}`}
+                  className={buttonVariants({
+                    size: 'sm',
+                    variant: 'secondary',
+                    className: '!px-2 !gap-1',
+                  })}
+                >
+                  <Eye className="h-3.5 w-3.5 shrink-0" /> Xem
                 </Link>
               ),
             },

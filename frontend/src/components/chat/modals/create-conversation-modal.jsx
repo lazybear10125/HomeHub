@@ -47,6 +47,15 @@ export function CreateConversationModal({ open, onClose, onRoomCreated }) {
     };
   }, [open, keyword]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const toggleSelect = (userId) => {
@@ -94,11 +103,17 @@ export function CreateConversationModal({ open, onClose, onRoomCreated }) {
 
   return (
     <div className="fixed inset-0 z-[9400] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-ocean-border/15 overflow-hidden">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Tạo hội thoại mới"
+        className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-ocean-border/15 overflow-hidden"
+      >
         <div className="flex items-center justify-between border-b border-ocean-border/10 px-4 py-3 bg-ocean-surface/60">
           <h3 className="text-sm font-semibold text-ocean-text">Tạo hội thoại mới</h3>
           <button
             type="button"
+            aria-label="Đóng"
             data-hh-modal-close="true"
             onClick={onClose}
             className="rounded-lg p-1 text-ocean-text/60 hover:bg-white hover:text-ocean-text"

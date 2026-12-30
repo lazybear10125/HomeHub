@@ -9,7 +9,15 @@ import {
   formatDateTime,
   PRIORITY_META,
 } from '../../utils/formatters';
-import { Badge, Button, Card, Checkbox, Select, Textarea } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  buttonVariants,
+  Card,
+  Checkbox,
+  Select,
+  Textarea,
+} from '../../components/ui';
 import { DataTable, Pagination } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 
@@ -181,10 +189,11 @@ export function TechnicianTasksPage() {
                         <Undo2 className="h-3.5 w-3.5" /> Trả việc
                       </Button>
                     )}
-                  <Link to={`/technician/tasks/${t.complaintId}`}>
-                    <Button size="sm" variant="secondary">
-                      <Eye className="h-3.5 w-3.5" /> Xử lý
-                    </Button>
+                  <Link
+                    to={`/technician/tasks/${t.complaintId}`}
+                    className={buttonVariants({ size: 'sm', variant: 'secondary' })}
+                  >
+                    <Eye className="h-3.5 w-3.5" /> Xử lý
                   </Link>
                 </div>
               ),

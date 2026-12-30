@@ -45,6 +45,7 @@ import {
 import {
   Badge,
   Button,
+  buttonVariants,
   Card,
   ErrorState,
   LoadingState,
@@ -163,10 +164,8 @@ export function HvacDashboardPage() {
             <RefreshCw className="h-4 w-4" /> Làm mới
           </Button>
           {!isTechnicianOnly && (
-            <Link to="/admin/hvac/ai">
-              <Button>
-                <Bot className="h-4 w-4" /> AI Tối ưu HVAC
-              </Button>
+            <Link to="/admin/hvac/ai" className={buttonVariants()}>
+              <Bot className="h-4 w-4" /> AI Tối ưu HVAC
             </Link>
           )}
         </div>
@@ -415,10 +414,11 @@ export function HvacDashboardPage() {
           title="Lịch sử AI Điều chỉnh & Đề xuất"
           action={
             !isTechnicianOnly && (
-              <Link to={`${basePrefix}/ai`}>
-                <Button size="sm" variant="secondary">
-                  Mở trang AI
-                </Button>
+              <Link
+                to={`${basePrefix}/ai`}
+                className={buttonVariants({ size: 'sm', variant: 'secondary' })}
+              >
+                Mở trang AI
               </Link>
             )
           }

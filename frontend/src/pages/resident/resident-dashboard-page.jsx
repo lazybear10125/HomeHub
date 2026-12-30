@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { dashboardApi, residencyApi } from '../../services/endpoints';
 import { extractApiError, formatCurrency } from '../../utils/formatters';
-import { Button, Card, ErrorState, LoadingState, StatCard } from '../../components/ui';
+import { buttonVariants, Card, ErrorState, LoadingState, StatCard } from '../../components/ui';
 
 export function ResidentDashboardPage() {
   const [data, setData] = useState(null);
@@ -68,23 +68,23 @@ export function ResidentDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="/resident/apartment">
-            <Button variant={hasVerifiedApartments ? 'secondary' : 'primary'}>
-              <Building2 className="h-4 w-4" />
-              {hasVerifiedApartments ? 'Quản lý căn hộ' : 'Khai báo căn hộ'}
-            </Button>
+          <Link
+            to="/resident/apartment"
+            className={buttonVariants({ variant: hasVerifiedApartments ? 'secondary' : 'primary' })}
+          >
+            <Building2 className="h-4 w-4" />
+            {hasVerifiedApartments ? 'Quản lý căn hộ' : 'Khai báo căn hộ'}
           </Link>
           {hasVerifiedApartments && (
             <>
-              <Link to="/resident/complaints/ai-assistant">
-                <Button variant="secondary">
-                  <Bot className="h-4 w-4" /> Chat với HomeHub AI
-                </Button>
+              <Link
+                to="/resident/complaints/ai-assistant"
+                className={buttonVariants({ variant: 'secondary' })}
+              >
+                <Bot className="h-4 w-4" /> Chat với HomeHub AI
               </Link>
-              <Link to="/resident/complaints/create">
-                <Button>
-                  <Plus className="h-4 w-4" /> Gửi phản ánh
-                </Button>
+              <Link to="/resident/complaints/create" className={buttonVariants()}>
+                <Plus className="h-4 w-4" /> Gửi phản ánh
               </Link>
             </>
           )}
@@ -96,8 +96,8 @@ export function ResidentDashboardPage() {
           title="Hoàn tất khai báo quan hệ căn hộ"
           subtitle="Tài khoản của bạn chưa có căn hộ nào được Ban quản lý xác minh. Vui lòng chọn vai trò phù hợp để gửi hồ sơ."
           action={
-            <Link to="/resident/apartment">
-              <Button size="sm">Bắt đầu khai báo</Button>
+            <Link to="/resident/apartment" className={buttonVariants({ size: 'sm' })}>
+              Bắt đầu khai báo
             </Link>
           }
         >

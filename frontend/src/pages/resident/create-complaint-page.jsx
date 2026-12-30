@@ -9,6 +9,7 @@ import { useToast } from '../../contexts/toast-context';
 import { extractApiError } from '../../utils/formatters';
 import {
   Button,
+  buttonVariants,
   Card,
   ErrorState,
   Input,
@@ -92,10 +93,11 @@ export function CreateComplaintPage() {
             </p>
           </div>
         </div>
-        <Link to="/resident/complaints/ai-assistant">
-          <Button variant="secondary" size="sm">
-            <Bot className="h-4 w-4" /> Chat với HomeHub AI
-          </Button>
+        <Link
+          to="/resident/complaints/ai-assistant"
+          className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+        >
+          <Bot className="h-4 w-4" /> Chat với HomeHub AI
         </Link>
       </div>
 

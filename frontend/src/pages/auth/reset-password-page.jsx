@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Lock, ShieldCheck } from 'lucid
 import { resetPasswordSchema } from '../../schemas/forms';
 import { authApi } from '../../services/endpoints';
 import { authAlert, mapAuthApiError } from '../../utils/swal';
-import { Button } from '../../components/ui';
+import { buttonVariants } from '../../components/ui';
 import { AuthLayout } from '../../components/auth/auth-layout';
 import { AuthInput } from '../../components/auth/auth-input';
 import { AuthButton } from '../../components/auth/auth-button';
@@ -97,15 +97,24 @@ export function ResetPasswordPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2.5">
-            <Link to="/forgot-password" className="flex-1">
-              <Button size="md" className="w-full h-11 font-semibold">
-                Gửi yêu cầu mới
-              </Button>
+            <Link
+              to="/forgot-password"
+              className={buttonVariants({
+                size: 'md',
+                className: 'flex-1 w-full h-11 font-semibold',
+              })}
+            >
+              Gửi yêu cầu mới
             </Link>
-            <Link to="/login" className="sm:w-auto">
-              <Button variant="secondary" size="md" className="w-full h-11">
-                Đăng nhập
-              </Button>
+            <Link
+              to="/login"
+              className={buttonVariants({
+                variant: 'secondary',
+                size: 'md',
+                className: 'sm:w-auto w-full h-11',
+              })}
+            >
+              Đăng nhập
             </Link>
           </div>
         </div>

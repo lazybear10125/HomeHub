@@ -30,7 +30,16 @@ import {
   HVAC_OPERATING_STATUS_META,
   HVAC_RECOMMENDATION_STATUS_META,
 } from '../../utils/hvac-helpers';
-import { Badge, Button, Card, ErrorState, Input, LoadingState, Select } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  buttonVariants,
+  Card,
+  ErrorState,
+  Input,
+  LoadingState,
+  Select,
+} from '../../components/ui';
 import { DataTable } from '../../components/data-table';
 import { HvacAnomalyTable } from '../../components/hvac/HvacAnomalyTable';
 
@@ -118,10 +127,8 @@ export function HvacEquipmentDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link to={backPath}>
-            <Button variant="secondary" size="sm">
-              <ArrowLeft className="h-4 w-4" /> Quay lại
-            </Button>
+          <Link to={backPath} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+            <ArrowLeft className="h-4 w-4" /> Quay lại
           </Link>
           <div>
             <div className="flex items-center gap-2">
@@ -137,10 +144,8 @@ export function HvacEquipmentDetailPage() {
           </div>
         </div>
 
-        <Link to={maintPath}>
-          <Button variant="secondary" size="sm">
-            <Wrench className="h-4 w-4" /> Bảo trì & Ghi nhận sửa chữa
-          </Button>
+        <Link to={maintPath} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+          <Wrench className="h-4 w-4" /> Bảo trì & Ghi nhận sửa chữa
         </Link>
       </div>
 

@@ -204,6 +204,7 @@ export function HvacSchedulePage() {
                           size="sm"
                           variant="ghost"
                           className="!px-2"
+                          aria-label="Chỉnh sửa lịch"
                           onClick={() => openEdit(s)}
                         >
                           <Edit2 className="h-3.5 w-3.5" />
@@ -212,6 +213,7 @@ export function HvacSchedulePage() {
                           size="sm"
                           variant="ghost"
                           className="!px-2"
+                          aria-label="Xóa lịch"
                           onClick={() => handleDelete(s)}
                         >
                           <Trash2 className="h-3.5 w-3.5 text-semantic-danger" />

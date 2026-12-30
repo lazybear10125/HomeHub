@@ -56,7 +56,6 @@ export function FloatingChatWidget() {
     handleTogglePin,
     hasMoreByRoom,
     imageInputRef,
-    isAuthenticated,
     isDesktopViewport,
     isMaximized,
     isMinimized,

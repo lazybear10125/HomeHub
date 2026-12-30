@@ -6,7 +6,7 @@ import { ArrowLeft, CheckCircle2, KeyRound, Mail, Send } from 'lucide-react';
 import { forgotPasswordSchema } from '../../schemas/forms';
 import { authApi } from '../../services/endpoints';
 import { authAlert, mapAuthApiError } from '../../utils/swal';
-import { Button } from '../../components/ui';
+import { Button, buttonVariants } from '../../components/ui';
 import { AuthLayout } from '../../components/auth/auth-layout';
 import { AuthInput } from '../../components/auth/auth-input';
 import { AuthButton } from '../../components/auth/auth-button';
@@ -88,10 +88,14 @@ export function ForgotPasswordPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2.5">
-            <Link to="/login" className="flex-1">
-              <Button size="md" className="w-full h-11 font-semibold">
-                Quay lại đăng nhập
-              </Button>
+            <Link
+              to="/login"
+              className={buttonVariants({
+                size: 'md',
+                className: 'flex-1 w-full h-11 font-semibold',
+              })}
+            >
+              Quay lại đăng nhập
             </Link>
             <Button variant="secondary" size="md" onClick={handleTryAnother} className="h-11">
               Thử email khác

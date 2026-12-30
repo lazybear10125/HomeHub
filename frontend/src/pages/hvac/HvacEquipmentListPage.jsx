@@ -10,7 +10,7 @@ import { useDebounce } from '../../hooks/use-debounce';
 import { authAlert, authToast, mapAuthApiError } from '../../utils/swal';
 import { extractApiError } from '../../utils/formatters';
 import { HVAC_EQUIPMENT_TYPE_LABELS, HVAC_OPERATING_STATUS_META } from '../../utils/hvac-helpers';
-import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
+import { Badge, Button, buttonVariants, Card, Input, Select, Textarea } from '../../components/ui';
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 
@@ -322,10 +322,15 @@ export function HvacEquipmentListPage() {
               tdClassName: 'whitespace-nowrap',
               render: (eq) => (
                 <div className="flex items-center gap-1">
-                  <Link to={`${basePath}/${eq.id}`}>
-                    <Button size="sm" variant="secondary" className="!px-2 !gap-1">
-                      <Eye className="h-3.5 w-3.5" /> Chi tiết
-                    </Button>
+                  <Link
+                    to={`${basePath}/${eq.id}`}
+                    className={buttonVariants({
+                      size: 'sm',
+                      variant: 'secondary',
+                      className: '!px-2 !gap-1',
+                    })}
+                  >
+                    <Eye className="h-3.5 w-3.5" /> Chi tiết
                   </Link>
                   {canManage && (
                     <>

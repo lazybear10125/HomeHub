@@ -16,7 +16,7 @@ import {
   validateAiDraft,
   writeAiDraftSession,
 } from '../../utils/ai-complaint-helpers';
-import { Button, Card, ErrorState, LoadingState } from '../../components/ui';
+import { Button, buttonVariants, Card, ErrorState, LoadingState } from '../../components/ui';
 import { ConfirmDialog } from '../../components/modal';
 import { ChatMessageList } from '../../components/ai-complaint/chat-message-list';
 import { ComplaintDraftCard } from '../../components/ai-complaint/complaint-draft-card';
@@ -375,8 +375,8 @@ export function AiComplaintAssistantPage() {
                 </p>
               </div>
             </div>
-            <Link to="/resident/apartment">
-              <Button size="sm">Khai báo căn hộ</Button>
+            <Link to="/resident/apartment" className={buttonVariants({ size: 'sm' })}>
+              Khai báo căn hộ
             </Link>
           </div>
         </Card>

@@ -93,6 +93,15 @@ export function RoomMembersModal({
     };
   }, [open, showAddPanel, searchKeyword, members]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open || !room) return null;
 
   const isOwner = room.myRole === 'OWNER';
@@ -255,7 +264,12 @@ export function RoomMembersModal({
 
   return (
     <div className="fixed inset-0 z-[9400] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-ocean-border/15 overflow-hidden">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={room.name}
+        className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-ocean-border/15 overflow-hidden"
+      >
         <div className="flex items-center justify-between border-b border-ocean-border/10 px-4 py-3 bg-ocean-surface/60">
           <div className="flex min-w-0 items-center gap-2.5">
             {room.avatarUrl ? (
@@ -275,6 +289,7 @@ export function RoomMembersModal({
           </div>
           <button
             type="button"
+            aria-label="Đóng"
             data-hh-modal-close="true"
             onClick={onClose}
             className="rounded-lg p-1 text-ocean-text/60 hover:bg-white hover:text-ocean-text"
@@ -630,6 +645,7 @@ export function RoomMembersModal({
                             disabled={busyId === m.userId}
                             onClick={() => handleRemoveMember(m.userId)}
                             title="Xóa khỏi nhóm"
+                            aria-label="Xóa khỏi nhóm"
                             className="rounded p-1 text-ocean-text/45 hover:bg-red-50 hover:text-red-600"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
