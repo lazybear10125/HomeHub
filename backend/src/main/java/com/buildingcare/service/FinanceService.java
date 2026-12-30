@@ -53,6 +53,8 @@ public class FinanceService {
     private final UtilityTariffService utilityTariffService;
     private final ApplicationEventPublisher eventPublisher;
     private final FinanceMapper financeMapper;
+    private final FinancePaymentService financePaymentService;
+    private final FinanceExportService financeExportService;
 
     // --- Fee Types ---
 
@@ -535,317 +537,57 @@ public class FinanceService {
                                                                   PaymentMethod method,
                                                                   Long apartmentId,
                                                                   Pageable pageable) {
-        String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        Page<Payment> page = paymentRepository.searchPayments(kw, status, method, apartmentId, pageable);
-        return PageResponse.from(page, financeMapper::toPaymentDto);
+        return financePaymentService.searchPayments(keyword, status, method, apartmentId, pageable);
     }
 
     @Transactional
     public FinanceDtos.PaymentResponse createPayment(FinanceDtos.CreatePaymentRequest req) {
-        Invoice invoice = invoiceRepository.findByIdForUpdate(req.getInvoiceId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
-
-        Long userId = SecurityUtils.getCurrentUserId();
-        User actor = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
-
-        boolean isResident = isResidentOnly();
-        if (isResident) {
-            buildingService.requireResidentApartmentAccess(userId, invoice.getApartment().getId());
-            if (req.getPaymentMethod() != PaymentMethod.BANK_TRANSFER) {
-                throw new ForbiddenException("Cư dân chỉ có thể gửi chứng từ thanh toán chuyển khoản");
-            }
-        }
-
-        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
-            throw new BusinessException("Không thể thanh toán cho hóa đơn đã hủy");
-        }
-        if (invoice.getStatus() == InvoiceStatus.PAID || invoice.getRemainingAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException("Hóa đơn đã được thanh toán đầy đủ");
-        }
-
-        boolean allowPartial = Boolean.parseBoolean(settingService.getValue("ALLOW_PARTIAL_PAYMENT", "true"));
-        if (!allowPartial && req.getAmount().compareTo(invoice.getRemainingAmount()) != 0) {
-            throw new BusinessException("Hệ thống yêu cầu thanh toán toàn bộ số tiền còn lại: " + invoice.getRemainingAmount());
-        }
-
-        if (req.getAmount().compareTo(invoice.getRemainingAmount()) > 0) {
-            throw new BusinessException("Số tiền thanh toán không được vượt quá công nợ còn lại của hóa đơn");
-        }
-
-        BigDecimal minPartial = new BigDecimal("1000.00");
-        if (req.getAmount().compareTo(minPartial) < 0
-                && req.getAmount().compareTo(invoice.getRemainingAmount()) != 0) {
-            throw new BusinessException("Số tiền thanh toán tối thiểu là 1.000đ (trừ trường hợp thanh toán hết công nợ còn lại)");
-        }
-
-        BigDecimal pendingSum = paymentRepository.sumPendingAmountByInvoiceId(invoice.getId());
-        if (pendingSum == null) {
-            pendingSum = BigDecimal.ZERO;
-        }
-        if (pendingSum.add(req.getAmount()).compareTo(invoice.getRemainingAmount()) > 0) {
-            throw new BusinessException("Tổng số tiền các giao dịch đang chờ xác nhận ("
-                    + pendingSum.toPlainString() + "đ) cộng giao dịch mới vượt quá công nợ còn lại ("
-                    + invoice.getRemainingAmount().toPlainString() + "đ)");
-        }
-
-        String txRef = (req.getTransactionReference() != null && !req.getTransactionReference().isBlank())
-                ? req.getTransactionReference().trim() : null;
-        if (txRef != null && paymentRepository.existsByTransactionReferenceIgnoreCaseAndStatusNot(txRef, PaymentStatus.REJECTED)) {
-            throw new ConflictException("Mã giao dịch " + txRef + " đã tồn tại trong hệ thống");
-        }
-
-        Payment payment = Payment.builder()
-                .paymentCode("TT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
-                .invoice(invoice)
-                .apartment(invoice.getApartment())
-                .amount(req.getAmount())
-                .paymentMethod(req.getPaymentMethod())
-                .status(PaymentStatus.PENDING)
-                .transactionReference(txRef)
-                .transferContent(req.getTransferContent() != null && !req.getTransferContent().isBlank()
-                        ? req.getTransferContent().trim()
-                        : financeMapper.buildDefaultTransferContent(invoice))
-                .proofImageUrl(req.getProofImageUrl())
-                .note(req.getNote())
-                .recordedBy(actor)
-                .paidAt(LocalDateTime.now())
-                .build();
-        payment = paymentRepository.save(payment);
-
-        // Resident uploads never auto-confirm; only Accountant/Admin cash/verified payments can autoConfirm
-        if (!isResident && req.isAutoConfirm() && SecurityUtils.hasAnyRole(RoleCode.ACCOUNTANT, RoleCode.ADMIN)) {
-            return confirmPayment(payment.getId());
-        }
-
-        if (payment.getStatus() == PaymentStatus.PENDING) {
-            for (User accountant : userRepository.findActiveByRole(RoleCode.ACCOUNTANT)) {
-                notificationService.notifyUser(accountant,
-                        "Chứng từ thanh toán mới: " + invoice.getInvoiceCode(),
-                        "Căn hộ " + invoice.getApartment().getApartmentCode()
-                                + " vừa gửi yêu cầu thanh toán " + payment.getAmount().toPlainString()
-                                + " VNĐ chờ xác nhận.",
-                        NotificationType.PAYMENT, "PAYMENT", payment.getId());
-            }
-        }
-
-        return financeMapper.toPaymentDto(payment);
+        return financePaymentService.createPayment(req);
     }
 
     @Transactional
     public FinanceDtos.PaymentResponse confirmPayment(Long paymentId) {
-        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giao dịch thanh toán"));
-
-        if (payment.getStatus() == PaymentStatus.CONFIRMED) {
-            throw new ConflictException("Giao dịch này đã được xác nhận trước đó");
-        }
-        if (payment.getStatus() == PaymentStatus.REJECTED) {
-            throw new BusinessException("Không thể xác nhận giao dịch đã bị từ chối");
-        }
-
-        Invoice invoice = invoiceRepository.findByIdForUpdate(payment.getInvoice().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
-        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
-            throw new BusinessException("Không thể xác nhận thanh toán cho hóa đơn đã hủy");
-        }
-
-        if (payment.getAmount().compareTo(invoice.getRemainingAmount()) > 0) {
-            throw new BusinessException("Số tiền thanh toán vượt quá số tiền còn phải thanh toán của hóa đơn");
-        }
-
-        User confirmer = userRepository.findById(SecurityUtils.getCurrentUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kế toán xác nhận"));
-
-        payment.setStatus(PaymentStatus.CONFIRMED);
-        payment.setConfirmedBy(confirmer);
-        payment.setConfirmedAt(LocalDateTime.now());
-        payment = paymentRepository.save(payment);
-
-        BigDecimal newPaid = invoice.getPaidAmount().add(payment.getAmount());
-        BigDecimal newRemaining = invoice.getTotalAmount().subtract(newPaid).max(BigDecimal.ZERO);
-        invoice.setPaidAmount(newPaid);
-        invoice.setRemainingAmount(newRemaining);
-        if (newRemaining.compareTo(BigDecimal.ZERO) == 0) {
-            invoice.setStatus(InvoiceStatus.PAID);
-        } else if (invoice.getStatus() == InvoiceStatus.OVERDUE
-                || (invoice.getDueDate() != null && invoice.getDueDate().isBefore(LocalDate.now()))) {
-            invoice.setStatus(InvoiceStatus.OVERDUE);
-        } else {
-            invoice.setStatus(InvoiceStatus.PARTIALLY_PAID);
-        }
-        invoiceRepository.save(invoice);
-
-        notificationService.notifyApartmentResidents(invoice.getApartment().getId(),
-                "Xác nhận thanh toán " + invoice.getInvoiceCode(),
-                "Khoản thanh toán " + payment.getAmount().toPlainString() + " VNĐ đã được kế toán xác nhận.",
-                NotificationType.PAYMENT, "INVOICE", invoice.getId());
-
-        activityLogService.log(confirmer.getId(), confirmer.getUsername(), "CONFIRM_PAYMENT",
-                "PAYMENT", payment.getId(), "Xác nhận thanh toán " + payment.getPaymentCode() + " cho " + invoice.getInvoiceCode());
-        publishSync("INVOICES", invoice.getId());
-        publishSync("PAYMENTS", payment.getId());
-        return financeMapper.toPaymentDto(payment);
+        return financePaymentService.confirmPayment(paymentId);
     }
 
     @Transactional
     public FinanceDtos.PaymentResponse rejectPayment(Long paymentId, FinanceDtos.RejectPaymentRequest req) {
-        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giao dịch thanh toán"));
-        if (payment.getStatus() != PaymentStatus.PENDING) {
-            throw new BusinessException("Chỉ có thể từ chối giao dịch đang chờ xác nhận");
-        }
-        User actor = userRepository.findById(SecurityUtils.getCurrentUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
-
-        payment.setStatus(PaymentStatus.REJECTED);
-        payment.setActiveTxReference(null);
-        payment.setRejectionReason(req.getReason().trim());
-        payment.setConfirmedBy(actor);
-        payment.setConfirmedAt(LocalDateTime.now());
-        payment = paymentRepository.save(payment);
-
-        notificationService.notifyApartmentResidents(payment.getApartment().getId(),
-                "Thanh toán bị từ chối",
-                "Giao dịch " + payment.getPaymentCode() + " bị từ chối. Lý do: " + req.getReason().trim(),
-                NotificationType.PAYMENT, "INVOICE", payment.getInvoice().getId());
-
-        activityLogService.log(actor.getId(), actor.getUsername(), "REJECT_PAYMENT",
-                "PAYMENT", payment.getId(), "Từ chối thanh toán " + payment.getPaymentCode());
-        return financeMapper.toPaymentDto(payment);
+        return financePaymentService.rejectPayment(paymentId, req);
     }
-
-    // --- Payment Accounts ---
 
     @Transactional(readOnly = true)
     public List<FinanceDtos.PaymentAccountDto> getPaymentAccounts() {
-        return paymentAccountRepository.findAllByOrderByActiveDescIdAsc().stream()
-                .map(financeMapper::toAccountDto)
-                .toList();
+        return financePaymentService.getPaymentAccounts();
     }
 
     @Transactional
     public FinanceDtos.PaymentAccountDto savePaymentAccount(Long id, FinanceDtos.PaymentAccountRequest req) {
-        PaymentAccount acc = (id != null)
-                ? paymentAccountRepository.findById(id)
-                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản ngân hàng"))
-                : new PaymentAccount();
-        String bankName = (req.getBankName() != null && !req.getBankName().isBlank())
-                ? req.getBankName().trim()
-                : (acc.getBankName() != null && !acc.getBankName().isBlank() ? acc.getBankName() : "Ngân hàng");
-        String bankCode = (req.getBankCode() != null && !req.getBankCode().isBlank())
-                ? req.getBankCode().trim().toUpperCase()
-                : (acc.getBankCode() != null && !acc.getBankCode().isBlank() ? acc.getBankCode() : "BANK");
-        String accountHolder = (req.getAccountHolder() != null && !req.getAccountHolder().isBlank())
-                ? req.getAccountHolder().trim().toUpperCase()
-                : (acc.getAccountHolder() != null && !acc.getAccountHolder().isBlank() ? acc.getAccountHolder() : "HOMEHUB");
-
-        acc.setBankName(bankName);
-        acc.setBankCode(bankCode);
-        acc.setAccountNumber(req.getAccountNumber().trim());
-        acc.setAccountHolder(accountHolder);
-        String qrUrl = (req.getQrTemplateUrl() == null || req.getQrTemplateUrl().isBlank())
-                ? "/img/QR.jpg"
-                : req.getQrTemplateUrl().trim();
-        acc.setQrTemplateUrl(qrUrl);
-        if (req.getActive() != null) {
-            acc.setActive(req.getActive());
-        }
-        return financeMapper.toAccountDto(paymentAccountRepository.save(acc));
+        return financePaymentService.savePaymentAccount(id, req);
     }
 
     @Transactional(readOnly = true)
     public String exportInvoicesCsv(Integer year, Integer month) {
-        Pageable sorted = PageRequest.of(0, 10000,
-                Sort.by(Sort.Direction.DESC, "billingYear", "billingMonth")
-                        .and(Sort.by(Sort.Direction.ASC, "invoiceCode")));
-        List<Invoice> invoices = invoiceRepository.searchInvoices(null, null, month, year, null, sorted).getContent();
-        StringBuilder sb = new StringBuilder();
-        sb.append("MaHoaDon,CanHo,KyThanhToan,HanThanhToan,TongTien,DaThanhToan,ConNo,TrangThai\n");
-        for (Invoice i : invoices) {
-            sb.append(escapeCsv(i.getInvoiceCode())).append(',')
-                    .append(escapeCsv(i.getApartment().getApartmentCode())).append(',')
-                    .append(i.getBillingMonth()).append('/').append(i.getBillingYear()).append(',')
-                    .append(i.getDueDate()).append(',')
-                    .append(i.getTotalAmount()).append(',')
-                    .append(i.getPaidAmount()).append(',')
-                    .append(i.getRemainingAmount()).append(',')
-                    .append(i.getStatus().name()).append('\n');
-        }
-        return sb.toString();
+        return financeExportService.exportInvoicesCsv(year, month);
     }
 
     @Transactional(readOnly = true)
     public byte[] exportInvoicesXlsx(Integer year, Integer month) {
-        Pageable sorted = PageRequest.of(0, 10000,
-                Sort.by(Sort.Direction.DESC, "billingYear", "billingMonth")
-                        .and(Sort.by(Sort.Direction.ASC, "invoiceCode")));
-        List<Invoice> invoices = invoiceRepository.searchInvoices(null, null, month, year, null, sorted).getContent();
-        List<String> headers = List.of(
-                "Ma hoa don", "Can ho", "Ky", "Han thanh toan", "Tong tien", "Da thu", "Con no", "Trang thai"
-        );
-        List<List<Object>> rows = invoices.stream()
-                .map(i -> List.<Object>of(
-                        i.getInvoiceCode(),
-                        i.getApartment().getApartmentCode(),
-                        i.getBillingMonth() + "/" + i.getBillingYear(),
-                        i.getDueDate() != null ? i.getDueDate().toString() : "",
-                        i.getTotalAmount(),
-                        i.getPaidAmount(),
-                        i.getRemainingAmount(),
-                        i.getStatus().name()
-                ))
-                .toList();
-        return excelExportService.exportSheet("HoaDon", headers, rows);
+        return financeExportService.exportInvoicesXlsx(year, month);
     }
 
     @Transactional(readOnly = true)
     public byte[] exportInvoicePdf(Long invoiceId) {
-        FinanceDtos.InvoiceResponse dto = getInvoiceById(invoiceId);
-        return pdfDocumentService.renderInvoicePdf(dto);
+        return financeExportService.exportInvoicePdf(invoiceId);
     }
 
     @Transactional(readOnly = true)
     public byte[] exportInvoicePng(Long invoiceId) {
-        FinanceDtos.InvoiceResponse dto = getInvoiceById(invoiceId);
-        return pdfDocumentService.renderInvoicePng(dto);
+        return financeExportService.exportInvoicePng(invoiceId);
     }
 
     @Transactional(readOnly = true)
     public byte[] exportPaymentReceiptPdf(Long paymentId) {
-        Payment payment = paymentRepository.findById(paymentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giao dịch thanh toán"));
-        if (isResidentOnly()) {
-            buildingService.requireResidentApartmentAccess(SecurityUtils.getCurrentUserId(), payment.getApartment().getId());
-        }
-        if (payment.getStatus() != PaymentStatus.CONFIRMED) {
-            throw new BusinessException("Chỉ có thể xuất phiếu thu cho giao dịch đã được xác nhận");
-        }
-        String buildingName = settingService.getValue("BUILDING_NAME", "HomeHub BuildingCare");
-        String buildingAddr = settingService.getValue("BUILDING_ADDRESS", "");
-
-        List<String> lines = new ArrayList<>();
-        lines.add("Don vi thu : " + buildingName);
-        if (!buildingAddr.isBlank()) {
-            lines.add("Dia chi    : " + buildingAddr);
-        }
-        lines.add("------------------------------------------------------------------------");
-        lines.add("Ma phieu thu   : " + payment.getPaymentCode());
-        lines.add("Ma hoa don     : " + payment.getInvoice().getInvoiceCode());
-        lines.add("Can ho         : " + payment.getApartment().getApartmentCode());
-        lines.add("So tien da thu : " + payment.getAmount().toPlainString() + " VND");
-        lines.add("Phuong thuc    : " + payment.getPaymentMethod().name());
-        if (payment.getTransactionReference() != null) {
-            lines.add("Ma tham chieu  : " + payment.getTransactionReference());
-        }
-        lines.add("Thoi gian nop  : " + payment.getPaidAt());
-        if (payment.getConfirmedBy() != null) {
-            lines.add("Ke toan xac nhan: " + payment.getConfirmedBy().getFullName() + " (" + payment.getConfirmedAt() + ")");
-        }
-        if (payment.getNote() != null && !payment.getNote().isBlank()) {
-            lines.add("Ghi chu        : " + payment.getNote());
-        }
-        return pdfDocumentService.renderTextDocument("PHIEU THU THANH TOAN - " + payment.getPaymentCode(), lines);
+        return financeExportService.exportPaymentReceiptPdf(paymentId);
     }
 
     // --- Helpers ---
@@ -1187,15 +929,6 @@ public class FinanceService {
         } catch (NumberFormatException ex) {
             return fallback;
         }
-    }
-
-    private String escapeCsv(String v) {
-        if (v == null) return "";
-        String safe = ExcelExportService.neutralizeSpreadsheetFormula(v);
-        if (safe.contains(",") || safe.contains("\"") || safe.contains("\n")) {
-            return "\"" + safe.replace("\"", "\"\"") + "\"";
-        }
-        return safe;
     }
 
     private void publishSync(String moduleName, Long entityId) {
