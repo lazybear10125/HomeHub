@@ -1,0 +1,96 @@
+name: Build Unsigned iOS IPA (ESign)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "ios-*"
+
+jobs:
+  build-ios-unsigned:
+    name: Build HomeHub Unsigned IPA
+    runs-on: macos-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build production web bundle
+        run: npm run build
+
+      - name: Add Capacitor iOS platform & sync
+        run: |
+          if [ ! -d "ios" ]; then
+            npm install --no-save @capacitor/ios@^8.6.3
+            npx cap add ios
+          fi
+          npx cap sync ios
+
+      - name: Configure iOS permissions in Info.plist
+        run: |
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Delete :NSCameraUsageDescription" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'HomeHub cần quyền truy cập camera để chụp ảnh phản ánh sự cố và chỉ số điện nước.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :NSPhotoLibraryUsageDescription" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'HomeHub cần quyền truy cập thư viện ảnh để đính kèm hình ảnh phản ánh và tài liệu.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :NSPhotoLibraryAddUsageDescription" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'HomeHub cần quyền lưu hình ảnh hóa đơn hoặc mã QR về thiết bị.'" "$PLIST"
+
+      - name: Build unsigned iOS Release app
+        run: |
+          cd ios/App
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build/DerivedData \
+              CODE_SIGN_IDENTITY="" \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              clean build
+          else
+            xcodebuild -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build/DerivedData \
+              CODE_SIGN_IDENTITY="" \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              clean build
+          fi
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH=$(find ios/App/build/DerivedData/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Error: .app bundle not found"
+            exit 1
+          fi
+          rm -rf ios_ipa_stage
+          mkdir -p ios_ipa_stage/Payload
+          cp -R "$APP_PATH" ios_ipa_stage/Payload/
+          cd ios_ipa_stage
+          zip -r -y ../HomeHub-unsigned.ipa Payload
+
+      - name: Upload HomeHub-unsigned.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HomeHub-unsigned-ipa
+          path: frontend/HomeHub-unsigned.ipa
+          retention-days: 14
