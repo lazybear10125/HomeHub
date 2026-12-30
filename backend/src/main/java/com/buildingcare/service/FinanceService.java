@@ -52,6 +52,7 @@ public class FinanceService {
     private final ExcelExportService excelExportService;
     private final UtilityTariffService utilityTariffService;
     private final ApplicationEventPublisher eventPublisher;
+    private final FinanceMapper financeMapper;
 
     // --- Fee Types ---
 
@@ -60,7 +61,7 @@ public class FinanceService {
         List<FeeType> list = onlyActive
                 ? feeTypeRepository.findByActiveTrueOrderByNameAsc()
                 : feeTypeRepository.findAllByOrderByActiveDescNameAsc();
-        return list.stream().map(this::toFeeDto).toList();
+        return list.stream().map(financeMapper::toFeeDto).toList();
     }
 
     @Transactional
@@ -79,7 +80,7 @@ public class FinanceService {
                 .active(req.getActive() == null || req.getActive())
                 .description(req.getDescription())
                 .build();
-        return toFeeDto(feeTypeRepository.save(fee));
+        return financeMapper.toFeeDto(feeTypeRepository.save(fee));
     }
 
     @Transactional
@@ -100,7 +101,7 @@ public class FinanceService {
             fee.setActive(req.getActive());
         }
         fee.setDescription(req.getDescription());
-        return toFeeDto(feeTypeRepository.save(fee));
+        return financeMapper.toFeeDto(feeTypeRepository.save(fee));
     }
 
     // --- Invoices ---
@@ -114,7 +115,7 @@ public class FinanceService {
                                                                   Pageable pageable) {
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
         Page<Invoice> page = invoiceRepository.searchInvoices(kw, apartmentId, billingMonth, billingYear, status, pageable);
-        return PageResponse.from(page, i -> toInvoiceDto(i, false));
+        return PageResponse.from(page, i -> financeMapper.toInvoiceDto(i, false));
     }
 
     @Transactional(readOnly = true)
@@ -124,7 +125,7 @@ public class FinanceService {
             return List.of();
         }
         return invoiceRepository.findByApartmentIds(aptIds).stream()
-                .map(i -> toInvoiceDto(i, true))
+                .map(i -> financeMapper.toInvoiceDto(i, true))
                 .toList();
     }
 
@@ -135,7 +136,7 @@ public class FinanceService {
         if (isResidentOnly()) {
             buildingService.requireResidentApartmentAccess(SecurityUtils.getCurrentUserId(), invoice.getApartment().getId());
         }
-        return toInvoiceDto(invoice, true);
+        return financeMapper.toInvoiceDto(invoice, true);
     }
 
     @Transactional
@@ -197,7 +198,7 @@ public class FinanceService {
         activityLogService.log(creator.getId(), creator.getUsername(), "CREATE_INVOICE",
                 "INVOICE", invoice.getId(), "Lập hóa đơn " + invoice.getInvoiceCode());
         publishSync("INVOICES", invoice.getId());
-        return toInvoiceDto(invoice, true);
+        return financeMapper.toInvoiceDto(invoice, true);
     }
 
     @Transactional
@@ -244,7 +245,7 @@ public class FinanceService {
                         + " (trước: " + beforeTotal.toPlainString()
                         + "đ, sau: " + invoice.getTotalAmount().toPlainString() + "đ)");
         publishSync("INVOICES", invoice.getId());
-        return toInvoiceDto(invoice, true);
+        return financeMapper.toInvoiceDto(invoice, true);
     }
 
     @Transactional
@@ -280,7 +281,7 @@ public class FinanceService {
                 "Hóa đơn " + invoice.getInvoiceCode() + " đã được Ban quản lý hủy. Lý do: " + reason,
                 NotificationType.INVOICE, "INVOICE", invoice.getId());
         publishSync("INVOICES", invoice.getId());
-        return toInvoiceDto(invoice, true);
+        return financeMapper.toInvoiceDto(invoice, true);
     }
 
     @Transactional
@@ -536,7 +537,7 @@ public class FinanceService {
                                                                   Pageable pageable) {
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
         Page<Payment> page = paymentRepository.searchPayments(kw, status, method, apartmentId, pageable);
-        return PageResponse.from(page, this::toPaymentDto);
+        return PageResponse.from(page, financeMapper::toPaymentDto);
     }
 
     @Transactional
@@ -604,7 +605,7 @@ public class FinanceService {
                 .transactionReference(txRef)
                 .transferContent(req.getTransferContent() != null && !req.getTransferContent().isBlank()
                         ? req.getTransferContent().trim()
-                        : buildDefaultTransferContent(invoice))
+                        : financeMapper.buildDefaultTransferContent(invoice))
                 .proofImageUrl(req.getProofImageUrl())
                 .note(req.getNote())
                 .recordedBy(actor)
@@ -628,7 +629,7 @@ public class FinanceService {
             }
         }
 
-        return toPaymentDto(payment);
+        return financeMapper.toPaymentDto(payment);
     }
 
     @Transactional
@@ -684,7 +685,7 @@ public class FinanceService {
                 "PAYMENT", payment.getId(), "Xác nhận thanh toán " + payment.getPaymentCode() + " cho " + invoice.getInvoiceCode());
         publishSync("INVOICES", invoice.getId());
         publishSync("PAYMENTS", payment.getId());
-        return toPaymentDto(payment);
+        return financeMapper.toPaymentDto(payment);
     }
 
     @Transactional
@@ -711,7 +712,7 @@ public class FinanceService {
 
         activityLogService.log(actor.getId(), actor.getUsername(), "REJECT_PAYMENT",
                 "PAYMENT", payment.getId(), "Từ chối thanh toán " + payment.getPaymentCode());
-        return toPaymentDto(payment);
+        return financeMapper.toPaymentDto(payment);
     }
 
     // --- Payment Accounts ---
@@ -719,7 +720,7 @@ public class FinanceService {
     @Transactional(readOnly = true)
     public List<FinanceDtos.PaymentAccountDto> getPaymentAccounts() {
         return paymentAccountRepository.findAllByOrderByActiveDescIdAsc().stream()
-                .map(this::toAccountDto)
+                .map(financeMapper::toAccountDto)
                 .toList();
     }
 
@@ -750,7 +751,7 @@ public class FinanceService {
         if (req.getActive() != null) {
             acc.setActive(req.getActive());
         }
-        return toAccountDto(paymentAccountRepository.save(acc));
+        return financeMapper.toAccountDto(paymentAccountRepository.save(acc));
     }
 
     @Transactional(readOnly = true)
@@ -1175,10 +1176,6 @@ public class FinanceService {
         return base + "-R" + seq;
     }
 
-    private String buildDefaultTransferContent(Invoice invoice) {
-        return "BC " + invoice.getInvoiceCode();
-    }
-
     private boolean isResidentOnly() {
         return SecurityUtils.hasRole(RoleCode.RESIDENT)
                 && !SecurityUtils.hasAnyRole(RoleCode.ADMIN, RoleCode.MANAGER, RoleCode.ACCOUNTANT);
@@ -1201,20 +1198,6 @@ public class FinanceService {
         return safe;
     }
 
-    private FinanceDtos.FeeTypeResponse toFeeDto(FeeType f) {
-        return FinanceDtos.FeeTypeResponse.builder()
-                .id(f.getId())
-                .code(f.getCode())
-                .name(f.getName())
-                .unit(f.getUnit())
-                .calculationMethod(f.getCalculationMethod())
-                .defaultUnitPrice(f.getDefaultUnitPrice())
-                .category(f.getCategory())
-                .active(f.isActive())
-                .description(f.getDescription())
-                .build();
-    }
-
     private void publishSync(String moduleName, Long entityId) {
         try {
             eventPublisher.publishEvent(new SyncChangeEvent(moduleName, entityId, "UPSERT"));
@@ -1222,123 +1205,4 @@ public class FinanceService {
         }
     }
 
-    private FinanceDtos.InvoiceResponse toInvoiceDto(Invoice i, boolean includeDetails) {
-        Apartment apt = i.getApartment();
-        FinanceDtos.InvoiceResponse.InvoiceResponseBuilder builder = FinanceDtos.InvoiceResponse.builder()
-                .id(i.getId())
-                .invoiceCode(i.getInvoiceCode())
-                .apartmentId(apt.getId())
-                .apartmentCode(apt.getApartmentCode())
-                .apartmentNumber(apt.getApartmentNumber())
-                .floorNumber(apt.getFloorNumber())
-                .floorName(apt.getFloor() != null ? apt.getFloor().getName() : "Tầng " + apt.getFloorNumber())
-                .billingMonth(i.getBillingMonth())
-                .billingYear(i.getBillingYear())
-                .dueDate(i.getDueDate())
-                .totalAmount(i.getTotalAmount())
-                .paidAmount(i.getPaidAmount())
-                .remainingAmount(i.getRemainingAmount())
-                .status(i.getStatus())
-                .note(i.getNote())
-                .transferContent(buildDefaultTransferContent(i))
-                .createdByName(i.getCreatedBy().getFullName())
-                .createdAt(i.getCreatedAt())
-                .updatedAt(i.getUpdatedAt());
-
-        if (includeDetails) {
-            String buildingName = settingService.getValue("BUILDING_NAME",
-                    apt.getBuilding() != null ? apt.getBuilding().getName() : "HomeHub BuildingCare");
-            String buildingAddress = settingService.getValue("BUILDING_ADDRESS",
-                    apt.getBuilding() != null ? apt.getBuilding().getAddress() : "");
-            String buildingPhone = settingService.getValue("BUILDING_PHONE", "");
-            String buildingLogo = settingService.getValue("BUILDING_LOGO_URL", "/logo-homehub.svg");
-            builder.buildingName(buildingName)
-                    .buildingAddress(buildingAddress)
-                    .buildingPhone(buildingPhone)
-                    .buildingLogoUrl(buildingLogo);
-
-            Resident payer = null;
-            List<ApartmentResident> activeRes = apartmentResidentRepository.findActiveWithUserByApartmentId(apt.getId());
-            if (!activeRes.isEmpty()) {
-                payer = activeRes.stream()
-                        .filter(ApartmentResident::isPrimaryResident)
-                        .findFirst()
-                        .orElse(activeRes.get(0))
-                        .getResident();
-            } else {
-                List<ApartmentResident> allActiveRes = apartmentResidentRepository.findByApartmentIdAndActiveTrue(apt.getId());
-                if (!allActiveRes.isEmpty()) {
-                    payer = allActiveRes.get(0).getResident();
-                } else {
-                    List<ApartmentOwner> owners = apartmentOwnerRepository.findByApartmentIdAndActiveTrue(apt.getId());
-                    if (!owners.isEmpty()) {
-                        payer = owners.get(0).getResident();
-                    }
-                }
-            }
-            if (payer != null) {
-                builder.payerName(payer.getFullName()).payerPhone(payer.getPhone());
-            }
-
-            builder.items(i.getItems().stream()
-                    .map(it -> FinanceDtos.InvoiceItemDto.builder()
-                            .id(it.getId())
-                            .feeTypeId(it.getFeeType().getId())
-                            .feeName(it.getFeeNameSnapshot())
-                            .unit(it.getUnitSnapshot())
-                            .calculationMethod(it.getCalculationMethodSnapshot())
-                            .quantity(it.getQuantity())
-                            .unitPrice(it.getUnitPriceSnapshot())
-                            .amount(it.getAmount())
-                            .note(it.getNote())
-                            .build())
-                    .toList());
-            builder.payments(paymentRepository.findByInvoiceIdOrderByCreatedAtDesc(i.getId()).stream()
-                    .map(this::toPaymentDto)
-                    .toList());
-            builder.paymentAccount(paymentAccountRepository.findFirstByActiveTrueOrderByIdAsc()
-                    .map(this::toAccountDto)
-                    .orElse(null));
-        }
-
-        return builder.build();
-    }
-
-    private FinanceDtos.PaymentResponse toPaymentDto(Payment p) {
-        return FinanceDtos.PaymentResponse.builder()
-                .id(p.getId())
-                .paymentCode(p.getPaymentCode())
-                .invoiceId(p.getInvoice().getId())
-                .invoiceCode(p.getInvoice().getInvoiceCode())
-                .apartmentId(p.getApartment().getId())
-                .apartmentCode(p.getApartment().getApartmentCode())
-                .amount(p.getAmount())
-                .paymentMethod(p.getPaymentMethod())
-                .status(p.getStatus())
-                .transactionReference(p.getTransactionReference())
-                .transferContent(p.getTransferContent())
-                .proofImageUrl(p.getProofImageUrl())
-                .note(p.getNote())
-                .rejectionReason(p.getRejectionReason())
-                .recordedByName(p.getRecordedBy().getFullName())
-                .confirmedByName(p.getConfirmedBy() != null ? p.getConfirmedBy().getFullName() : null)
-                .paidAt(p.getPaidAt())
-                .confirmedAt(p.getConfirmedAt())
-                .createdAt(p.getCreatedAt())
-                .build();
-    }
-
-    private FinanceDtos.PaymentAccountDto toAccountDto(PaymentAccount a) {
-        return FinanceDtos.PaymentAccountDto.builder()
-                .id(a.getId())
-                .bankName(a.getBankName())
-                .bankCode(a.getBankCode())
-                .accountNumber(a.getAccountNumber())
-                .accountHolder(a.getAccountHolder())
-                .qrTemplateUrl((a.getQrTemplateUrl() == null || a.getQrTemplateUrl().isBlank())
-                        ? "/img/QR.jpg"
-                        : a.getQrTemplateUrl())
-                .active(a.isActive())
-                .build();
-    }
 }
