@@ -6,9 +6,9 @@ import {
   formatDateTime,
   INVOICE_STATUS_META,
   resolveMediaUrl,
-} from '../utils/formatters';
-import { isNativePlatform } from '../platform';
-import { Button, Badge } from './ui';
+} from '../../utils/formatters';
+import { isNativePlatform } from '../../platform';
+import { Button, Badge } from '../ui';
 
 export function InvoicePrintPreview({
   invoice,

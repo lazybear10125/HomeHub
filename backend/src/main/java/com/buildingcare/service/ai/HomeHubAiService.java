@@ -653,7 +653,7 @@ public class HomeHubAiService {
 
     private ParsedComplaintAnalysis parseComplaintAnalysisJson(String rawJson) {
         try {
-            return objectMapper.readValue(stripCodeFence(rawJson), ParsedComplaintAnalysis.class);
+            return objectMapper.readValue(com.buildingcare.common.TextNormalizeUtils.stripJsonCodeFence(rawJson), ParsedComplaintAnalysis.class);
         } catch (Exception ex) {
             log.warn("Invalid Gemini complaint analysis JSON: {}", ex.getMessage());
             throw new ServiceUnavailableException("Gemini trả về định dạng phân tích chưa hợp lệ. Vui lòng thử lại.");
@@ -662,27 +662,11 @@ public class HomeHubAiService {
 
     private ParsedAssistantAnswer parseAssistantAnswerJson(String rawJson) {
         try {
-            return objectMapper.readValue(stripCodeFence(rawJson), ParsedAssistantAnswer.class);
+            return objectMapper.readValue(com.buildingcare.common.TextNormalizeUtils.stripJsonCodeFence(rawJson), ParsedAssistantAnswer.class);
         } catch (Exception ex) {
             log.warn("Invalid Gemini assistant Q&A JSON: {}", ex.getMessage());
             throw new ServiceUnavailableException("Gemini trả về định dạng trả lời chưa hợp lệ. Vui lòng thử lại.");
         }
-    }
-
-    private String stripCodeFence(String raw) {
-        if (raw == null) return "{}";
-        String cleaned = raw.trim();
-        if (cleaned.startsWith("```")) {
-            cleaned = cleaned.replaceAll("^```(?:json)?\\s*", "").replaceAll("\\s*```$", "").trim();
-        }
-        if (!cleaned.startsWith("{")) {
-            int firstBrace = cleaned.indexOf('{');
-            int lastBrace = cleaned.lastIndexOf('}');
-            if (firstBrace >= 0 && lastBrace > firstBrace) {
-                cleaned = cleaned.substring(firstBrace, lastBrace + 1).trim();
-            }
-        }
-        return cleaned;
     }
 
     private ComplaintPriority parsePriority(String value, ComplaintPriority fallback) {

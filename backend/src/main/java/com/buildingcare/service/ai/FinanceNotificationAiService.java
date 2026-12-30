@@ -225,7 +225,7 @@ public class FinanceNotificationAiService {
         if (rawJson == null || rawJson.isBlank()) {
             throw new IllegalArgumentException("AI trả về phản hồi rỗng");
         }
-        String cleaned = stripCodeFence(rawJson.trim());
+        String cleaned = com.buildingcare.common.TextNormalizeUtils.stripCodeFence(rawJson.trim());
         try {
             JsonNode root = objectMapper.readTree(cleaned);
             String title = requireNonBlankText(root, "title", 200);
@@ -248,19 +248,6 @@ public class FinanceNotificationAiService {
         } catch (Exception ex) {
             throw new IllegalArgumentException("AI trả về JSON không hợp lệ: " + ex.getMessage(), ex);
         }
-    }
-
-    private String stripCodeFence(String text) {
-        if (text.startsWith("```")) {
-            int firstNewline = text.indexOf('\n');
-            if (firstNewline > 0) {
-                text = text.substring(firstNewline + 1);
-            }
-            if (text.endsWith("```")) {
-                text = text.substring(0, text.length() - 3);
-            }
-        }
-        return text.trim();
     }
 
     private String requireNonBlankText(JsonNode root, String field, int maxLen) {

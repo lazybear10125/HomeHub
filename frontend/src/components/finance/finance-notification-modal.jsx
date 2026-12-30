@@ -9,17 +9,17 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react';
-import { financeApi } from '../services/endpoints';
-import { useToast } from '../contexts/toast-context';
+import { financeApi } from '../../services/endpoints';
+import { useToast } from '../../contexts/toast-context';
 import {
   extractApiError,
   formatCurrency,
   formatDate,
   formatDateTime,
   INVOICE_STATUS_META,
-} from '../utils/formatters';
-import { Badge, Button, Input, Select, Textarea } from './ui';
-import { Modal } from './modal';
+} from '../../utils/formatters';
+import { Badge, Button, Input, Select, Textarea } from '../ui';
+import { Modal } from '../modal';
 
 const BATCH_STATUS_META = {
   DRAFT: { label: 'Bản nháp', variant: 'neutral' },

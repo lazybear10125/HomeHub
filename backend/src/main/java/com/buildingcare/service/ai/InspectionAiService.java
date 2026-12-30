@@ -246,7 +246,7 @@ public class InspectionAiService {
     }
 
     private List<GeneratedChecklistItem> parseChecklistJson(String raw) throws Exception {
-        JsonNode root = objectMapper.readTree(stripCodeFence(raw));
+        JsonNode root = objectMapper.readTree(com.buildingcare.common.TextNormalizeUtils.stripCodeFence(raw));
         JsonNode itemsNode = root.get("items");
         if (itemsNode == null || !itemsNode.isArray()) {
             throw new IllegalArgumentException("AI không trả về mảng items hợp lệ");
@@ -279,7 +279,7 @@ public class InspectionAiService {
             List<String> actualMissingEvidence,
             String modelName) throws Exception {
 
-        JsonNode root = objectMapper.readTree(stripCodeFence(rawJson));
+        JsonNode root = objectMapper.readTree(com.buildingcare.common.TextNormalizeUtils.stripCodeFence(rawJson));
         String overallAssessment = root.path("overallAssessment").asText("").trim();
         String summary = root.path("summary").asText("").trim();
         if (overallAssessment.isBlank() || summary.isBlank()) {
@@ -521,18 +521,7 @@ public class InspectionAiService {
         return list;
     }
 
-    private String stripCodeFence(String text) {
-        String t = text.trim();
-        if (t.startsWith("```")) {
-            int idx = t.indexOf('\n');
-            if (idx > 0) t = t.substring(idx + 1);
-            if (t.endsWith("```")) t = t.substring(0, t.length() - 3);
-        }
-        return t.trim();
-    }
-
     private String truncate(String s, int max) {
-        if (s == null) return null;
-        return s.length() > max ? s.substring(0, max) : s;
+        return com.buildingcare.common.TextNormalizeUtils.truncate(s, max);
     }
 }

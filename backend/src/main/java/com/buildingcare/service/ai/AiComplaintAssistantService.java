@@ -373,7 +373,7 @@ public class AiComplaintAssistantService {
 
     private ParsedAiOutput parseAndValidateOutput(String rawJson) {
         try {
-            String cleaned = stripMarkdownFence(rawJson);
+            String cleaned = com.buildingcare.common.TextNormalizeUtils.stripJsonCodeFence(rawJson);
             ParsedAiOutput parsed = objectMapper.readValue(cleaned, ParsedAiOutput.class);
             if (parsed == null || parsed.assistantMessage() == null || parsed.assistantMessage().isBlank()) {
                 throw new ServiceUnavailableException(
@@ -578,31 +578,6 @@ public class AiComplaintAssistantService {
     private static boolean containsIgnoreCase(List<String> items, String token) {
         String needle = token.toLowerCase(Locale.ROOT);
         return items.stream().anyMatch(s -> s.toLowerCase(Locale.ROOT).contains(needle));
-    }
-
-    private static String stripMarkdownFence(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        String trimmed = raw.trim();
-        if (trimmed.startsWith("```")) {
-            int firstNewline = trimmed.indexOf('\n');
-            if (firstNewline > 0) {
-                trimmed = trimmed.substring(firstNewline + 1);
-            }
-            if (trimmed.endsWith("```")) {
-                trimmed = trimmed.substring(0, trimmed.length() - 3);
-            }
-            trimmed = trimmed.trim();
-        }
-        if (!trimmed.startsWith("{")) {
-            int firstBrace = trimmed.indexOf('{');
-            int lastBrace = trimmed.lastIndexOf('}');
-            if (firstBrace >= 0 && lastBrace > firstBrace) {
-                trimmed = trimmed.substring(firstBrace, lastBrace + 1).trim();
-            }
-        }
-        return trimmed;
     }
 
     private static String sanitizeText(String value, int maxLength) {

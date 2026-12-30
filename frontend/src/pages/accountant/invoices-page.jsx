@@ -32,8 +32,8 @@ import { Badge, Button, Card, Input, Select, Textarea } from '../../components/u
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 import { FileUpload } from '../../components/file-upload';
-import { InvoicePrintPreview } from '../../components/invoice-print-preview';
-import { FinanceNotificationModal } from '../../components/finance-notification-modal';
+import { InvoicePrintPreview } from '../../components/finance/invoice-print-preview';
+import { FinanceNotificationModal } from '../../components/finance/finance-notification-modal';
 
 export function InvoicesPage({ residentMode = false }) {
   const toast = useToast();
