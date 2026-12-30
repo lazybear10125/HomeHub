@@ -2,6 +2,11 @@ name: Build Unsigned iOS IPA (ESign)
 
 on:
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Backend API URL (vd: http://10.10.1.219:8080/api hoặc https://...)"
+        required: false
+        default: "https://buildingcare-backend.onrender.com/api"
   push:
     tags:
       - "ios-*"
@@ -30,6 +35,8 @@ jobs:
         run: npm ci
 
       - name: Build production web bundle
+        env:
+          VITE_API_BASE_URL: ${{ inputs.api_base_url || 'https://buildingcare-backend.onrender.com/api' }}
         run: npm run build
 
       - name: Add Capacitor iOS platform & sync
@@ -49,6 +56,9 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'HomeHub cần quyền truy cập thư viện ảnh để đính kèm hình ảnh phản ánh và tài liệu.'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Delete :NSPhotoLibraryAddUsageDescription" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'HomeHub cần quyền lưu hình ảnh hóa đơn hoặc mã QR về thiết bị.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST"
 
       - name: Build unsigned iOS Release app
         run: |
