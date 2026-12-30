@@ -1,21 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import { dashboardApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { useDebounce } from '../../hooks/use-debounce';
 import { fileAdapter } from '../../platform';
-import { extractApiError, formatCurrency } from '../../utils/formatters';
-import { Badge, Button, Card, ErrorState, Input, LoadingState, Select, StatCard } from '../../components/ui';
+import { FEE_CATEGORY_LABELS, extractApiError, formatCurrency } from '../../utils/formatters';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Input,
+  LoadingState,
+  Select,
+  StatCard,
+} from '../../components/ui';
 import { DataTable, paginateItems, Pagination, SearchFilterBar } from '../../components/data-table';
-
-const CATEGORY_LABELS = {
-  MANAGEMENT: 'Phí quản lý',
-  MOTORBIKE_PARKING: 'Gửi xe máy',
-  CAR_PARKING: 'Gửi ô tô',
-  ELECTRICITY: 'Tiền điện',
-  WATER: 'Tiền nước',
-  OTHER: 'Dịch vụ / Khác',
-};
 
 export function ReportsPage() {
   const toast = useToast();
@@ -31,12 +31,15 @@ export function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const buildParams = (targetYear = year) => ({
-    year: targetYear ? Number(targetYear) : undefined,
-    month: month ? Number(month) : undefined,
-  });
+  const buildParams = useCallback(
+    (targetYear = year) => ({
+      year: targetYear ? Number(targetYear) : undefined,
+      month: month ? Number(month) : undefined,
+    }),
+    [year, month],
+  );
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -46,14 +49,14 @@ export function ReportsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [buildParams, debouncedYear]);
 
   useEffect(() => {
     setPeriodPage(0);
     setCategoryPage(0);
     setDebtPage(0);
     load();
-  }, [debouncedYear, month]);
+  }, [load]);
 
   const triggerDownload = async (blob, filename, contentType) => {
     const result = await fileAdapter.downloadBlobFile({
@@ -72,7 +75,7 @@ export function ReportsPage() {
       toast.success(
         res?.mode === 'native' && res?.savedToDocuments
           ? `Đã lưu CSV vào ${res.savedLocation}`
-          : 'Đã xuất báo cáo CSV'
+          : 'Đã xuất báo cáo CSV',
       );
     } catch (err) {
       toast.error(extractApiError(err));
@@ -85,12 +88,12 @@ export function ReportsPage() {
       const res = await triggerDownload(
         blob,
         'bao-cao-hoa-don.xlsx',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       );
       toast.success(
         res?.mode === 'native' && res?.savedToDocuments
           ? `Đã lưu Excel vào ${res.savedLocation}`
-          : 'Đã xuất báo cáo Excel (.xlsx)'
+          : 'Đã xuất báo cáo Excel (.xlsx)',
       );
     } catch (err) {
       toast.error(extractApiError(err));
@@ -106,7 +109,12 @@ export function ReportsPage() {
 
   const normalizedDebtKw = debtKeyword.trim().toLowerCase();
   const filteredDebts = (data.apartmentDebts || []).filter((d) => {
-    if (normalizedDebtKw && !String(d.apartmentCode || '').toLowerCase().includes(normalizedDebtKw)) {
+    if (
+      normalizedDebtKw &&
+      !String(d.apartmentCode || '')
+        .toLowerCase()
+        .includes(normalizedDebtKw)
+    ) {
       return false;
     }
     if (debtFilter === 'DEBT' && Number(d.remainingDebt) <= 0) return false;
@@ -128,7 +136,9 @@ export function ReportsPage() {
           <Select value={month} onChange={(e) => setMonth(e.target.value)} className="w-36">
             <option value="">Tất cả tháng</option>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-              <option key={m} value={m}>Tháng {m}</option>
+              <option key={m} value={m}>
+                Tháng {m}
+              </option>
             ))}
           </Select>
           <div className="w-44">
@@ -164,9 +174,27 @@ export function ReportsPage() {
             rowKey="period"
             data={pagedPeriods.items}
             columns={[
-              { key: 'period', title: 'Kỳ', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (r) => <strong>{r.period}</strong> },
-              { key: 'billedAmount', title: 'Cần thu', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (r) => formatCurrency(r.billedAmount) },
-              { key: 'collectedAmount', title: 'Đã thu', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (r) => formatCurrency(r.collectedAmount) },
+              {
+                key: 'period',
+                title: 'Kỳ',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap text-xs',
+                render: (r) => <strong>{r.period}</strong>,
+              },
+              {
+                key: 'billedAmount',
+                title: 'Cần thu',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap text-xs',
+                render: (r) => formatCurrency(r.billedAmount),
+              },
+              {
+                key: 'collectedAmount',
+                title: 'Đã thu',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap text-xs',
+                render: (r) => formatCurrency(r.collectedAmount),
+              },
               {
                 key: 'debt',
                 title: 'Còn lại',
@@ -190,9 +218,24 @@ export function ReportsPage() {
             rowKey="category"
             data={pagedCategories.items}
             columns={[
-              { key: 'category', title: 'Nhóm phí', render: (f) => <strong>{CATEGORY_LABELS[f.category] || f.category}</strong> },
-              { key: 'itemCount', title: 'Số dòng', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap' },
-              { key: 'billedAmount', title: 'Tổng phát sinh', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (f) => formatCurrency(f.billedAmount) },
+              {
+                key: 'category',
+                title: 'Nhóm phí',
+                render: (f) => <strong>{FEE_CATEGORY_LABELS[f.category] || f.category}</strong>,
+              },
+              {
+                key: 'itemCount',
+                title: 'Số dòng',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap',
+              },
+              {
+                key: 'billedAmount',
+                title: 'Tổng phát sinh',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap',
+                render: (f) => formatCurrency(f.billedAmount),
+              },
             ]}
           />
           <Pagination
@@ -232,16 +275,40 @@ export function ReportsPage() {
           data={pagedDebts.items}
           emptyTitle="Không có căn hộ phù hợp"
           columns={[
-            { key: 'apartmentCode', title: 'Căn hộ', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (d) => <strong>{d.apartmentCode}</strong> },
-            { key: 'totalBilled', title: 'Tổng phát sinh', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (d) => formatCurrency(d.totalBilled) },
-            { key: 'totalPaid', title: 'Đã thanh toán', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (d) => formatCurrency(d.totalPaid) },
+            {
+              key: 'apartmentCode',
+              title: 'Căn hộ',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (d) => <strong>{d.apartmentCode}</strong>,
+            },
+            {
+              key: 'totalBilled',
+              title: 'Tổng phát sinh',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (d) => formatCurrency(d.totalBilled),
+            },
+            {
+              key: 'totalPaid',
+              title: 'Đã thanh toán',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+              render: (d) => formatCurrency(d.totalPaid),
+            },
             {
               key: 'remainingDebt',
               title: 'Còn nợ',
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
               render: (d) => (
-                <span className={Number(d.remainingDebt) > 0 ? 'text-semantic-danger font-semibold' : 'text-semantic-success'}>
+                <span
+                  className={
+                    Number(d.remainingDebt) > 0
+                      ? 'text-semantic-danger font-semibold'
+                      : 'text-semantic-success'
+                  }
+                >
                   {formatCurrency(d.remainingDebt)}
                 </span>
               ),
@@ -252,7 +319,11 @@ export function ReportsPage() {
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
               render: (d) =>
-                d.overdueCount > 0 ? <Badge variant="danger">{d.overdueCount} HĐ</Badge> : <Badge variant="success">Không</Badge>,
+                d.overdueCount > 0 ? (
+                  <Badge variant="danger">{d.overdueCount} HĐ</Badge>
+                ) : (
+                  <Badge variant="success">Không</Badge>
+                ),
             },
           ]}
         />

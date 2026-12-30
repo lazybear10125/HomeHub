@@ -62,7 +62,9 @@ export function isWeb() {
 
 export function getAppEnvironment(envOverride) {
   const env = envOverride || import.meta?.env || {};
-  const explicit = String(env.VITE_APP_ENV || '').trim().toLowerCase();
+  const explicit = String(env.VITE_APP_ENV || '')
+    .trim()
+    .toLowerCase();
   if (explicit === 'production' || explicit === 'development') {
     return explicit;
   }

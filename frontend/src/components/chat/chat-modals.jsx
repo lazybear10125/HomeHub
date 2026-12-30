@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Ban,
   Camera,
@@ -93,7 +93,7 @@ export function CreateConversationModal({ open, onClose, onRoomCreated }) {
 
   const toggleSelect = (userId) => {
     setSelectedIds((prev) =>
-      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId],
     );
   };
 
@@ -242,11 +242,7 @@ export function CreateConversationModal({ open, onClose, onRoomCreated }) {
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <UserAvatar
-                        name={u.fullName}
-                        avatarUrl={u.avatarUrl}
-                        online={u.online}
-                      />
+                      <UserAvatar name={u.fullName} avatarUrl={u.avatarUrl} online={u.online} />
                       <div className="min-w-0">
                         <div className="truncate text-xs font-medium text-ocean-text">
                           {u.fullName}
@@ -254,7 +250,9 @@ export function CreateConversationModal({ open, onClose, onRoomCreated }) {
                         <div className="flex items-center gap-1.5 text-[11px] text-ocean-text/60">
                           <span>@{u.username}</span>
                           {roleBadge && (
-                            <span className={`rounded border px-1 py-0 text-[10px] ${roleBadge.className}`}>
+                            <span
+                              className={`rounded border px-1 py-0 text-[10px] ${roleBadge.className}`}
+                            >
                               {roleBadge.label}
                             </span>
                           )}
@@ -326,7 +324,7 @@ export function RoomMembersModal({
   const [error, setError] = useState('');
   const avatarInputRef = useRef(null);
 
-  const loadMembers = async () => {
+  const loadMembers = useCallback(async () => {
     if (!room?.id) return;
     setLoading(true);
     setError('');
@@ -344,7 +342,7 @@ export function RoomMembersModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, [room?.id, room?.canManageMembers]);
 
   useEffect(() => {
     if (!open || !room?.id) return;
@@ -355,7 +353,7 @@ export function RoomMembersModal({
     setEditName(room.name || '');
     setEditDescription(room.description || '');
     loadMembers();
-  }, [open, room?.id]);
+  }, [open, room?.id, room?.name, room?.description, loadMembers]);
 
   useEffect(() => {
     if (!open || !showAddPanel) return undefined;
@@ -723,7 +721,9 @@ export function RoomMembersModal({
                   candidateUsers.map((u) => (
                     <div key={u.userId} className="flex items-center justify-between py-1.5 px-1">
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-medium text-ocean-text">{u.fullName}</div>
+                        <div className="truncate text-xs font-medium text-ocean-text">
+                          {u.fullName}
+                        </div>
                         <div className="text-[10px] text-ocean-text/60">@{u.username}</div>
                       </div>
                       <button
@@ -743,13 +743,20 @@ export function RoomMembersModal({
 
           {showBannedPanel && bannedMembers.length > 0 && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-2.5 space-y-1.5">
-              <div className="text-[11px] font-semibold text-amber-800">Thành viên đang bị chặn khỏi nhóm</div>
+              <div className="text-[11px] font-semibold text-amber-800">
+                Thành viên đang bị chặn khỏi nhóm
+              </div>
               {bannedMembers.map((bm) => (
-                <div key={bm.userId} className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs">
+                <div
+                  key={bm.userId}
+                  className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs"
+                >
                   <div>
                     <span className="font-medium text-ocean-text">{bm.fullName}</span>
                     {bm.restrictedReason && (
-                      <span className="ml-1.5 text-[10px] text-ocean-text/60">({bm.restrictedReason})</span>
+                      <span className="ml-1.5 text-[10px] text-ocean-text/60">
+                        ({bm.restrictedReason})
+                      </span>
                     )}
                   </div>
                   <button
@@ -780,22 +787,20 @@ export function RoomMembersModal({
                   !isSelf &&
                   m.memberRole !== 'OWNER' &&
                   !(room.myRole === 'ADMIN' && m.memberRole === 'ADMIN');
-                const canChangeRole =
-                  room.roomType === 'CUSTOM_GROUP' && isOwner && !isSelf;
+                const canChangeRole = room.roomType === 'CUSTOM_GROUP' && isOwner && !isSelf;
                 const canRestrictThis =
                   room.canModerate &&
                   !isSelf &&
                   m.memberRole !== 'OWNER' &&
-                  !(room.systemDefault && (m.primaryRole === 'ADMIN' || m.primaryRole === 'MANAGER'));
+                  !(
+                    room.systemDefault &&
+                    (m.primaryRole === 'ADMIN' || m.primaryRole === 'MANAGER')
+                  );
 
                 return (
                   <div key={m.userId} className="flex items-center justify-between gap-2 px-3 py-2">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <UserAvatar
-                        name={m.fullName}
-                        avatarUrl={m.avatarUrl}
-                        online={m.online}
-                      />
+                      <UserAvatar name={m.fullName} avatarUrl={m.avatarUrl} online={m.online} />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="truncate text-xs font-medium text-ocean-text">
@@ -823,7 +828,9 @@ export function RoomMembersModal({
                         <div className="flex items-center gap-1.5 text-[10px] text-ocean-text/60">
                           <span>@{m.username}</span>
                           {roleBadge && (
-                            <span className={`rounded border px-1 text-[9px] ${roleBadge.className}`}>
+                            <span
+                              className={`rounded border px-1 text-[9px] ${roleBadge.className}`}
+                            >
                               {roleBadge.label}
                             </span>
                           )}
@@ -840,7 +847,7 @@ export function RoomMembersModal({
                             onClick={() =>
                               handleUpdateRole(
                                 m.userId,
-                                m.memberRole === 'ADMIN' ? 'MEMBER' : 'ADMIN'
+                                m.memberRole === 'ADMIN' ? 'MEMBER' : 'ADMIN',
                               )
                             }
                             title={

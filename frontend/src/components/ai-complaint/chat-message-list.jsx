@@ -44,7 +44,9 @@ export function ChatMessageList({
                 Xin chào! Tôi là HomeHub AI.
               </p>
               <p className="text-ocean-text/80 break-words">
-                Hãy mô tả sự cố bạn đang gặp bằng tiếng Việt tự nhiên hoặc hỏi nhanh về nội quy, biểu phí tòa nhà. Tôi sẽ hỗ trợ phân loại sự cố và tạo bản xem trước để bạn kiểm tra trước khi gửi.
+                Hãy mô tả sự cố bạn đang gặp bằng tiếng Việt tự nhiên hoặc hỏi nhanh về nội quy,
+                biểu phí tòa nhà. Tôi sẽ hỗ trợ phân loại sự cố và tạo bản xem trước để bạn kiểm tra
+                trước khi gửi.
               </p>
             </div>
           </div>
@@ -88,7 +90,9 @@ export function ChatMessageList({
                 </div>
               )}
 
-              <div className={`max-w-[85%] min-w-0 space-y-1.5 ${isUser ? 'items-end flex flex-col' : ''}`}>
+              <div
+                className={`max-w-[85%] min-w-0 space-y-1.5 ${isUser ? 'items-end flex flex-col' : ''}`}
+              >
                 <div
                   className={`max-w-full rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed ${
                     isUser
@@ -125,11 +129,14 @@ export function ChatMessageList({
                   </div>
                 )}
 
-                {!isUser && Array.isArray(msg.missingInformation) && msg.missingInformation.length > 0 && (
-                  <div className="text-xs text-ocean-text/70 px-1 break-words">
-                    Cần bổ sung: <span className="font-medium">{msg.missingInformation.join(', ')}</span>
-                  </div>
-                )}
+                {!isUser &&
+                  Array.isArray(msg.missingInformation) &&
+                  msg.missingInformation.length > 0 && (
+                    <div className="text-xs text-ocean-text/70 px-1 break-words">
+                      Cần bổ sung:{' '}
+                      <span className="font-medium">{msg.missingInformation.join(', ')}</span>
+                    </div>
+                  )}
               </div>
 
               {isUser && (
@@ -146,7 +153,11 @@ export function ChatMessageList({
       )}
 
       {sending && (
-        <div className="flex items-start gap-2.5" role="status" aria-label="HomeHub AI đang nhập phản hồi">
+        <div
+          className="flex items-start gap-2.5"
+          role="status"
+          aria-label="HomeHub AI đang nhập phản hồi"
+        >
           <div className="h-8 w-8 rounded-full bg-ocean-primary text-white flex items-center justify-center shrink-0">
             <Bot className="h-4 w-4" />
           </div>

@@ -17,3 +17,11 @@
 | Phase 11 | Tạo `.agents/skills/homehub-clean-code/SKILL.md` & `AGENTS.md` | DONE | Đầy đủ A–G & 10 quy tắc sử dụng |
 | Phase 12 | Tạo `docs/HOMEHUB_SKILL_GUIDE.md` | DONE | Hướng dẫn sử dụng & bảo trì Skill |
 | Phase 13-14 | Cập nhật `docs/CODE_QUALITY_AUDIT.md` & Báo cáo cuối | DONE | Đã cập nhật mục 17 Refactoring Results & điểm mới 8.3/10 |
+
+---
+
+## Final Production Readiness Audit (2026-12-28)
+- Xem chi tiết tại [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md).
+- **Backend:** `./mvnw clean test` → 85 tests run, 0 failures, 0 errors, 1 skipped (`BUILD SUCCESS`). Bổ sung `@Version` optimistic locking cho `FinanceNotification`, `InspectionRequest`, `AcceptanceRecord` + `GlobalExceptionHandler` (`409 Conflict`).
+- **Frontend:** `npm test` (32/32 pass), `npm run lint` (0 errors), `npm run build` (PASS), `npm run format:check` (91 files formatting warnings).
+- **Android:** `./gradlew assembleDebug` (`BUILD SUCCESSFUL`). Release signing (`keystore.properties`) và Firebase FCM (`google-services.json`) chưa cấu hình (`NOT VERIFIED`).

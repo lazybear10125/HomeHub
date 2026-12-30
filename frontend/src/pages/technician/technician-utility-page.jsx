@@ -1,9 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Camera, Droplets, Send, Zap } from 'lucide-react';
 import { utilityApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError, formatDateTime } from '../../utils/formatters';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Select } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  Select,
+} from '../../components/ui';
 import { Pagination } from '../../components/data-table';
 import { READING_STATUS_META, paginateRows } from '../../components/utility/utility-constants';
 import { UtilityAiScanModal } from '../../components/utility/utility-ai-scan-modal';
@@ -23,7 +32,7 @@ export function TechnicianUtilityPage() {
   const [scanRow, setScanRow] = useState(null);
   const [page, setPage] = useState(0);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -33,7 +42,7 @@ export function TechnicianUtilityPage() {
       (data || []).forEach((r) => {
         nextEdits[r.apartmentId] = {
           previousIndex: r.previousIndex ?? 0,
-          currentIndex: r.currentIndex ?? (r.aiDetectedIndex ?? ''),
+          currentIndex: r.currentIndex ?? r.aiDetectedIndex ?? '',
           note: r.note || '',
         };
       });
@@ -43,19 +52,18 @@ export function TechnicianUtilityPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [year, month, utilityType]);
 
   useEffect(() => {
     load();
-  }, [year, month, utilityType]);
+  }, [load]);
 
   const filteredRows = useMemo(() => {
     const q = keyword.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter(
       (r) =>
-        r.apartmentCode?.toLowerCase().includes(q) ||
-        r.buildingName?.toLowerCase().includes(q)
+        r.apartmentCode?.toLowerCase().includes(q) || r.buildingName?.toLowerCase().includes(q),
     );
   }, [rows, keyword]);
 
@@ -77,7 +85,12 @@ export function TechnicianUtilityPage() {
 
   const handleSubmitRow = async (row) => {
     const cell = edits[row.apartmentId];
-    if (!cell || cell.currentIndex === '' || Number.isNaN(Number(cell.currentIndex)) || Number(cell.currentIndex) < 0) {
+    if (
+      !cell ||
+      cell.currentIndex === '' ||
+      Number.isNaN(Number(cell.currentIndex)) ||
+      Number(cell.currentIndex) < 0
+    ) {
       toast.error('Vui lòng nhập chỉ số hợp lệ (>= 0)');
       return;
     }
@@ -106,7 +119,9 @@ export function TechnicianUtilityPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-ocean-text">Ghi chỉ số Điện / Nước (Kỹ thuật)</h1>
+        <h1 className="text-2xl font-semibold text-ocean-text">
+          Ghi chỉ số Điện / Nước (Kỹ thuật)
+        </h1>
         <p className="text-sm text-ocean-text/65 mt-1">
           Chụp ảnh đồng hồ để AI đọc chỉ số hoặc nhập tay và gửi về Quản lý / Kế toán xác nhận
         </p>
@@ -114,13 +129,19 @@ export function TechnicianUtilityPage() {
 
       <Card>
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-5">
-          <Select label="Loại đồng hồ" value={utilityType} onChange={(e) => setUtilityType(e.target.value)}>
+          <Select
+            label="Loại đồng hồ"
+            value={utilityType}
+            onChange={(e) => setUtilityType(e.target.value)}
+          >
             <option value="ELECTRICITY">Điện sinh hoạt (kWh)</option>
             <option value="WATER">Nước sinh hoạt (m³)</option>
           </Select>
           <Select label="Tháng" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-              <option key={m} value={m}>Tháng {m}</option>
+              <option key={m} value={m}>
+                Tháng {m}
+              </option>
             ))}
           </Select>
           <Input
@@ -163,9 +184,16 @@ export function TechnicianUtilityPage() {
               </thead>
               <tbody className="divide-y divide-ocean-border/10">
                 {paginatedRows.items.map((row) => {
-                  const cell = edits[row.apartmentId] || { previousIndex: 0, currentIndex: '', note: '' };
+                  const cell = edits[row.apartmentId] || {
+                    previousIndex: 0,
+                    currentIndex: '',
+                    note: '',
+                  };
                   const locked = row.status === 'CONFIRMED' || row.status === 'BILLED';
-                  const statusMeta = READING_STATUS_META[row.status] || { label: row.status, variant: 'neutral' };
+                  const statusMeta = READING_STATUS_META[row.status] || {
+                    label: row.status,
+                    variant: 'neutral',
+                  };
                   return (
                     <tr key={row.apartmentId} className="hover:bg-ocean-surface/50">
                       <td className="py-2.5 px-3 font-semibold text-ocean-text">
@@ -177,7 +205,9 @@ export function TechnicianUtilityPage() {
                           )}
                           <span>{row.apartmentCode}</span>
                         </div>
-                        <div className="text-[11px] font-normal text-ocean-text/55">Tầng {row.floorNumber}</div>
+                        <div className="text-[11px] font-normal text-ocean-text/55">
+                          Tầng {row.floorNumber}
+                        </div>
                       </td>
                       <td className="py-2.5 px-3 w-32">
                         <input
@@ -186,7 +216,9 @@ export function TechnicianUtilityPage() {
                           min="0"
                           disabled={locked}
                           value={cell.previousIndex}
-                          onChange={(e) => updateCell(row.apartmentId, 'previousIndex', e.target.value)}
+                          onChange={(e) =>
+                            updateCell(row.apartmentId, 'previousIndex', e.target.value)
+                          }
                           className="w-full rounded-lg border border-ocean-border/25 px-2.5 py-1.5 text-sm disabled:bg-slate-100"
                         />
                       </td>
@@ -198,7 +230,9 @@ export function TechnicianUtilityPage() {
                           disabled={locked}
                           placeholder="Nhập chỉ số"
                           value={cell.currentIndex}
-                          onChange={(e) => updateCell(row.apartmentId, 'currentIndex', e.target.value)}
+                          onChange={(e) =>
+                            updateCell(row.apartmentId, 'currentIndex', e.target.value)
+                          }
                           className="w-full rounded-lg border border-ocean-border/25 px-2.5 py-1.5 text-sm disabled:bg-slate-100"
                         />
                       </td>
@@ -212,7 +246,9 @@ export function TechnicianUtilityPage() {
                           )}
                         </div>
                         {row.recordedAt && (
-                          <div className="text-[11px] text-ocean-text/50">{formatDateTime(row.recordedAt)}</div>
+                          <div className="text-[11px] text-ocean-text/50">
+                            {formatDateTime(row.recordedAt)}
+                          </div>
                         )}
                       </td>
                       <td className="py-2.5 px-3">

@@ -18,8 +18,7 @@ export function normalizeApiBaseUrl(rawValue, options = {}) {
   const isProd = options.isProd ?? getAppEnvironment(env) === 'production';
   const isNative = options.isNative ?? isNativePlatform(options.platform);
   const hostname =
-    options.hostname ??
-    (typeof window !== 'undefined' ? window.location.hostname : '');
+    options.hostname ?? (typeof window !== 'undefined' ? window.location.hostname : '');
 
   // On Native Android/iOS, window.location.hostname is 'localhost' inside the WebView,
   // so it must NEVER be treated as a local backend host in production builds.
@@ -31,7 +30,9 @@ export function normalizeApiBaseUrl(rawValue, options = {}) {
       ? env.VITE_NATIVE_DEV_API_BASE_URL
       : rawValue;
 
-  let base = String(candidateRaw || '').trim().replace(/\/+$/, '');
+  let base = String(candidateRaw || '')
+    .trim()
+    .replace(/\/+$/, '');
   if (!base) {
     if (isProd && !effectiveLocalWebDev) {
       return PRODUCTION_BACKEND_API_URL;
@@ -47,7 +48,9 @@ export function normalizeApiBaseUrl(rawValue, options = {}) {
   let normalized = base === '/api' || base.endsWith('/api') ? base : `${base}/api`;
   normalized = normalized.replace(/\/api\/api$/i, '/api');
 
-  const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:|\/|$)/i.test(normalized);
+  const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:|\/|$)/i.test(
+    normalized,
+  );
   if (isSelfHostedWeb && normalized === '/api') {
     return '/api';
   }
@@ -109,7 +112,6 @@ export function isAccessTokenExpiringSoon(token = inMemoryAccessToken, bufferSec
   }
 }
 
-let isRefreshing = false;
 let refreshPromise = null;
 let failedQueue = [];
 
@@ -138,7 +140,6 @@ export async function refreshAuthSession() {
       return { accessToken: inMemoryAccessToken };
     }
 
-    isRefreshing = true;
     try {
       const platform = getPlatform();
       const native = isNativePlatform();
@@ -178,7 +179,6 @@ export async function refreshAuthSession() {
       processQueue(err, null);
       throw err;
     } finally {
-      isRefreshing = false;
       refreshPromise = null;
     }
   };
@@ -212,7 +212,6 @@ export function setLoggingOut(loggingOut) {
   isLoggingOut = Boolean(loggingOut);
   if (isLoggingOut) {
     processQueue(new Error('Logging out'), null);
-    isRefreshing = false;
     refreshPromise = null;
     if (authChannel) {
       authChannel.postMessage({ type: 'LOGOUT' });
@@ -276,14 +275,17 @@ api.interceptors.response.use(
     }
 
     return Promise.reject(error);
-  }
+  },
 );
 
 export function buildChatWebSocketUrl(
   apiBaseUrl = API_BASE_URL,
-  loc = typeof window !== 'undefined' ? window.location : null
+  loc = typeof window !== 'undefined' ? window.location : null,
 ) {
-  const base = String(apiBaseUrl || '').trim().replace(/\/+$/, '').replace(/\/api$/i, '');
+  const base = String(apiBaseUrl || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/api$/i, '');
   if (/^https:\/\//i.test(base)) {
     return `${base.replace(/^https:\/\//i, 'wss://')}/ws-chat`;
   }

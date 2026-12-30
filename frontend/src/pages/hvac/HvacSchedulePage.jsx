@@ -121,7 +121,8 @@ export function HvacSchedulePage() {
         <div>
           <h1 className="text-2xl font-semibold text-ocean-text">Lịch vận hành HVAC tự động</h1>
           <p className="text-sm text-ocean-text/65 mt-1">
-            Thiết lập khung giờ vận hành theo ngày trong tuần / ngày nghỉ cho khu vực tầng 3 (kiểm tra trùng lịch & giới hạn an toàn)
+            Thiết lập khung giờ vận hành theo ngày trong tuần / ngày nghỉ cho khu vực tầng 3 (kiểm
+            tra trùng lịch & giới hạn an toàn)
           </p>
         </div>
         {canManage && (
@@ -140,7 +141,11 @@ export function HvacSchedulePage() {
           onRetry={load}
           emptyTitle="Chưa có lịch vận hành nào"
           columns={[
-            { key: 'scheduleName', title: 'Tên lịch', render: (s) => <span className="font-semibold">{s.scheduleName}</span> },
+            {
+              key: 'scheduleName',
+              title: 'Tên lịch',
+              render: (s) => <span className="font-semibold">{s.scheduleName}</span>,
+            },
             {
               key: 'dayOfWeek',
               title: 'Ngày áp dụng',
@@ -158,7 +163,8 @@ export function HvacSchedulePage() {
               title: 'Khung giờ',
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap font-mono text-xs',
-              render: (s) => `${String(s.startTime).slice(0, 5)} – ${String(s.endTime).slice(0, 5)}`,
+              render: (s) =>
+                `${String(s.startTime).slice(0, 5)} – ${String(s.endTime).slice(0, 5)}`,
             },
             {
               key: 'operatingMode',
@@ -179,7 +185,11 @@ export function HvacSchedulePage() {
               title: 'Trạng thái',
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
-              render: (s) => <Badge variant={s.enabled ? 'success' : 'neutral'}>{s.enabled ? 'Đang bật' : 'Tạm tắt'}</Badge>,
+              render: (s) => (
+                <Badge variant={s.enabled ? 'success' : 'neutral'}>
+                  {s.enabled ? 'Đang bật' : 'Tạm tắt'}
+                </Badge>
+              ),
             },
             ...(canManage
               ? [
@@ -190,10 +200,20 @@ export function HvacSchedulePage() {
                     tdClassName: 'whitespace-nowrap',
                     render: (s) => (
                       <div className="flex items-center gap-1">
-                        <Button size="sm" variant="ghost" className="!px-2" onClick={() => openEdit(s)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="!px-2"
+                          onClick={() => openEdit(s)}
+                        >
                           <Edit2 className="h-3.5 w-3.5" />
                         </Button>
-                        <Button size="sm" variant="ghost" className="!px-2" onClick={() => handleDelete(s)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="!px-2"
+                          onClick={() => handleDelete(s)}
+                        >
                           <Trash2 className="h-3.5 w-3.5 text-semantic-danger" />
                         </Button>
                       </div>
@@ -205,33 +225,85 @@ export function HvacSchedulePage() {
         />
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Cập nhật lịch vận hành' : 'Thêm lịch vận hành'}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? 'Cập nhật lịch vận hành' : 'Thêm lịch vận hành'}
+      >
         <form onSubmit={handleSave} className="space-y-4">
-          <Input label="Tên lịch *" required value={form.scheduleName} onChange={(e) => setForm({ ...form, scheduleName: e.target.value })} />
+          <Input
+            label="Tên lịch *"
+            required
+            value={form.scheduleName}
+            onChange={(e) => setForm({ ...form, scheduleName: e.target.value })}
+          />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Select label="Ngày áp dụng" value={form.dayOfWeek} onChange={(e) => setForm({ ...form, dayOfWeek: e.target.value })}>
+            <Select
+              label="Ngày áp dụng"
+              value={form.dayOfWeek}
+              onChange={(e) => setForm({ ...form, dayOfWeek: e.target.value })}
+            >
               {Object.entries(HVAC_DAY_OF_WEEK_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
+                <option key={k} value={k}>
+                  {v}
+                </option>
               ))}
             </Select>
-            <Input label="Giờ bắt đầu" type="time" required value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} />
-            <Input label="Giờ kết thúc" type="time" required value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} />
+            <Input
+              label="Giờ bắt đầu"
+              type="time"
+              required
+              value={form.startTime}
+              onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+            />
+            <Input
+              label="Giờ kết thúc"
+              type="time"
+              required
+              value={form.endTime}
+              onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+            />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Select label="Chế độ vận hành" value={form.operatingMode} onChange={(e) => setForm({ ...form, operatingMode: e.target.value })}>
+            <Select
+              label="Chế độ vận hành"
+              value={form.operatingMode}
+              onChange={(e) => setForm({ ...form, operatingMode: e.target.value })}
+            >
               {Object.entries(HVAC_OPERATING_MODE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
+                <option key={k} value={k}>
+                  {v}
+                </option>
               ))}
             </Select>
-            <Input label="Nhiệt độ mục tiêu (°C)" type="number" step="0.5" required value={form.targetTemperature} onChange={(e) => setForm({ ...form, targetTemperature: e.target.value })} />
+            <Input
+              label="Nhiệt độ mục tiêu (°C)"
+              type="number"
+              step="0.5"
+              required
+              value={form.targetTemperature}
+              onChange={(e) => setForm({ ...form, targetTemperature: e.target.value })}
+            />
           </div>
           <div className="flex flex-wrap gap-4">
-            <Checkbox label="Áp dụng cho ngày nghỉ / lễ" checked={form.holiday} onChange={(e) => setForm({ ...form, holiday: e.target.checked })} />
-            <Checkbox label="Kích hoạt lịch này" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
+            <Checkbox
+              label="Áp dụng cho ngày nghỉ / lễ"
+              checked={form.holiday}
+              onChange={(e) => setForm({ ...form, holiday: e.target.checked })}
+            />
+            <Checkbox
+              label="Kích hoạt lịch này"
+              checked={form.enabled}
+              onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+            />
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={submitting}>Lưu lịch</Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Lưu lịch
+            </Button>
           </div>
         </form>
       </Modal>

@@ -68,7 +68,7 @@ export function handleAndroidHardwareBack({ canGoBack = false, onMinimize } = {}
   }
 
   const modalCloseButtons = Array.from(
-    document.querySelectorAll('[data-hh-modal-close="true"]')
+    document.querySelectorAll('[data-hh-modal-close="true"]'),
   ).filter((el) => isElementVisible(el));
   if (modalCloseButtons.length > 0) {
     modalCloseButtons[modalCloseButtons.length - 1].click();

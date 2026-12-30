@@ -296,6 +296,22 @@ export const SYNC_SOURCE_LABELS = {
   DEFAULT: 'Mặc định',
 };
 
+export const ASSET_CATEGORY_LABELS = {
+  ELEVATOR: 'Thang máy',
+  FIRE_SAFETY: 'Phòng cháy chữa cháy',
+  GENERATOR: 'Máy phát điện',
+  WATER_PUMP: 'Hệ thống bơm nước',
+  HVAC: 'Điều hòa / Thông gió',
+  OTHER: 'Thiết bị khác',
+};
+
+export const MAINTENANCE_RESULT_META = {
+  COMPLETED: { label: 'Hoàn thành', variant: 'success' },
+  ISSUE_FOUND: { label: 'Phát hiện sự cố', variant: 'warning' },
+  NEED_FOLLOW_UP: { label: 'Cần theo dõi', variant: 'warning' },
+  FAILED: { label: 'Chưa đạt', variant: 'danger' },
+};
+
 export const ACTIVITY_ACTION_LABELS = {
   LOGIN: 'Đăng nhập',
   LOGOUT: 'Đăng xuất',

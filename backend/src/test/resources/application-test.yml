@@ -48,3 +48,9 @@ app:
     rate-limit-window-seconds: 60
     max-message-length: 1000
     max-history-messages: 20
+  google-sheets:
+    enabled: false
+    spreadsheet-id: ""
+    service-account-email: ""
+    service-account-json: ""
+    application-credentials: ""

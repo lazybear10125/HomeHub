@@ -1,6 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CreditCard, Download, Edit2, Eye, Image as ImageIcon, Layers, Plus, Printer, Share2, Sparkles, XCircle } from 'lucide-react';
+import {
+  CreditCard,
+  Download,
+  Edit2,
+  Eye,
+  Image as ImageIcon,
+  Layers,
+  Plus,
+  Printer,
+  Share2,
+  Sparkles,
+  XCircle,
+} from 'lucide-react';
 import { buildingApi, financeApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
@@ -42,7 +54,13 @@ export function InvoicesPage({ residentMode = false }) {
   const [detailInvoice, setDetailInvoice] = useState(null);
   const [previewInvoice, setPreviewInvoice] = useState(null);
   const [editInvoiceModal, setEditInvoiceModal] = useState(false);
-  const [editForm, setEditForm] = useState({ id: null, dueDate: '', note: '', items: [], initialItems: [] });
+  const [editForm, setEditForm] = useState({
+    id: null,
+    dueDate: '',
+    note: '',
+    items: [],
+    initialItems: [],
+  });
   const [cancelModal, setCancelModal] = useState({ open: false, invoice: null, reason: '' });
   const [exporting, setExporting] = useState(false);
   const [singleModal, setSingleModal] = useState(false);
@@ -76,71 +94,77 @@ export function InvoicesPage({ residentMode = false }) {
 
   const debouncedKeyword = useDebounce(keyword);
 
-  const load = async (targetPage = page) => {
-    setLoading(true);
-    setError('');
-    try {
-      if (residentMode) {
-        const list = await financeApi.myInvoices();
-        const kw = debouncedKeyword.trim().toLowerCase();
-        const filtered = (list || []).filter((i) => {
-          const matchKw =
-            !kw ||
-            i.invoiceCode?.toLowerCase().includes(kw) ||
-            i.apartmentCode?.toLowerCase().includes(kw);
-          const matchStatus = !statusFilter || i.status === statusFilter;
-          return matchKw && matchStatus;
-        });
-        const pageSize = 10;
-        const tp = Math.max(1, Math.ceil(filtered.length / pageSize));
-        const safePage = Math.min(targetPage, tp - 1);
-        setInvoices(filtered.slice(safePage * pageSize, (safePage + 1) * pageSize));
-        setPage(safePage);
-        setTotalPages(tp);
-        setTotalElements(filtered.length);
-      } else {
-        const [invRes, aptRes, feeList] = await Promise.all([
-          financeApi.invoices({
-            keyword: debouncedKeyword || undefined,
-            status: statusFilter || undefined,
-            page: targetPage,
-            size: 10,
-          }),
-          buildingApi.apartments({ page: 0, size: 200 }),
-          financeApi.fees(true),
-        ]);
-        setInvoices(invRes.content || []);
-        setPage(invRes.page);
-        setTotalPages(invRes.totalPages);
-        setTotalElements(invRes.totalElements);
-        setApartments(aptRes.content || []);
-        setFees(feeList || []);
+  const load = useCallback(
+    async (targetPage = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        if (residentMode) {
+          const list = await financeApi.myInvoices();
+          const kw = debouncedKeyword.trim().toLowerCase();
+          const filtered = (list || []).filter((i) => {
+            const matchKw =
+              !kw ||
+              i.invoiceCode?.toLowerCase().includes(kw) ||
+              i.apartmentCode?.toLowerCase().includes(kw);
+            const matchStatus = !statusFilter || i.status === statusFilter;
+            return matchKw && matchStatus;
+          });
+          const pageSize = 10;
+          const tp = Math.max(1, Math.ceil(filtered.length / pageSize));
+          const safePage = Math.min(targetPage, tp - 1);
+          setInvoices(filtered.slice(safePage * pageSize, (safePage + 1) * pageSize));
+          setPage(safePage);
+          setTotalPages(tp);
+          setTotalElements(filtered.length);
+        } else {
+          const [invRes, aptRes, feeList] = await Promise.all([
+            financeApi.invoices({
+              keyword: debouncedKeyword || undefined,
+              status: statusFilter || undefined,
+              page: targetPage,
+              size: 10,
+            }),
+            buildingApi.apartments({ page: 0, size: 200 }),
+            financeApi.fees(true),
+          ]);
+          setInvoices(invRes.content || []);
+          setPage(invRes.page);
+          setTotalPages(invRes.totalPages);
+          setTotalElements(invRes.totalElements);
+          setApartments(aptRes.content || []);
+          setFees(feeList || []);
+        }
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [debouncedKeyword, statusFilter, residentMode],
+  );
 
   useEffect(() => {
     load(0);
-  }, [debouncedKeyword, statusFilter, residentMode]);
+  }, [load]);
+
+  const openDetail = useCallback(
+    async (id) => {
+      try {
+        setDetailInvoice(await financeApi.getInvoice(id));
+      } catch (err) {
+        toast.error(extractApiError(err));
+      }
+    },
+    [toast],
+  );
 
   useEffect(() => {
     const targetId = searchParams.get('invoiceId');
     if (targetId) {
       openDetail(Number(targetId));
     }
-  }, [searchParams]);
-
-  const openDetail = async (id) => {
-    try {
-      setDetailInvoice(await financeApi.getInvoice(id));
-    } catch (err) {
-      toast.error(extractApiError(err));
-    }
-  };
+  }, [searchParams, openDetail]);
 
   const openPrintPreview = async (id) => {
     try {
@@ -183,12 +207,12 @@ export function InvoicesPage({ residentMode = false }) {
       const result = await triggerDownloadBlob(
         blob,
         `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.pdf`,
-        'application/pdf'
+        'application/pdf',
       );
       toast.success(
         result?.mode === 'native' && result?.savedToDocuments
           ? `Đã lưu PDF vào ${result.savedLocation}`
-          : 'Đã tải hóa đơn PDF'
+          : 'Đã tải hóa đơn PDF',
       );
     } catch (err) {
       toast.error(extractApiError(err));
@@ -204,12 +228,12 @@ export function InvoicesPage({ residentMode = false }) {
       const result = await triggerDownloadBlob(
         blob,
         `HOADON_${inv.invoiceCode}_${inv.apartmentCode}.png`,
-        'image/png'
+        'image/png',
       );
       toast.success(
         result?.mode === 'native' && result?.savedToDocuments
           ? `Đã lưu ảnh vào ${result.savedLocation}`
-          : 'Đã tải ảnh PNG hóa đơn'
+          : 'Đã tải ảnh PNG hóa đơn',
       );
     } catch (err) {
       toast.error(extractApiError(err));
@@ -275,7 +299,7 @@ export function InvoicesPage({ residentMode = false }) {
           (it, idx) =>
             it.id !== initialItems[idx].id ||
             it.feeTypeId !== initialItems[idx].feeTypeId ||
-            it.quantity !== initialItems[idx].quantity
+            it.quantity !== initialItems[idx].quantity,
         );
 
       const payload = {
@@ -284,7 +308,7 @@ export function InvoicesPage({ residentMode = false }) {
       };
       if (itemsChanged) {
         payload.items = currentItems.map(({ id, feeTypeId, quantity }) =>
-          id != null ? { id, feeTypeId, quantity } : { feeTypeId, quantity }
+          id != null ? { id, feeTypeId, quantity } : { feeTypeId, quantity },
         );
       }
 
@@ -410,7 +434,7 @@ export function InvoicesPage({ residentMode = false }) {
       toast.success(
         residentMode
           ? 'Đã gửi thông tin chuyển khoản. Kế toán sẽ kiểm tra và xác nhận.'
-          : 'Đã ghi nhận thanh toán'
+          : 'Đã ghi nhận thanh toán',
       );
       setPayModal(false);
       await openDetail(detailInvoice.id);
@@ -429,7 +453,9 @@ export function InvoicesPage({ residentMode = false }) {
           <h1 className="text-2xl font-semibold text-ocean-text">
             {residentMode ? 'Hóa đơn & Thanh toán' : 'Quản lý hóa đơn'}
           </h1>
-          <p className="text-sm text-ocean-text/65 mt-1">Theo dõi chi tiết phí hàng tháng, hạn thanh toán và công nợ</p>
+          <p className="text-sm text-ocean-text/65 mt-1">
+            Theo dõi chi tiết phí hàng tháng, hạn thanh toán và công nợ
+          </p>
         </div>
         {canCreate && (
           <div className="flex flex-wrap gap-2">
@@ -455,11 +481,21 @@ export function InvoicesPage({ residentMode = false }) {
       </div>
 
       <Card>
-        <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm mã hóa đơn, mã căn hộ...">
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-48">
+        <SearchFilterBar
+          searchValue={keyword}
+          onSearchChange={setKeyword}
+          searchPlaceholder="Tìm mã hóa đơn, mã căn hộ..."
+        >
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-48"
+          >
             <option value="">Mọi trạng thái</option>
             {Object.entries(INVOICE_STATUS_META).map(([k, v]) => (
-              <option key={k} value={k}>{v.label}</option>
+              <option key={k} value={k}>
+                {v.label}
+              </option>
             ))}
           </Select>
         </SearchFilterBar>
@@ -498,7 +534,9 @@ export function InvoicesPage({ residentMode = false }) {
               render: (i) => (
                 <div>
                   <strong>{formatCurrency(i.totalAmount)}</strong>
-                  <div className="text-xs text-ocean-text/60">Đã thu: {formatCurrency(i.paidAmount)}</div>
+                  <div className="text-xs text-ocean-text/60">
+                    Đã thu: {formatCurrency(i.paidAmount)}
+                  </div>
                 </div>
               ),
             },
@@ -508,7 +546,13 @@ export function InvoicesPage({ residentMode = false }) {
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
               render: (i) => (
-                <span className={Number(i.remainingAmount) > 0 ? 'text-semantic-danger font-semibold' : 'text-semantic-success font-medium'}>
+                <span
+                  className={
+                    Number(i.remainingAmount) > 0
+                      ? 'text-semantic-danger font-semibold'
+                      : 'text-semantic-success font-medium'
+                  }
+                >
                   {formatCurrency(i.remainingAmount)}
                 </span>
               ),
@@ -530,10 +574,21 @@ export function InvoicesPage({ residentMode = false }) {
               tdClassName: 'whitespace-nowrap',
               render: (i) => (
                 <div className="flex items-center justify-end gap-1">
-                  <Button size="sm" variant="secondary" className="!px-2 !gap-1" onClick={() => openDetail(i.id)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="!px-2 !gap-1"
+                    onClick={() => openDetail(i.id)}
+                  >
                     <Eye className="h-3.5 w-3.5 shrink-0" /> Chi tiết
                   </Button>
-                  <Button size="sm" variant="ghost" className="!px-2 !gap-1" title="Xem trước & In hóa đơn" onClick={() => openPrintPreview(i.id)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="!px-2 !gap-1"
+                    title="Xem trước & In hóa đơn"
+                    onClick={() => openPrintPreview(i.id)}
+                  >
                     <Printer className="h-3.5 w-3.5 shrink-0" /> In
                   </Button>
                 </div>
@@ -541,7 +596,12 @@ export function InvoicesPage({ residentMode = false }) {
             },
           ]}
         />
-        <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          onPageChange={(p) => load(p)}
+        />
       </Card>
 
       <Modal
@@ -557,36 +617,77 @@ export function InvoicesPage({ residentMode = false }) {
                 detailInvoice.paidAmount === 0 &&
                 !['PAID', 'PARTIALLY_PAID', 'CANCELLED'].includes(detailInvoice.status) && (
                   <>
-                    <Button size="sm" variant="secondary" onClick={() => openEditInvoiceModal(detailInvoice)}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => openEditInvoiceModal(detailInvoice)}
+                    >
                       <Edit2 className="h-3.5 w-3.5" /> Sửa hóa đơn
                     </Button>
                     <Button
                       size="sm"
                       variant="danger"
-                      onClick={() => setCancelModal({ open: true, invoice: detailInvoice, reason: '' })}
+                      onClick={() =>
+                        setCancelModal({ open: true, invoice: detailInvoice, reason: '' })
+                      }
                     >
                       <XCircle className="h-3.5 w-3.5" /> Hủy hóa đơn
                     </Button>
                   </>
                 )}
-              <Button size="sm" variant="secondary" onClick={() => setPreviewInvoice(detailInvoice)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setPreviewInvoice(detailInvoice)}
+              >
                 <Printer className="h-3.5 w-3.5" /> Xem trước & In (A4)
               </Button>
-              <Button size="sm" variant="secondary" loading={exporting} onClick={() => handleDownloadPdf(detailInvoice)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={exporting}
+                onClick={() => handleDownloadPdf(detailInvoice)}
+              >
                 <Download className="h-3.5 w-3.5" /> Tải PDF
               </Button>
-              <Button size="sm" variant="secondary" loading={exporting} onClick={() => handleDownloadPng(detailInvoice)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={exporting}
+                onClick={() => handleDownloadPng(detailInvoice)}
+              >
                 <ImageIcon className="h-3.5 w-3.5" /> Tải PNG
               </Button>
-              <Button size="sm" variant="primary" loading={exporting} onClick={() => handleShareInvoice(detailInvoice)}>
+              <Button
+                size="sm"
+                variant="primary"
+                loading={exporting}
+                onClick={() => handleShareInvoice(detailInvoice)}
+              >
                 <Share2 className="h-3.5 w-3.5" /> Chia sẻ
               </Button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-ocean-surface p-3 rounded-lg">
-              <div><span className="text-ocean-text/65">Căn hộ:</span> <strong>{detailInvoice.apartmentCode}</strong></div>
-              <div><span className="text-ocean-text/65">Kỳ:</span> <strong>{detailInvoice.billingMonth}/{detailInvoice.billingYear}</strong></div>
-              <div><span className="text-ocean-text/65">Tổng tiền:</span> <strong>{formatCurrency(detailInvoice.totalAmount)}</strong></div>
-              <div><span className="text-ocean-text/65">Còn nợ:</span> <strong className="text-semantic-danger">{formatCurrency(detailInvoice.remainingAmount)}</strong></div>
+              <div>
+                <span className="text-ocean-text/65">Căn hộ:</span>{' '}
+                <strong>{detailInvoice.apartmentCode}</strong>
+              </div>
+              <div>
+                <span className="text-ocean-text/65">Kỳ:</span>{' '}
+                <strong>
+                  {detailInvoice.billingMonth}/{detailInvoice.billingYear}
+                </strong>
+              </div>
+              <div>
+                <span className="text-ocean-text/65">Tổng tiền:</span>{' '}
+                <strong>{formatCurrency(detailInvoice.totalAmount)}</strong>
+              </div>
+              <div>
+                <span className="text-ocean-text/65">Còn nợ:</span>{' '}
+                <strong className="text-semantic-danger">
+                  {formatCurrency(detailInvoice.remainingAmount)}
+                </strong>
+              </div>
             </div>
 
             <div>
@@ -597,8 +698,16 @@ export function InvoicesPage({ residentMode = false }) {
                   { key: 'feeName', title: 'Khoản phí' },
                   { key: 'unit', title: 'Đơn vị' },
                   { key: 'quantity', title: 'Số lượng' },
-                  { key: 'unitPrice', title: 'Đơn giá', render: (x) => formatCurrency(x.unitPrice) },
-                  { key: 'amount', title: 'Thành tiền', render: (x) => <strong>{formatCurrency(x.amount)}</strong> },
+                  {
+                    key: 'unitPrice',
+                    title: 'Đơn giá',
+                    render: (x) => formatCurrency(x.unitPrice),
+                  },
+                  {
+                    key: 'amount',
+                    title: 'Thành tiền',
+                    render: (x) => <strong>{formatCurrency(x.amount)}</strong>,
+                  },
                 ]}
               />
             </div>
@@ -606,14 +715,21 @@ export function InvoicesPage({ residentMode = false }) {
             {detailInvoice.remainingAmount > 0 && detailInvoice.paymentAccount && (
               <div className="rounded-lg border border-ocean-primary/30 bg-ocean-surface-muted/60 p-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
                 <div className="space-y-1">
-                  <div className="font-semibold text-ocean-primary-strong">Thông tin chuyển khoản</div>
-                  <div>Số tài khoản (STK): <strong className="text-base">{detailInvoice.paymentAccount.accountNumber}</strong></div>
+                  <div className="font-semibold text-ocean-primary-strong">
+                    Thông tin chuyển khoản
+                  </div>
+                  <div>
+                    Số tài khoản (STK):{' '}
+                    <strong className="text-base">
+                      {detailInvoice.paymentAccount.accountNumber}
+                    </strong>
+                  </div>
                 </div>
                 <img
                   src={buildPaymentQrUrl(
                     detailInvoice.paymentAccount.qrTemplateUrl,
                     detailInvoice.remainingAmount,
-                    detailInvoice.transferContent || detailInvoice.invoiceCode
+                    detailInvoice.transferContent || detailInvoice.invoiceCode,
                   )}
                   alt="QR chuyển khoản"
                   className="h-32 w-32 rounded-lg border border-ocean-primary/30 bg-white object-contain"
@@ -624,19 +740,25 @@ export function InvoicesPage({ residentMode = false }) {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <h4 className="font-semibold text-ocean-text">Lịch sử thanh toán</h4>
-                {detailInvoice.remainingAmount > 0 && (residentMode || hasAnyRole(['ADMIN', 'ACCOUNTANT'])) && (
-                  <Button size="sm" onClick={() => openPayModal(detailInvoice)}>
-                    <CreditCard className="h-3.5 w-3.5" />
-                    {residentMode ? 'Báo đã chuyển khoản' : 'Ghi nhận thanh toán'}
-                  </Button>
-                )}
+                {detailInvoice.remainingAmount > 0 &&
+                  (residentMode || hasAnyRole(['ADMIN', 'ACCOUNTANT'])) && (
+                    <Button size="sm" onClick={() => openPayModal(detailInvoice)}>
+                      <CreditCard className="h-3.5 w-3.5" />
+                      {residentMode ? 'Báo đã chuyển khoản' : 'Ghi nhận thanh toán'}
+                    </Button>
+                  )}
               </div>
               <DataTable
                 compact
                 data={detailInvoice.payments || []}
                 emptyTitle="Chưa có giao dịch thanh toán"
                 columns={[
-                  { key: 'paymentCode', title: 'Mã GD', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap font-semibold' },
+                  {
+                    key: 'paymentCode',
+                    title: 'Mã GD',
+                    className: 'whitespace-nowrap',
+                    tdClassName: 'whitespace-nowrap font-semibold',
+                  },
                   {
                     key: 'paymentMethod',
                     title: 'Phương thức',
@@ -644,13 +766,26 @@ export function InvoicesPage({ residentMode = false }) {
                     tdClassName: 'whitespace-nowrap',
                     render: (p) => PAYMENT_METHOD_LABELS[p.paymentMethod] || p.paymentMethod,
                   },
-                  { key: 'amount', title: 'Số tiền', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap', render: (p) => formatCurrency(p.amount) },
-                  { key: 'transactionReference', title: 'Mã tham chiếu', render: (p) => p.transactionReference || '—' },
+                  {
+                    key: 'amount',
+                    title: 'Số tiền',
+                    className: 'whitespace-nowrap',
+                    tdClassName: 'whitespace-nowrap',
+                    render: (p) => formatCurrency(p.amount),
+                  },
+                  {
+                    key: 'transactionReference',
+                    title: 'Mã tham chiếu',
+                    render: (p) => p.transactionReference || '—',
+                  },
                   {
                     key: 'status',
                     title: 'Trạng thái',
                     render: (p) => {
-                      const m = PAYMENT_STATUS_META[p.status] || { label: p.status, variant: 'neutral' };
+                      const m = PAYMENT_STATUS_META[p.status] || {
+                        label: p.status,
+                        variant: 'neutral',
+                      };
                       return <Badge variant={m.variant}>{m.label}</Badge>;
                     },
                   },
@@ -689,20 +824,46 @@ export function InvoicesPage({ residentMode = false }) {
         )}
       </Modal>
 
-      <Modal open={singleModal} onClose={() => setSingleModal(false)} title="Tạo hóa đơn cho căn hộ">
+      <Modal
+        open={singleModal}
+        onClose={() => setSingleModal(false)}
+        title="Tạo hóa đơn cho căn hộ"
+      >
         <form onSubmit={handleCreateSingle} className="space-y-4">
-          <Select label="Căn hộ" required value={singleForm.apartmentId} onChange={(e) => setSingleForm({ ...singleForm, apartmentId: e.target.value })}>
+          <Select
+            label="Căn hộ"
+            required
+            value={singleForm.apartmentId}
+            onChange={(e) => setSingleForm({ ...singleForm, apartmentId: e.target.value })}
+          >
             <option value="">-- Chọn căn hộ --</option>
             {apartments.map((a) => (
-              <option key={a.id} value={a.id}>{a.apartmentCode} ({a.area} m²)</option>
+              <option key={a.id} value={a.id}>
+                {a.apartmentCode} ({a.area} m²)
+              </option>
             ))}
           </Select>
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Tháng" type="number" min={1} max={12} value={singleForm.billingMonth} onChange={(e) => setSingleForm({ ...singleForm, billingMonth: e.target.value })} />
-            <Input label="Năm" type="number" min={2020} max={2100} value={singleForm.billingYear} onChange={(e) => setSingleForm({ ...singleForm, billingYear: e.target.value })} />
+            <Input
+              label="Tháng"
+              type="number"
+              min={1}
+              max={12}
+              value={singleForm.billingMonth}
+              onChange={(e) => setSingleForm({ ...singleForm, billingMonth: e.target.value })}
+            />
+            <Input
+              label="Năm"
+              type="number"
+              min={2020}
+              max={2100}
+              value={singleForm.billingYear}
+              onChange={(e) => setSingleForm({ ...singleForm, billingYear: e.target.value })}
+            />
           </div>
           <p className="text-xs text-ocean-text/65">
-            Để trống danh sách khoản phí bên dưới nếu muốn hệ thống tự tính theo diện tích & xe. Hoặc chọn chi tiết từng khoản (ví dụ: điện, nước, quản lý):
+            Để trống danh sách khoản phí bên dưới nếu muốn hệ thống tự tính theo diện tích & xe.
+            Hoặc chọn chi tiết từng khoản (ví dụ: điện, nước, quản lý):
           </p>
           <div className="space-y-2">
             {singleForm.items.map((item, idx) => (
@@ -768,33 +929,81 @@ export function InvoicesPage({ residentMode = false }) {
               + Thêm dòng phí thủ công
             </Button>
           </div>
-          <Textarea label="Ghi chú" value={singleForm.note} onChange={(e) => setSingleForm({ ...singleForm, note: e.target.value })} />
+          <Textarea
+            label="Ghi chú"
+            value={singleForm.note}
+            onChange={(e) => setSingleForm({ ...singleForm, note: e.target.value })}
+          />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setSingleModal(false)}>Hủy</Button>
-            <Button type="submit" loading={submitting}>Tạo hóa đơn</Button>
+            <Button variant="secondary" onClick={() => setSingleModal(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Tạo hóa đơn
+            </Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={batchModal} onClose={() => setBatchModal(false)} title="Tạo hóa đơn hàng loạt theo tháng">
+      <Modal
+        open={batchModal}
+        onClose={() => setBatchModal(false)}
+        title="Tạo hóa đơn hàng loạt theo tháng"
+      >
         <form onSubmit={handleBatch} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Tháng" type="number" min={1} max={12} value={batchForm.billingMonth} onChange={(e) => setBatchForm({ ...batchForm, billingMonth: e.target.value })} />
-            <Input label="Năm" type="number" min={2020} max={2100} value={batchForm.billingYear} onChange={(e) => setBatchForm({ ...batchForm, billingYear: e.target.value })} />
+            <Input
+              label="Tháng"
+              type="number"
+              min={1}
+              max={12}
+              value={batchForm.billingMonth}
+              onChange={(e) => setBatchForm({ ...batchForm, billingMonth: e.target.value })}
+            />
+            <Input
+              label="Năm"
+              type="number"
+              min={2020}
+              max={2100}
+              value={batchForm.billingYear}
+              onChange={(e) => setBatchForm({ ...batchForm, billingYear: e.target.value })}
+            />
           </div>
-          <Textarea label="Ghi chú chung" value={batchForm.note} onChange={(e) => setBatchForm({ ...batchForm, note: e.target.value })} />
+          <Textarea
+            label="Ghi chú chung"
+            value={batchForm.note}
+            onChange={(e) => setBatchForm({ ...batchForm, note: e.target.value })}
+          />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setBatchModal(false)}>Hủy</Button>
-            <Button type="submit" loading={submitting}>Tạo hàng loạt</Button>
+            <Button variant="secondary" onClick={() => setBatchModal(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Tạo hàng loạt
+            </Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={payModal} onClose={() => setPayModal(false)} title={residentMode ? 'Gửi thông tin chuyển khoản' : 'Ghi nhận thanh toán'}>
+      <Modal
+        open={payModal}
+        onClose={() => setPayModal(false)}
+        title={residentMode ? 'Gửi thông tin chuyển khoản' : 'Ghi nhận thanh toán'}
+      >
         <form onSubmit={handleCreatePayment} className="space-y-4">
-          <Input label="Số tiền thanh toán (VNĐ)" type="number" required value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} />
+          <Input
+            label="Số tiền thanh toán (VNĐ)"
+            type="number"
+            required
+            value={payForm.amount}
+            onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
+          />
           {!residentMode && (
-            <Select label="Phương thức" value={payForm.paymentMethod} onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value })}>
+            <Select
+              label="Phương thức"
+              value={payForm.paymentMethod}
+              onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value })}
+            >
               <option value="CASH">Tiền mặt tại văn phòng</option>
               <option value="BANK_TRANSFER">Chuyển khoản ngân hàng</option>
             </Select>
@@ -811,17 +1020,29 @@ export function InvoicesPage({ residentMode = false }) {
             files={payForm.attachments}
             onChange={(attachments) => setPayForm({ ...payForm, attachments })}
           />
-          <Textarea label="Ghi chú" value={payForm.note} onChange={(e) => setPayForm({ ...payForm, note: e.target.value })} />
+          <Textarea
+            label="Ghi chú"
+            value={payForm.note}
+            onChange={(e) => setPayForm({ ...payForm, note: e.target.value })}
+          />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setPayModal(false)}>Hủy</Button>
-            <Button type="submit" loading={submitting}>Gửi thanh toán</Button>
+            <Button variant="secondary" onClick={() => setPayModal(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Gửi thanh toán
+            </Button>
           </div>
         </form>
       </Modal>
       <Modal
         open={Boolean(previewInvoice)}
         onClose={() => setPreviewInvoice(null)}
-        title={previewInvoice ? `Xem trước & In hóa đơn ${previewInvoice.invoiceCode}` : 'Xem trước hóa đơn'}
+        title={
+          previewInvoice
+            ? `Xem trước & In hóa đơn ${previewInvoice.invoiceCode}`
+            : 'Xem trước hóa đơn'
+        }
         maxWidth="max-w-4xl"
       >
         <InvoicePrintPreview
@@ -835,7 +1056,12 @@ export function InvoicesPage({ residentMode = false }) {
         />
       </Modal>
 
-      <Modal open={editInvoiceModal} onClose={() => setEditInvoiceModal(false)} title="Điều chỉnh hóa đơn chưa thanh toán" maxWidth="max-w-2xl">
+      <Modal
+        open={editInvoiceModal}
+        onClose={() => setEditInvoiceModal(false)}
+        title="Điều chỉnh hóa đơn chưa thanh toán"
+        maxWidth="max-w-2xl"
+      >
         <form onSubmit={handleUpdateInvoice} className="space-y-4">
           <Input
             label="Hạn thanh toán"
@@ -907,10 +1133,18 @@ export function InvoicesPage({ residentMode = false }) {
               + Thêm dòng phí
             </Button>
           </div>
-          <Textarea label="Ghi chú" value={editForm.note} onChange={(e) => setEditForm({ ...editForm, note: e.target.value })} />
+          <Textarea
+            label="Ghi chú"
+            value={editForm.note}
+            onChange={(e) => setEditForm({ ...editForm, note: e.target.value })}
+          />
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setEditInvoiceModal(false)}>Hủy</Button>
-            <Button type="submit" loading={submitting}>Lưu điều chỉnh</Button>
+            <Button variant="secondary" onClick={() => setEditInvoiceModal(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Lưu điều chỉnh
+            </Button>
           </div>
         </form>
       </Modal>
@@ -929,10 +1163,15 @@ export function InvoicesPage({ residentMode = false }) {
             onChange={(e) => setCancelModal({ ...cancelModal, reason: e.target.value })}
           />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setCancelModal({ open: false, invoice: null, reason: '' })}>
+            <Button
+              variant="secondary"
+              onClick={() => setCancelModal({ open: false, invoice: null, reason: '' })}
+            >
               Đóng
             </Button>
-            <Button type="submit" variant="danger" loading={submitting}>Xác nhận hủy</Button>
+            <Button type="submit" variant="danger" loading={submitting}>
+              Xác nhận hủy
+            </Button>
           </div>
         </form>
       </Modal>

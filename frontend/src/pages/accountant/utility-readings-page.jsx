@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -17,11 +17,30 @@ import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { usersApi, utilityApi } from '../../services/endpoints';
 import { confirmAction } from '../../utils/swal';
-import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Select, StatCard } from '../../components/ui';
+import {
+  extractApiError,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+} from '../../utils/formatters';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  Select,
+  StatCard,
+} from '../../components/ui';
 import { Pagination } from '../../components/data-table';
 import { Modal } from '../../components/modal';
-import { PERIOD_STATUS_META, READING_STATUS_META, paginateRows } from '../../components/utility/utility-constants';
+import {
+  PERIOD_STATUS_META,
+  READING_STATUS_META,
+  paginateRows,
+} from '../../components/utility/utility-constants';
 import { UtilityAiScanModal } from '../../components/utility/utility-ai-scan-modal';
 import { UtilityPeriodModal } from '../../components/utility/utility-period-modal';
 import { UtilityTariffPanel } from '../../components/utility/utility-tariff-panel';
@@ -49,6 +68,8 @@ export function UtilityReadingsPage() {
   const [floorFilter, setFloorFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [keyword, setKeyword] = useState('');
+  const keywordRef = useRef('');
+  keywordRef.current = keyword;
 
   const [overview, setOverview] = useState(null);
   const [rows, setRows] = useState([]);
@@ -79,7 +100,7 @@ export function UtilityReadingsPage() {
     }
   };
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -91,7 +112,7 @@ export function UtilityReadingsPage() {
           utilityType,
           floorNumber: floorFilter ? Number(floorFilter) : undefined,
           status: statusFilter || undefined,
-          keyword: keyword.trim() || undefined,
+          keyword: keywordRef.current.trim() || undefined,
         }),
       ]);
       setOverview(overviewData || null);
@@ -110,11 +131,11 @@ export function UtilityReadingsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [year, month, utilityType, floorFilter, statusFilter]);
 
   useEffect(() => {
     load();
-  }, [year, month, utilityType, floorFilter, statusFilter]);
+  }, [load]);
 
   useEffect(() => {
     if (!canManagePeriod) return;
@@ -129,8 +150,7 @@ export function UtilityReadingsPage() {
     if (!q) return rows;
     return rows.filter(
       (r) =>
-        r.apartmentCode?.toLowerCase().includes(q) ||
-        r.buildingName?.toLowerCase().includes(q)
+        r.apartmentCode?.toLowerCase().includes(q) || r.buildingName?.toLowerCase().includes(q),
     );
   }, [rows, keyword]);
 
@@ -163,7 +183,12 @@ export function UtilityReadingsPage() {
     for (const row of rows) {
       if (row.status === 'BILLED') continue;
       const cell = edits[row.apartmentId];
-      if (!cell || cell.currentIndex === '' || cell.currentIndex === null || cell.currentIndex === undefined) {
+      if (
+        !cell ||
+        cell.currentIndex === '' ||
+        cell.currentIndex === null ||
+        cell.currentIndex === undefined
+      ) {
         continue;
       }
       const prevIdx = Number(cell.previousIndex || 0);
@@ -193,7 +218,9 @@ export function UtilityReadingsPage() {
         billingYear: Number(year),
         readings,
       });
-      toast.success(`Đã lưu ${readings.length} chỉ số ${utilityType === 'ELECTRICITY' ? 'Điện' : 'Nước'} kỳ ${month}/${year}`);
+      toast.success(
+        `Đã lưu ${readings.length} chỉ số ${utilityType === 'ELECTRICITY' ? 'Điện' : 'Nước'} kỳ ${month}/${year}`,
+      );
       await load();
     } catch (err) {
       toast.error(extractApiError(err));
@@ -204,8 +231,12 @@ export function UtilityReadingsPage() {
 
   const handleQuickConfirm = async (row) => {
     const cell = edits[row.apartmentId];
-    const currVal = cell?.currentIndex !== '' && cell?.currentIndex != null ? Number(cell.currentIndex) : row.currentIndex;
-    const prevVal = cell?.previousIndex != null ? Number(cell.previousIndex) : (row.previousIndex ?? 0);
+    const currVal =
+      cell?.currentIndex !== '' && cell?.currentIndex != null
+        ? Number(cell.currentIndex)
+        : row.currentIndex;
+    const prevVal =
+      cell?.previousIndex != null ? Number(cell.previousIndex) : (row.previousIndex ?? 0);
     if (currVal == null || Number.isNaN(Number(currVal))) {
       toast.error('Vui lòng nhập chỉ số mới trước khi xác nhận');
       return;
@@ -222,12 +253,14 @@ export function UtilityReadingsPage() {
           utilityType,
           billingYear: Number(year),
           billingMonth: Number(month),
-          readings: [{
-            apartmentId: row.apartmentId,
-            previousIndex: prevVal,
-            currentIndex: Number(currVal),
-            note: cell?.note || null,
-          }],
+          readings: [
+            {
+              apartmentId: row.apartmentId,
+              previousIndex: prevVal,
+              currentIndex: Number(currVal),
+              note: cell?.note || null,
+            },
+          ],
         });
         targetId = saved?.[0]?.readingId;
       }
@@ -265,7 +298,7 @@ export function UtilityReadingsPage() {
         billingYear: Number(year),
       });
       toast.success(
-        `Đã lập ${res?.createdCount ?? 0} hóa đơn (bỏ qua ${res?.skippedCount ?? 0} căn hộ chưa xác nhận hoặc đã xuất)`
+        `Đã lập ${res?.createdCount ?? 0} hóa đơn (bỏ qua ${res?.skippedCount ?? 0} căn hộ chưa xác nhận hoặc đã xuất)`,
       );
       await load();
     } catch (err) {
@@ -277,7 +310,10 @@ export function UtilityReadingsPage() {
 
   const unitLabel = utilityType === 'ELECTRICITY' ? 'kWh' : 'm³';
   const periodMeta = overview?.period
-    ? (PERIOD_STATUS_META[overview.period.status] || { label: overview.period.status, variant: 'neutral' })
+    ? PERIOD_STATUS_META[overview.period.status] || {
+        label: overview.period.status,
+        variant: 'neutral',
+      }
     : null;
 
   return (
@@ -302,7 +338,11 @@ export function UtilityReadingsPage() {
             </Button>
           )}
           {activeTab === 'READINGS' && (
-            <Button onClick={handleSaveBatch} loading={saving} disabled={loading || rows.length === 0}>
+            <Button
+              onClick={handleSaveBatch}
+              loading={saving}
+              disabled={loading || rows.length === 0}
+            >
               <Save className="h-4 w-4" /> Lưu tất cả chỉ số đã nhập
             </Button>
           )}
@@ -336,13 +376,19 @@ export function UtilityReadingsPage() {
       {activeTab !== 'TARIFFS' && (
         <Card>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-            <Select label="Loại đồng hồ" value={utilityType} onChange={(e) => setUtilityType(e.target.value)}>
+            <Select
+              label="Loại đồng hồ"
+              value={utilityType}
+              onChange={(e) => setUtilityType(e.target.value)}
+            >
               <option value="ELECTRICITY">Điện sinh hoạt (kWh)</option>
               <option value="WATER">Nước sinh hoạt (m³)</option>
             </Select>
             <Select label="Tháng" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>Tháng {m}</option>
+                <option key={m} value={m}>
+                  Tháng {m}
+                </option>
               ))}
             </Select>
             <Input
@@ -355,16 +401,28 @@ export function UtilityReadingsPage() {
             />
             {activeTab === 'READINGS' && (
               <>
-                <Select label="Tầng" value={floorFilter} onChange={(e) => setFloorFilter(e.target.value)}>
+                <Select
+                  label="Tầng"
+                  value={floorFilter}
+                  onChange={(e) => setFloorFilter(e.target.value)}
+                >
                   <option value="">Tất cả tầng</option>
                   {availableFloors.map((f) => (
-                    <option key={f} value={f}>Tầng {f}</option>
+                    <option key={f} value={f}>
+                      Tầng {f}
+                    </option>
                   ))}
                 </Select>
-                <Select label="Trạng thái" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <Select
+                  label="Trạng thái"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
                   <option value="">Tất cả trạng thái</option>
                   {Object.entries(READING_STATUS_META).map(([k, v]) => (
-                    <option key={k} value={k}>{v.label}</option>
+                    <option key={k} value={k}>
+                      {v.label}
+                    </option>
                   ))}
                 </Select>
                 <Input
@@ -380,8 +438,8 @@ export function UtilityReadingsPage() {
       )}
 
       {/* TAB: OVERVIEW */}
-      {activeTab === 'OVERVIEW' && (
-        loading ? (
+      {activeTab === 'OVERVIEW' &&
+        (loading ? (
           <LoadingState />
         ) : error ? (
           <ErrorState message={error} onRetry={load} />
@@ -391,7 +449,11 @@ export function UtilityReadingsPage() {
               <StatCard label="Tổng căn hộ" value={overview.totalApartments ?? 0} tone="blue" />
               <StatCard label="Đã ghi" value={overview.recordedCount ?? 0} tone="emerald" />
               <StatCard label="Chưa ghi" value={overview.notRecordedCount ?? 0} tone="slate" />
-              <StatCard label="Chờ xác nhận" value={overview.pendingConfirmationCount ?? 0} tone="amber" />
+              <StatCard
+                label="Chờ xác nhận"
+                value={overview.pendingConfirmationCount ?? 0}
+                tone="amber"
+              />
               <StatCard label="Bất thường" value={overview.anomalyCount ?? 0} tone="rose" />
               <StatCard
                 label="Tổng tiêu thụ"
@@ -413,13 +475,18 @@ export function UtilityReadingsPage() {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-ocean-text/65">Thời gian ghi:</span>
-                      <strong>{formatDate(overview.period.startDate)} → {formatDate(overview.period.endDate)}</strong>
+                      <strong>
+                        {formatDate(overview.period.startDate)} →{' '}
+                        {formatDate(overview.period.endDate)}
+                      </strong>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-ocean-text/65">Nhắc ghi / Tự động khóa:</span>
                       <span>
-                        {overview.period.reminderAt ? formatDateTime(overview.period.reminderAt) : '—'} /{' '}
-                        {overview.period.lockAt ? formatDateTime(overview.period.lockAt) : '—'}
+                        {overview.period.reminderAt
+                          ? formatDateTime(overview.period.reminderAt)
+                          : '—'}{' '}
+                        / {overview.period.lockAt ? formatDateTime(overview.period.lockAt) : '—'}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -428,12 +495,17 @@ export function UtilityReadingsPage() {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ocean-border/10">
                       <span className="text-ocean-text/65">Đã xác nhận / Đã xuất hóa đơn:</span>
-                      <strong>{overview.confirmedCount} xác nhận · {overview.billedCount} đã tính phí</strong>
+                      <strong>
+                        {overview.confirmedCount} xác nhận · {overview.billedCount} đã tính phí
+                      </strong>
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-3 text-sm text-ocean-text/70">
-                    <p>Chưa cấu hình kỳ ghi riêng cho tháng {month}/{year}. Bạn có thể tạo danh sách căn hộ tự động ngay.</p>
+                    <p>
+                      Chưa cấu hình kỳ ghi riêng cho tháng {month}/{year}. Bạn có thể tạo danh sách
+                      căn hộ tự động ngay.
+                    </p>
                     {canManagePeriod && (
                       <Button size="sm" onClick={() => setPeriodModalOpen(true)}>
                         <CalendarClock className="h-4 w-4" /> Tạo kỳ ghi &amp; Sinh danh sách căn hộ
@@ -451,13 +523,19 @@ export function UtilityReadingsPage() {
                   <div className="space-y-3 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-ocean-text/65">Biểu giá đang áp dụng:</span>
-                      <Badge variant="info">{overview.activeTariff.code} — {overview.activeTariff.name}</Badge>
+                      <Badge variant="info">
+                        {overview.activeTariff.code} — {overview.activeTariff.name}
+                      </Badge>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-ocean-text/65">Phương pháp / VAT:</span>
                       <span>
-                        <strong>{overview.activeTariff.pricingMethod === 'TIERED' ? 'Bậc thang' : 'Đơn giá cố định'}</strong> · VAT{' '}
-                        {overview.activeTariff.vatPercent || 0}%
+                        <strong>
+                          {overview.activeTariff.pricingMethod === 'TIERED'
+                            ? 'Bậc thang'
+                            : 'Đơn giá cố định'}
+                        </strong>{' '}
+                        · VAT {overview.activeTariff.vatPercent || 0}%
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
@@ -478,7 +556,8 @@ export function UtilityReadingsPage() {
                 ) : (
                   <div className="space-y-3 text-sm text-amber-800 bg-amber-50 rounded-lg p-3 border border-amber-200">
                     <p>
-                      Chưa có biểu giá chính thức hiệu lực cho loại dịch vụ này trong kỳ {month}/{year}. Quản trị viên hoặc Kế toán cần cấu hình biểu giá trước khi tính tiền.
+                      Chưa có biểu giá chính thức hiệu lực cho loại dịch vụ này trong kỳ {month}/
+                      {year}. Quản trị viên hoặc Kế toán cần cấu hình biểu giá trước khi tính tiền.
                     </p>
                     <Button size="sm" onClick={() => setActiveTab('TARIFFS')}>
                       Cấu hình biểu giá ngay
@@ -488,8 +567,7 @@ export function UtilityReadingsPage() {
               </Card>
             </div>
           </div>
-        ) : null
-      )}
+        ) : null)}
 
       {/* TAB: READINGS */}
       {activeTab === 'READINGS' && (
@@ -516,12 +594,27 @@ export function UtilityReadingsPage() {
                 </thead>
                 <tbody className="divide-y divide-ocean-border/10">
                   {paginatedRows.items.map((row) => {
-                    const cell = edits[row.apartmentId] || { previousIndex: 0, currentIndex: '', note: '' };
-                    const hasCurr = cell.currentIndex !== '' && cell.currentIndex !== null && cell.currentIndex !== undefined;
-                    const diff = hasCurr ? Number(cell.currentIndex) - Number(cell.previousIndex || 0) : null;
+                    const cell = edits[row.apartmentId] || {
+                      previousIndex: 0,
+                      currentIndex: '',
+                      note: '',
+                    };
+                    const hasCurr =
+                      cell.currentIndex !== '' &&
+                      cell.currentIndex !== null &&
+                      cell.currentIndex !== undefined;
+                    const diff = hasCurr
+                      ? Number(cell.currentIndex) - Number(cell.previousIndex || 0)
+                      : null;
                     const invalidDecrease = diff !== null && diff < 0;
-                    const statusMeta = READING_STATUS_META[row.status] || { label: row.status || 'Chưa ghi', variant: 'neutral' };
-                    const lockedRow = row.status === 'BILLED' || overview?.period?.status === 'LOCKED' || overview?.period?.status === 'CLOSED';
+                    const statusMeta = READING_STATUS_META[row.status] || {
+                      label: row.status || 'Chưa ghi',
+                      variant: 'neutral',
+                    };
+                    const lockedRow =
+                      row.status === 'BILLED' ||
+                      overview?.period?.status === 'LOCKED' ||
+                      overview?.period?.status === 'CLOSED';
 
                     return (
                       <tr key={row.apartmentId} className="hover:bg-ocean-surface/50 align-top">
@@ -546,7 +639,9 @@ export function UtilityReadingsPage() {
                             min="0"
                             disabled={lockedRow}
                             value={cell.previousIndex}
-                            onChange={(e) => updateCell(row.apartmentId, 'previousIndex', e.target.value)}
+                            onChange={(e) =>
+                              updateCell(row.apartmentId, 'previousIndex', e.target.value)
+                            }
                             className="w-full rounded-lg border border-ocean-border/25 px-2.5 py-1.5 text-sm disabled:bg-slate-100"
                           />
                         </td>
@@ -559,9 +654,13 @@ export function UtilityReadingsPage() {
                             disabled={lockedRow}
                             placeholder="Nhập chỉ số"
                             value={cell.currentIndex}
-                            onChange={(e) => updateCell(row.apartmentId, 'currentIndex', e.target.value)}
+                            onChange={(e) =>
+                              updateCell(row.apartmentId, 'currentIndex', e.target.value)
+                            }
                             className={`w-full rounded-lg border px-2.5 py-1.5 text-sm disabled:bg-slate-100 ${
-                              invalidDecrease ? 'border-semantic-danger bg-red-50' : 'border-ocean-border/25'
+                              invalidDecrease
+                                ? 'border-semantic-danger bg-red-50'
+                                : 'border-ocean-border/25'
                             }`}
                           />
                         </td>
@@ -573,7 +672,9 @@ export function UtilityReadingsPage() {
                             <Badge variant="danger">Giảm chỉ số ({diff.toFixed(2)})</Badge>
                           ) : (
                             <div className="space-y-0.5">
-                              <Badge variant="info">{diff.toFixed(2)} {unitLabel}</Badge>
+                              <Badge variant="info">
+                                {diff.toFixed(2)} {unitLabel}
+                              </Badge>
                               {row.calculatedTotalAmount != null && (
                                 <div className="text-xs font-semibold text-ocean-primary-strong">
                                   {formatCurrency(row.calculatedTotalAmount)}
@@ -595,11 +696,16 @@ export function UtilityReadingsPage() {
                           {row.aiDetectedIndex != null && (
                             <div className="text-[11px] text-ocean-text/70">
                               AI: <strong>{row.aiDetectedIndex}</strong>{' '}
-                              {row.aiConfidence != null ? `(${Math.round(Number(row.aiConfidence) * 100)}%)` : ''}
+                              {row.aiConfidence != null
+                                ? `(${Math.round(Number(row.aiConfidence) * 100)}%)`
+                                : ''}
                             </div>
                           )}
                           {row.anomalyReason && (
-                            <div className="text-[11px] text-red-700 max-w-[200px] truncate" title={row.anomalyReason}>
+                            <div
+                              className="text-[11px] text-red-700 max-w-[200px] truncate"
+                              title={row.anomalyReason}
+                            >
                               {row.anomalyReason}
                             </div>
                           )}
@@ -643,16 +749,18 @@ export function UtilityReadingsPage() {
                             >
                               <Camera className="h-3.5 w-3.5" /> AI / Ảnh
                             </Button>
-                            {canConfirm && row.status !== 'BILLED' && row.status !== 'CONFIRMED' && (
-                              <Button
-                                size="sm"
-                                loading={confirmingId === row.apartmentId}
-                                disabled={diff === null}
-                                onClick={() => handleQuickConfirm(row)}
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" /> Xác nhận
-                              </Button>
-                            )}
+                            {canConfirm &&
+                              row.status !== 'BILLED' &&
+                              row.status !== 'CONFIRMED' && (
+                                <Button
+                                  size="sm"
+                                  loading={confirmingId === row.apartmentId}
+                                  disabled={diff === null}
+                                  onClick={() => handleQuickConfirm(row)}
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" /> Xác nhận
+                                </Button>
+                              )}
                           </div>
                         </td>
                       </tr>
@@ -674,9 +782,7 @@ export function UtilityReadingsPage() {
       )}
 
       {/* TAB: TARIFFS */}
-      {activeTab === 'TARIFFS' && (
-        <UtilityTariffPanel onTariffChanged={load} />
-      )}
+      {activeTab === 'TARIFFS' && <UtilityTariffPanel onTariffChanged={load} />}
 
       {/* TAB: REPORT */}
       {activeTab === 'REPORT' && (
@@ -753,9 +859,7 @@ export function UtilityReadingsPage() {
               </div>
               <div>
                 <div className="text-ocean-text/60">Tỷ lệ tăng</div>
-                <div className="font-bold text-red-700 text-sm">
-                  {anomalyAnalysis.spikeRatio}x
-                </div>
+                <div className="font-bold text-red-700 text-sm">{anomalyAnalysis.spikeRatio}x</div>
               </div>
             </div>
 

@@ -6,7 +6,13 @@ import { useToast } from '../contexts/toast-context';
 import { mediaAdapter } from '../platform';
 import { ImagePreviewModal } from './modal';
 
-export function FileUpload({ files = [], onChange, maxFiles = 5, stage = 'REPORT', label = 'Đính kèm hình ảnh' }) {
+export function FileUpload({
+  files = [],
+  onChange,
+  maxFiles = 5,
+  stage = 'REPORT',
+  label = 'Đính kèm hình ảnh',
+}) {
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
   const inputRef = useRef(null);
@@ -125,8 +131,15 @@ export function FileUpload({ files = [], onChange, maxFiles = 5, stage = 'REPORT
       {files.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
           {files.map((item, idx) => (
-            <div key={idx} className="group relative rounded-lg border border-ocean-border/15 overflow-hidden bg-ocean-surface">
-              <img src={resolveMediaUrl(item.fileUrl)} alt={item.fileName} className="h-24 w-full object-cover" />
+            <div
+              key={idx}
+              className="group relative rounded-lg border border-ocean-border/15 overflow-hidden bg-ocean-surface"
+            >
+              <img
+                src={resolveMediaUrl(item.fileUrl)}
+                alt={item.fileName}
+                className="h-24 w-full object-cover"
+              />
               <div className="absolute top-1.5 right-1.5 flex items-center gap-1.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity duration-fast">
                 <button
                   type="button"

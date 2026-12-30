@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -22,7 +22,17 @@ import { googleSheetsApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError, formatDateTime, SYNC_SOURCE_LABELS } from '../../utils/formatters';
-import { Badge, Button, Card, Checkbox, ErrorState, Input, LoadingState, Select, StatCard } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  ErrorState,
+  Input,
+  LoadingState,
+  Select,
+  StatCard,
+} from '../../components/ui';
 import { DataTable, Pagination } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 
@@ -74,53 +84,56 @@ export function GoogleSheetsPage() {
   const [resolveNote, setResolveNote] = useState('');
   const [busyAction, setBusyAction] = useState('');
 
-  const loadAll = async (p = logPage) => {
-    setLoading(true);
-    setError('');
-    try {
-      const [ov, logRes] = await Promise.all([
-        googleSheetsApi.overview(),
-        googleSheetsApi.logs({ page: p, size: 10 }),
-      ]);
-      setOverview(ov);
-      setLogs(logRes.content || []);
-      setLogPage(logRes.page ?? p);
-      setLogTotalPages(logRes.totalPages || 0);
-      setLogTotalElements(logRes.totalElements || 0);
-      setCfgForm({
-        enabled: Boolean(ov.enabled),
-        paused: Boolean(ov.paused),
-        spreadsheetId: ov.spreadsheetId || '',
-        spreadsheetName: ov.spreadsheetName || 'HOMEHUB - BUILDING MANAGEMENT',
-        syncMode: ov.syncMode || 'MANUAL',
-        syncIntervalSeconds: ov.syncIntervalSeconds || 300,
-        enabledModules: ov.enabledModules?.length
-          ? ov.enabledModules
-          : (ov.modules || []).map((m) => m.moduleName),
-      });
-      const accessible = (ov.modules || []).filter((m) => m.accessibleForCurrentUser);
-      if (!selectedModule && accessible.length > 0) {
-        const preferred = accessible.find((m) => !m.readOnlyFromSheet) || accessible[0];
-        setSelectedModule(preferred.moduleName);
+  const loadAll = useCallback(
+    async (p = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        const [ov, logRes] = await Promise.all([
+          googleSheetsApi.overview(),
+          googleSheetsApi.logs({ page: p, size: 10 }),
+        ]);
+        setOverview(ov);
+        setLogs(logRes.content || []);
+        setLogPage(logRes.page ?? p);
+        setLogTotalPages(logRes.totalPages || 0);
+        setLogTotalElements(logRes.totalElements || 0);
+        setCfgForm({
+          enabled: Boolean(ov.enabled),
+          paused: Boolean(ov.paused),
+          spreadsheetId: ov.spreadsheetId || '',
+          spreadsheetName: ov.spreadsheetName || 'HOMEHUB - BUILDING MANAGEMENT',
+          syncMode: ov.syncMode || 'MANUAL',
+          syncIntervalSeconds: ov.syncIntervalSeconds || 300,
+          enabledModules: ov.enabledModules?.length
+            ? ov.enabledModules
+            : (ov.modules || []).map((m) => m.moduleName),
+        });
+        const accessible = (ov.modules || []).filter((m) => m.accessibleForCurrentUser);
+        if (accessible.length > 0) {
+          const preferred = accessible.find((m) => !m.readOnlyFromSheet) || accessible[0];
+          setSelectedModule((prev) => prev || preferred.moduleName);
+        }
+        if (canViewConflicts) {
+          const cList = await googleSheetsApi.conflicts().catch(() => []);
+          setConflicts(cList || []);
+        }
+        if (ov.connected) {
+          const ins = await googleSheetsApi.inspect().catch(() => null);
+          if (ins) setInspectData(ins);
+        }
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
       }
-      if (canViewConflicts) {
-        const cList = await googleSheetsApi.conflicts().catch(() => []);
-        setConflicts(cList || []);
-      }
-      if (ov.connected) {
-        const ins = await googleSheetsApi.inspect().catch(() => null);
-        if (ins) setInspectData(ins);
-      }
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [canViewConflicts],
+  );
 
   useEffect(() => {
     loadAll(0);
-  }, []);
+  }, [loadAll]);
 
   const handleSaveConfig = async (e) => {
     e.preventDefault();
@@ -155,11 +168,19 @@ export function GoogleSheetsPage() {
     setBusyAction('AUTO_TOGGLE');
     try {
       const nextMode = cfgForm.syncMode === 'SCHEDULED' ? 'MANUAL' : 'SCHEDULED';
-      const next = { ...cfgForm, enabled: nextMode === 'SCHEDULED' ? true : cfgForm.enabled, syncMode: nextMode };
+      const next = {
+        ...cfgForm,
+        enabled: nextMode === 'SCHEDULED' ? true : cfgForm.enabled,
+        syncMode: nextMode,
+      };
       const updated = await googleSheetsApi.updateConfig(next);
       setCfgForm(next);
       setOverview(updated);
-      toast.success(nextMode === 'SCHEDULED' ? 'Đã bật đồng bộ tự động theo lịch' : 'Đã chuyển về đồng bộ thủ công');
+      toast.success(
+        nextMode === 'SCHEDULED'
+          ? 'Đã bật đồng bộ tự động theo lịch'
+          : 'Đã chuyển về đồng bộ thủ công',
+      );
     } catch (err) {
       toast.error(extractApiError(err));
     } finally {
@@ -181,16 +202,15 @@ export function GoogleSheetsPage() {
   };
 
   const handleSync = async (moduleName = null, direction = 'EXPORT', fullSync = true) => {
-    const busyKey =
-      !fullSync
-        ? 'SYNC_INCR'
-        : direction === 'BIDIRECTIONAL'
-          ? moduleName
-            ? 'BIDIR_ONE'
-            : 'BIDIR_ALL'
-          : moduleName
-            ? 'SYNC_ONE'
-            : 'SYNC_ALL';
+    const busyKey = !fullSync
+      ? 'SYNC_INCR'
+      : direction === 'BIDIRECTIONAL'
+        ? moduleName
+          ? 'BIDIR_ONE'
+          : 'BIDIR_ALL'
+        : moduleName
+          ? 'SYNC_ONE'
+          : 'SYNC_ALL';
     setBusyAction(busyKey);
     try {
       const results = await googleSheetsApi.sync({ moduleName, fullSync, direction });
@@ -198,9 +218,13 @@ export function GoogleSheetsPage() {
       const totalImported = (results || []).reduce((acc, r) => acc + (r.importedCount || 0), 0);
       const totalFailed = (results || []).reduce((acc, r) => acc + (r.failedCount || 0), 0);
       if (totalFailed > 0) {
-        toast.info(`Đã đồng bộ ${totalSynced} dòng (${totalFailed} module/dòng gặp lỗi hoặc xung đột — xem chi tiết tại Lịch sử)`);
+        toast.info(
+          `Đã đồng bộ ${totalSynced} dòng (${totalFailed} module/dòng gặp lỗi hoặc xung đột — xem chi tiết tại Lịch sử)`,
+        );
       } else if (direction === 'BIDIRECTIONAL') {
-        toast.success(`Đồng bộ 2 chiều hoàn tất: nhập ${totalImported} và xuất ${totalSynced} bản ghi`);
+        toast.success(
+          `Đồng bộ 2 chiều hoàn tất: nhập ${totalImported} và xuất ${totalSynced} bản ghi`,
+        );
       } else {
         toast.success(`Đã đồng bộ ${totalSynced} bản ghi lên Google Sheets`);
       }
@@ -284,7 +308,7 @@ export function GoogleSheetsPage() {
       const res = await googleSheetsApi.applyImport(selectedModule);
       setImportPreview(res);
       toast.success(
-        `Đã áp dụng ${res.appliedCount} thay đổi (xung đột: ${res.conflictCount}, từ chối: ${res.rejectedCount})`
+        `Đã áp dụng ${res.appliedCount} thay đổi (xung đột: ${res.conflictCount}, từ chối: ${res.rejectedCount})`,
       );
       await loadAll(0);
     } catch (err) {
@@ -313,7 +337,8 @@ export function GoogleSheetsPage() {
     }
   };
 
-  if (loading && !overview) return <LoadingState message="Đang tải cấu hình tích hợp Google Sheets..." />;
+  if (loading && !overview)
+    return <LoadingState message="Đang tải cấu hình tích hợp Google Sheets..." />;
   if (error && !overview) return <ErrorState message={error} onRetry={() => loadAll(0)} />;
   if (!overview) return null;
 
@@ -325,19 +350,33 @@ export function GoogleSheetsPage() {
         <div>
           <h1 className="text-2xl font-semibold text-ocean-text">Tích hợp Google Sheets</h1>
           <p className="text-sm text-ocean-text/65 mt-1">
-            Đồng bộ hai chiều có kiểm soát (allowlist bảo mật) giữa HomeHub PostgreSQL và Google Sheets
+            Đồng bộ hai chiều có kiểm soát (allowlist bảo mật) giữa HomeHub PostgreSQL và Google
+            Sheets
           </p>
         </div>
         <div className="flex flex-wrap gap-2 items-center">
-          <Badge variant={overview.connected ? 'success' : overview.credentialsConfigured ? 'warning' : 'neutral'}>
-            {overview.connected ? 'Đã kết nối' : overview.credentialsConfigured ? 'Chờ kiểm tra' : 'Chưa gắn Credentials'}
+          <Badge
+            variant={
+              overview.connected
+                ? 'success'
+                : overview.credentialsConfigured
+                  ? 'warning'
+                  : 'neutral'
+            }
+          >
+            {overview.connected
+              ? 'Đã kết nối'
+              : overview.credentialsConfigured
+                ? 'Chờ kiểm tra'
+                : 'Chưa gắn Credentials'}
           </Badge>
           {overview.accessStatus && (
             <Badge
               variant={
                 overview.accessStatus === 'EDITOR_VERIFIED'
                   ? 'success'
-                  : overview.accessStatus === 'PERMISSION_DENIED' || overview.accessStatus === 'NOT_FOUND'
+                  : overview.accessStatus === 'PERMISSION_DENIED' ||
+                      overview.accessStatus === 'NOT_FOUND'
                     ? 'danger'
                     : 'warning'
               }
@@ -357,12 +396,26 @@ export function GoogleSheetsPage() {
           {overview.paused && <Badge variant="warning">Đang tạm dừng</Badge>}
           {isAdmin && (
             <>
-              <Button size="sm" variant="secondary" loading={busyAction === 'AUTO_TOGGLE'} onClick={handleToggleAutoSync}>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={busyAction === 'AUTO_TOGGLE'}
+                onClick={handleToggleAutoSync}
+              >
                 <RefreshCw className="h-4 w-4" />
                 {overview.syncMode === 'SCHEDULED' ? 'Tắt đồng bộ tự động' : 'Bật đồng bộ tự động'}
               </Button>
-              <Button size="sm" variant="secondary" loading={busyAction === 'PAUSE'} onClick={handleTogglePause}>
-                {overview.paused ? <PlayCircle className="h-4 w-4" /> : <PauseCircle className="h-4 w-4" />}
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={busyAction === 'PAUSE'}
+                onClick={handleTogglePause}
+              >
+                {overview.paused ? (
+                  <PlayCircle className="h-4 w-4" />
+                ) : (
+                  <PauseCircle className="h-4 w-4" />
+                )}
                 {overview.paused ? 'Tiếp tục đồng bộ' : 'Tạm dừng'}
               </Button>
             </>
@@ -373,8 +426,16 @@ export function GoogleSheetsPage() {
       {/* Overview KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Bản ghi đã ánh xạ" value={overview.totalSyncedRecords} tone="blue" />
-        <StatCard label="Module đang bật" value={overview.enabledModules?.length || accessibleModules.length} tone="emerald" />
-        <StatCard label="Hàng đợi / Lỗi" value={`${overview.pendingQueueCount} / ${overview.errorLogCount}`} tone="amber" />
+        <StatCard
+          label="Module đang bật"
+          value={overview.enabledModules?.length || accessibleModules.length}
+          tone="emerald"
+        />
+        <StatCard
+          label="Hàng đợi / Lỗi"
+          value={`${overview.pendingQueueCount} / ${overview.errorLogCount}`}
+          tone="amber"
+        />
         <StatCard label="Xung đột chờ xử lý" value={overview.openConflictCount} tone="rose" />
       </div>
 
@@ -383,11 +444,16 @@ export function GoogleSheetsPage() {
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 font-medium text-ocean-text">
               <FileSpreadsheet className="h-4 w-4 text-ocean-primary" />
-              <span>Spreadsheet: {overview.spreadsheetName || 'HOMEHUB - BUILDING MANAGEMENT'}</span>
-              {overview.spreadsheetId && <Badge variant="neutral">ID: {overview.spreadsheetId}</Badge>}
+              <span>
+                Spreadsheet: {overview.spreadsheetName || 'HOMEHUB - BUILDING MANAGEMENT'}
+              </span>
+              {overview.spreadsheetId && (
+                <Badge variant="neutral">ID: {overview.spreadsheetId}</Badge>
+              )}
               {overview.spreadsheetIdSource && (
                 <Badge variant={overview.spreadsheetIdSource === 'ENV' ? 'info' : 'neutral'}>
-                  Nguồn: {SYNC_SOURCE_LABELS[overview.spreadsheetIdSource] || overview.spreadsheetIdSource}
+                  Nguồn:{' '}
+                  {SYNC_SOURCE_LABELS[overview.spreadsheetIdSource] || overview.spreadsheetIdSource}
                 </Badge>
               )}
               {overview.spreadsheetUrl && (
@@ -403,19 +469,26 @@ export function GoogleSheetsPage() {
             </div>
             <div className="text-xs text-ocean-text/70">
               Trạng thái: <strong>{overview.connectionMessage}</strong>
-              {overview.accessMessage ? ` · Quyền truy cập: ${overview.accessMessage}` : ''} · Chế độ:{' '}
-              <strong>{SYNC_MODE_LABELS[overview.syncMode] || overview.syncMode}</strong> · Lần đồng bộ gần nhất:{' '}
-              <strong>{overview.lastSyncAt ? formatDateTime(overview.lastSyncAt) : 'Chưa chạy'}</strong>
+              {overview.accessMessage ? ` · Quyền truy cập: ${overview.accessMessage}` : ''} · Chế
+              độ: <strong>{SYNC_MODE_LABELS[overview.syncMode] || overview.syncMode}</strong> · Lần
+              đồng bộ gần nhất:{' '}
+              <strong>
+                {overview.lastSyncAt ? formatDateTime(overview.lastSyncAt) : 'Chưa chạy'}
+              </strong>
             </div>
             {overview.serviceAccountEmail && (
               <div className="flex flex-wrap items-center gap-2 text-xs text-ocean-text/80">
                 <span>
                   Service Account Email (chia sẻ quyền <strong>Editor</strong>):{' '}
-                  <code className="px-1.5 py-0.5 rounded bg-ocean-surface font-mono">{overview.serviceAccountEmail}</code>
+                  <code className="px-1.5 py-0.5 rounded bg-ocean-surface font-mono">
+                    {overview.serviceAccountEmail}
+                  </code>
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleCopyText(overview.serviceAccountEmail, 'email Service Account')}
+                  onClick={() =>
+                    handleCopyText(overview.serviceAccountEmail, 'email Service Account')
+                  }
                   className="inline-flex items-center gap-1 text-ocean-primary hover:underline"
                 >
                   <Copy className="h-3 w-3" /> Sao chép
@@ -424,18 +497,38 @@ export function GoogleSheetsPage() {
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" loading={busyAction === 'INSPECT'} onClick={handleInspect}>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={busyAction === 'INSPECT'}
+              onClick={handleInspect}
+            >
               <Search className="h-4 w-4" /> Kiểm tra cấu trúc Sheet
             </Button>
             {isAdmin && (
               <>
-                <Button size="sm" variant="secondary" loading={busyAction === 'ENSURE_TABS'} onClick={handleEnsureTabs}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={busyAction === 'ENSURE_TABS'}
+                  onClick={handleEnsureTabs}
+                >
                   <Layers className="h-4 w-4" /> Tạo tab còn thiếu
                 </Button>
-                <Button size="sm" variant="secondary" loading={busyAction === 'TEST'} onClick={handleTestConnection}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={busyAction === 'TEST'}
+                  onClick={handleTestConnection}
+                >
                   <CheckCircle2 className="h-4 w-4" /> Kiểm tra kết nối
                 </Button>
-                <Button size="sm" variant="secondary" loading={busyAction === 'RETRY'} onClick={handleRetryFailed}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={busyAction === 'RETRY'}
+                  onClick={handleRetryFailed}
+                >
                   <RotateCcw className="h-4 w-4" /> Retry hàng đợi lỗi
                 </Button>
               </>
@@ -445,27 +538,38 @@ export function GoogleSheetsPage() {
       </Card>
 
       {(!overview.credentialsConfigured || !overview.connected) && (
-        <Card title="Hướng dẫn kết nối Google Service Account" subtitle="Hoàn tất các bước sau để bật đồng bộ thật với Google Sheets">
+        <Card
+          title="Hướng dẫn kết nối Google Service Account"
+          subtitle="Hoàn tất các bước sau để bật đồng bộ thật với Google Sheets"
+        >
           <ol className="list-decimal list-inside space-y-1.5 text-xs text-ocean-text/85">
             <li>
-              Trong <strong>Google Cloud Console</strong>, bật <strong>Google Sheets API</strong> và tạo <strong>Service Account</strong> (tải file key JSON).
+              Trong <strong>Google Cloud Console</strong>, bật <strong>Google Sheets API</strong> và
+              tạo <strong>Service Account</strong> (tải file key JSON).
             </li>
             <li>
               Mở Google Spreadsheet của bạn{' '}
               {overview.spreadsheetUrl ? (
-                <a href={overview.spreadsheetUrl} target="_blank" rel="noreferrer" className="text-ocean-primary underline">
+                <a
+                  href={overview.spreadsheetUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-ocean-primary underline"
+                >
                   ({overview.spreadsheetId})
                 </a>
               ) : null}{' '}
-              → bấm <strong>Share</strong> → thêm email Service Account (<code>client_email</code> trong file JSON) với quyền <strong>Editor</strong>.
+              → bấm <strong>Share</strong> → thêm email Service Account (<code>client_email</code>{' '}
+              trong file JSON) với quyền <strong>Editor</strong>.
             </li>
             <li>
               Cấu hình biến môi trường backend: <code>GOOGLE_SHEETS_SPREADSHEET_ID</code>,{' '}
-              <code>GOOGLE_SERVICE_ACCOUNT_JSON</code> (nội dung JSON 1 dòng hoặc đường dẫn tới file JSON), và{' '}
-              <code>GOOGLE_SHEETS_ENABLED=true</code>.
+              <code>GOOGLE_SERVICE_ACCOUNT_JSON</code> (nội dung JSON 1 dòng hoặc đường dẫn tới file
+              JSON), và <code>GOOGLE_SHEETS_ENABLED=true</code>.
             </li>
             <li>
-              Bấm <strong>Kiểm tra kết nối</strong> và <strong>Tạo tab còn thiếu</strong> — hệ thống sẽ chỉ tạo bổ sung tab chưa có, không xóa dữ liệu cũ.
+              Bấm <strong>Kiểm tra kết nối</strong> và <strong>Tạo tab còn thiếu</strong> — hệ thống
+              sẽ chỉ tạo bổ sung tab chưa có, không xóa dữ liệu cũ.
             </li>
           </ol>
         </Card>
@@ -476,7 +580,9 @@ export function GoogleSheetsPage() {
         {[
           { key: 'OPERATIONS', label: 'Đồng bộ hai chiều' },
           { key: 'STRUCTURE', label: 'Cấu trúc Sheet / Tab' },
-          ...(canViewConflicts ? [{ key: 'CONFLICTS', label: `Xung đột dữ liệu (${conflicts.length})` }] : []),
+          ...(canViewConflicts
+            ? [{ key: 'CONFLICTS', label: `Xung đột dữ liệu (${conflicts.length})` }]
+            : []),
           { key: 'LOGS', label: `Lịch sử đồng bộ (${logTotalElements})` },
           ...(isAdmin ? [{ key: 'CONFIG', label: 'Cấu hình & Module' }] : []),
         ].map((t) => (
@@ -493,7 +599,10 @@ export function GoogleSheetsPage() {
 
       {tab === 'OPERATIONS' && (
         <div className="space-y-5">
-          <Card title="Đồng bộ dữ liệu (Export / Import theo Allowlist)" subtitle="PostgreSQL là nguồn dữ liệu chính; Sheet chỉ cập nhật các trường được cấp phép">
+          <Card
+            title="Đồng bộ dữ liệu (Export / Import theo Allowlist)"
+            subtitle="PostgreSQL là nguồn dữ liệu chính; Sheet chỉ cập nhật các trường được cấp phép"
+          >
             <div className="flex flex-wrap items-end gap-3 mb-5">
               <div className="w-full sm:w-72">
                 <Select
@@ -511,25 +620,52 @@ export function GoogleSheetsPage() {
                   ))}
                 </Select>
               </div>
-              <Button loading={busyAction === 'SYNC_ONE'} onClick={() => handleSync(selectedModule, 'EXPORT', true)}>
+              <Button
+                loading={busyAction === 'SYNC_ONE'}
+                onClick={() => handleSync(selectedModule, 'EXPORT', true)}
+              >
                 <ArrowUpFromLine className="h-4 w-4" /> Đồng bộ module này
               </Button>
-              <Button variant="secondary" loading={busyAction === 'SYNC_INCR'} onClick={() => handleSync(selectedModule, 'EXPORT', false)}>
+              <Button
+                variant="secondary"
+                loading={busyAction === 'SYNC_INCR'}
+                onClick={() => handleSync(selectedModule, 'EXPORT', false)}
+              >
                 <ArrowUpFromLine className="h-4 w-4" /> Đồng bộ tăng dần
               </Button>
-              <Button variant="secondary" loading={busyAction === 'SYNC_ALL'} onClick={() => handleSync(null, 'EXPORT', true)}>
+              <Button
+                variant="secondary"
+                loading={busyAction === 'SYNC_ALL'}
+                onClick={() => handleSync(null, 'EXPORT', true)}
+              >
                 <RefreshCw className="h-4 w-4" /> Đồng bộ toàn bộ module
               </Button>
-              <Button variant="primary" loading={busyAction === 'BIDIR_ONE'} onClick={() => handleSync(selectedModule, 'BIDIRECTIONAL', true)}>
+              <Button
+                variant="primary"
+                loading={busyAction === 'BIDIR_ONE'}
+                onClick={() => handleSync(selectedModule, 'BIDIRECTIONAL', true)}
+              >
                 <ArrowLeftRight className="h-4 w-4" /> 2 chiều module này
               </Button>
-              <Button variant="secondary" loading={busyAction === 'BIDIR_ALL'} onClick={() => handleSync(null, 'BIDIRECTIONAL', true)}>
+              <Button
+                variant="secondary"
+                loading={busyAction === 'BIDIR_ALL'}
+                onClick={() => handleSync(null, 'BIDIRECTIONAL', true)}
+              >
                 <ArrowLeftRight className="h-4 w-4" /> 2 chiều toàn bộ
               </Button>
-              <Button variant="secondary" loading={busyAction === 'PREVIEW'} onClick={handlePreviewImport}>
+              <Button
+                variant="secondary"
+                loading={busyAction === 'PREVIEW'}
+                onClick={handlePreviewImport}
+              >
                 <Eye className="h-4 w-4" /> Xem trước Import từ Sheet
               </Button>
-              <Button variant="success" loading={busyAction === 'APPLY'} onClick={handleApplyImport}>
+              <Button
+                variant="success"
+                loading={busyAction === 'APPLY'}
+                onClick={handleApplyImport}
+              >
                 <ArrowDownToLine className="h-4 w-4" /> Import về HomeHub
               </Button>
             </div>
@@ -540,14 +676,20 @@ export function GoogleSheetsPage() {
                   <Badge variant="info">Đã quét: {importPreview.scannedRows} dòng</Badge>
                   <Badge variant="success">Hợp lệ / Đã áp dụng: {importPreview.appliedCount}</Badge>
                   <Badge variant="warning">Xung đột: {importPreview.conflictCount}</Badge>
-                  <Badge variant="danger">Bị từ chối (cấm sửa): {importPreview.rejectedCount}</Badge>
+                  <Badge variant="danger">
+                    Bị từ chối (cấm sửa): {importPreview.rejectedCount}
+                  </Badge>
                   <Badge variant="neutral">Không đổi: {importPreview.unchangedCount}</Badge>
                 </div>
                 <DataTable
                   data={importPreview.rows || []}
                   emptyTitle="Không phát hiện thay đổi nào trên Google Sheets so với HomeHub"
                   columns={[
-                    { key: 'stableKey', title: 'Stable ID', render: (r) => <strong>{r.stableKey}</strong> },
+                    {
+                      key: 'stableKey',
+                      title: 'Stable ID',
+                      render: (r) => <strong>{r.stableKey}</strong>,
+                    },
                     { key: 'sheetRowNumber', title: 'Dòng' },
                     {
                       key: 'action',
@@ -573,11 +715,18 @@ export function GoogleSheetsPage() {
             )}
           </Card>
 
-          <Card title="Ma trận Allowlist theo Module" subtitle="Tuyệt đối không đồng bộ mật khẩu, JWT, CCCD/CMND, file hợp đồng và chứng từ riêng tư">
+          <Card
+            title="Ma trận Allowlist theo Module"
+            subtitle="Tuyệt đối không đồng bộ mật khẩu, JWT, CCCD/CMND, file hợp đồng và chứng từ riêng tư"
+          >
             <DataTable
               data={accessibleModules}
               columns={[
-                { key: 'displayName', title: 'Module', render: (m) => <strong>{m.displayName}</strong> },
+                {
+                  key: 'displayName',
+                  title: 'Module',
+                  render: (m) => <strong>{m.displayName}</strong>,
+                },
                 { key: 'sheetName', title: 'Tên Sheet' },
                 {
                   key: 'readOnlyFromSheet',
@@ -592,7 +741,9 @@ export function GoogleSheetsPage() {
                   key: 'editableImportFields',
                   title: 'Trường cho phép sửa từ Sheet',
                   render: (m) =>
-                    m.editableImportFields?.length ? m.editableImportFields.join(', ') : 'Không cho phép sửa từ Sheet',
+                    m.editableImportFields?.length
+                      ? m.editableImportFields.join(', ')
+                      : 'Không cho phép sửa từ Sheet',
                 },
                 { key: 'mappedRowCount', title: 'Đã ánh xạ' },
               ]}
@@ -608,7 +759,10 @@ export function GoogleSheetsPage() {
         >
           {!inspectData ? (
             <div className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm text-ocean-text/75">
-              <span>Bấm &quot;Kiểm tra cấu trúc Sheet&quot; để đọc danh sách tab, cột và số dòng đang có trên Google Spreadsheet.</span>
+              <span>
+                Bấm &quot;Kiểm tra cấu trúc Sheet&quot; để đọc danh sách tab, cột và số dòng đang có
+                trên Google Spreadsheet.
+              </span>
               <Button size="sm" loading={busyAction === 'INSPECT'} onClick={handleInspect}>
                 <Search className="h-4 w-4" /> Kiểm tra ngay
               </Button>
@@ -622,14 +776,20 @@ export function GoogleSheetsPage() {
                   Còn thiếu: {inspectData.missingTabCount}
                 </Badge>
                 {inspectData.extraTabs?.length > 0 && (
-                  <Badge variant="neutral">Tab riêng được giữ nguyên: {inspectData.extraTabs.join(', ')}</Badge>
+                  <Badge variant="neutral">
+                    Tab riêng được giữ nguyên: {inspectData.extraTabs.join(', ')}
+                  </Badge>
                 )}
               </div>
 
               <DataTable
                 data={inspectData.modules || []}
                 columns={[
-                  { key: 'displayName', title: 'Module', render: (m) => <strong>{m.displayName}</strong> },
+                  {
+                    key: 'displayName',
+                    title: 'Module',
+                    render: (m) => <strong>{m.displayName}</strong>,
+                  },
                   { key: 'sheetName', title: 'Tên Tab' },
                   {
                     key: 'existsInSpreadsheet',
@@ -645,7 +805,8 @@ export function GoogleSheetsPage() {
                   {
                     key: 'missingHeaders',
                     title: 'Cột còn thiếu',
-                    render: (m) => (m.missingHeaders?.length ? m.missingHeaders.join(', ') : 'Đầy đủ'),
+                    render: (m) =>
+                      m.missingHeaders?.length ? m.missingHeaders.join(', ') : 'Đầy đủ',
                   },
                 ]}
               />
@@ -655,16 +816,27 @@ export function GoogleSheetsPage() {
       )}
 
       {tab === 'CONFLICTS' && canViewConflicts && (
-        <Card title="Xung đột dữ liệu hai chiều" subtitle="Không tự ý ghi đè khi HomeHub và Google Sheets thay đổi đồng thời">
+        <Card
+          title="Xung đột dữ liệu hai chiều"
+          subtitle="Không tự ý ghi đè khi HomeHub và Google Sheets thay đổi đồng thời"
+        >
           <DataTable
             data={conflicts}
             emptyTitle="Không có xung đột nào đang chờ xử lý"
             columns={[
-              { key: 'stableKey', title: 'Khóa đối chiếu', render: (c) => <strong>{c.stableKey}</strong> },
+              {
+                key: 'stableKey',
+                title: 'Khóa đối chiếu',
+                render: (c) => <strong>{c.stableKey}</strong>,
+              },
               { key: 'moduleName', title: 'Module' },
               { key: 'localVersion', title: 'Version HomeHub' },
               { key: 'remoteVersion', title: 'Version Sheet' },
-              { key: 'createdAt', title: 'Phát hiện lúc', render: (c) => formatDateTime(c.createdAt) },
+              {
+                key: 'createdAt',
+                title: 'Phát hiện lúc',
+                render: (c) => formatDateTime(c.createdAt),
+              },
               {
                 key: 'actions',
                 title: 'Thao tác',
@@ -689,16 +861,40 @@ export function GoogleSheetsPage() {
             emptyTitle="Chưa có lịch sử đồng bộ"
             columns={[
               { key: 'startedAt', title: 'Thời gian', render: (l) => formatDateTime(l.startedAt) },
-              { key: 'moduleName', title: 'Module', render: (l) => <strong>{l.moduleName}</strong> },
+              {
+                key: 'moduleName',
+                title: 'Module',
+                render: (l) => <strong>{l.moduleName}</strong>,
+              },
               { key: 'sheetName', title: 'Sheet' },
-              { key: 'direction', title: 'Hướng', render: (l) => DIRECTION_LABELS[l.direction] || l.direction },
-              { key: 'syncMode', title: 'Chế độ', render: (l) => SYNC_MODE_LABELS[l.syncMode] || l.syncMode },
-              { key: 'counts', title: 'Thành công / Lỗi', render: (l) => `${l.successCount} / ${l.failedCount}` },
+              {
+                key: 'direction',
+                title: 'Hướng',
+                render: (l) => DIRECTION_LABELS[l.direction] || l.direction,
+              },
+              {
+                key: 'syncMode',
+                title: 'Chế độ',
+                render: (l) => SYNC_MODE_LABELS[l.syncMode] || l.syncMode,
+              },
+              {
+                key: 'counts',
+                title: 'Thành công / Lỗi',
+                render: (l) => `${l.successCount} / ${l.failedCount}`,
+              },
               {
                 key: 'status',
                 title: 'Kết quả',
                 render: (l) => (
-                  <Badge variant={l.status === 'SUCCESS' ? 'success' : l.status === 'PARTIAL' ? 'warning' : 'danger'}>
+                  <Badge
+                    variant={
+                      l.status === 'SUCCESS'
+                        ? 'success'
+                        : l.status === 'PARTIAL'
+                          ? 'warning'
+                          : 'danger'
+                    }
+                  >
                     {l.status}
                   </Badge>
                 ),
@@ -706,12 +902,20 @@ export function GoogleSheetsPage() {
               { key: 'errorMessage', title: 'Thông tin lỗi', render: (l) => l.errorMessage || '—' },
             ]}
           />
-          <Pagination page={logPage} totalPages={logTotalPages} totalElements={logTotalElements} onPageChange={(p) => loadAll(p)} />
+          <Pagination
+            page={logPage}
+            totalPages={logTotalPages}
+            totalElements={logTotalElements}
+            onPageChange={(p) => loadAll(p)}
+          />
         </Card>
       )}
 
       {tab === 'CONFIG' && isAdmin && (
-        <Card title="Cấu hình kết nối Google Sheets" subtitle="Service Account JSON luôn cấu hình qua biến môi trường Render/Server (không nhập secret trên trình duyệt)">
+        <Card
+          title="Cấu hình kết nối Google Sheets"
+          subtitle="Service Account JSON luôn cấu hình qua biến môi trường Render/Server (không nhập secret trên trình duyệt)"
+        >
           <form onSubmit={handleSaveConfig} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
@@ -743,7 +947,9 @@ export function GoogleSheetsPage() {
                 min={30}
                 max={86400}
                 value={cfgForm.syncIntervalSeconds}
-                onChange={(e) => setCfgForm({ ...cfgForm, syncIntervalSeconds: Number(e.target.value) })}
+                onChange={(e) =>
+                  setCfgForm({ ...cfgForm, syncIntervalSeconds: Number(e.target.value) })
+                }
               />
             </div>
 
@@ -762,7 +968,8 @@ export function GoogleSheetsPage() {
 
             <div className="space-y-2">
               <div className="text-sm font-medium text-ocean-text flex items-center gap-1.5">
-                <Settings2 className="h-4 w-4 text-ocean-primary" /> Chọn module tham gia đồng bộ tự động
+                <Settings2 className="h-4 w-4 text-ocean-primary" /> Chọn module tham gia đồng bộ tự
+                động
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 bg-ocean-surface/60 p-3 rounded-lg">
                 {(overview.modules || []).map((m) => (
@@ -793,19 +1000,29 @@ export function GoogleSheetsPage() {
       <Modal
         open={Boolean(resolvingConflict)}
         onClose={() => setResolvingConflict(null)}
-        title={resolvingConflict ? `Xử lý xung đột: ${resolvingConflict.stableKey}` : 'Xử lý xung đột'}
+        title={
+          resolvingConflict ? `Xử lý xung đột: ${resolvingConflict.stableKey}` : 'Xử lý xung đột'
+        }
         maxWidth="max-w-3xl"
       >
         {resolvingConflict && (
           <div className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-lg border border-ocean-border/20 p-3 bg-ocean-surface/60">
-                <div className="font-semibold text-ocean-primary-strong mb-1">Dữ liệu hiện tại trên HomeHub</div>
-                <pre className="whitespace-pre-wrap break-all font-mono text-[11px]">{resolvingConflict.localSnapshotJson}</pre>
+                <div className="font-semibold text-ocean-primary-strong mb-1">
+                  Dữ liệu hiện tại trên HomeHub
+                </div>
+                <pre className="whitespace-pre-wrap break-all font-mono text-[11px]">
+                  {resolvingConflict.localSnapshotJson}
+                </pre>
               </div>
               <div className="rounded-lg border border-amber-300 p-3 bg-amber-50/60">
-                <div className="font-semibold text-amber-800 mb-1">Dữ liệu đọc từ Google Sheets</div>
-                <pre className="whitespace-pre-wrap break-all font-mono text-[11px]">{resolvingConflict.remoteSnapshotJson}</pre>
+                <div className="font-semibold text-amber-800 mb-1">
+                  Dữ liệu đọc từ Google Sheets
+                </div>
+                <pre className="whitespace-pre-wrap break-all font-mono text-[11px]">
+                  {resolvingConflict.remoteSnapshotJson}
+                </pre>
               </div>
             </div>
 
@@ -816,13 +1033,28 @@ export function GoogleSheetsPage() {
             />
 
             <div className="flex flex-wrap justify-end gap-2 pt-2">
-              <Button size="sm" variant="secondary" loading={busyAction === 'RESOLVE'} onClick={() => handleResolveConflict('DISMISS')}>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={busyAction === 'RESOLVE'}
+                onClick={() => handleResolveConflict('DISMISS')}
+              >
                 Bỏ qua
               </Button>
-              <Button size="sm" variant="primary" loading={busyAction === 'RESOLVE'} onClick={() => handleResolveConflict('KEEP_HOMEHUB')}>
+              <Button
+                size="sm"
+                variant="primary"
+                loading={busyAction === 'RESOLVE'}
+                onClick={() => handleResolveConflict('KEEP_HOMEHUB')}
+              >
                 Giữ dữ liệu HomeHub
               </Button>
-              <Button size="sm" variant="success" loading={busyAction === 'RESOLVE'} onClick={() => handleResolveConflict('APPLY_SHEET')}>
+              <Button
+                size="sm"
+                variant="success"
+                loading={busyAction === 'RESOLVE'}
+                onClick={() => handleResolveConflict('APPLY_SHEET')}
+              >
                 Áp dụng từ Google Sheets
               </Button>
             </div>

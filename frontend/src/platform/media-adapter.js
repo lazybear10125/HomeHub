@@ -5,7 +5,7 @@ function isUserCancellationError(err) {
   return (
     msg.includes('cancel') ||
     msg.includes('no image picked') ||
-    msg.includes('user denied') === false && msg.includes('dismissed')
+    (msg.includes('user denied') === false && msg.includes('dismissed'))
   );
 }
 
@@ -50,7 +50,7 @@ export const mediaAdapter = {
           const status = await navigator.permissions.query({ name: 'camera' });
           if (status.state === 'denied') {
             throw new Error(
-              'Quyền truy cập Camera đã bị chặn trên trình duyệt. Vui lòng cấp quyền trong cài đặt trang web.'
+              'Quyền truy cập Camera đã bị chặn trên trình duyệt. Vui lòng cấp quyền trong cài đặt trang web.',
             );
           }
         } catch (err) {
@@ -81,7 +81,7 @@ export const mediaAdapter = {
 
     if (denied) {
       throw new Error(
-        'Ứng dụng chưa được cấp quyền Camera hoặc Thư viện ảnh. Vui lòng bật quyền trong Cài đặt thiết bị.'
+        'Ứng dụng chưa được cấp quyền Camera hoặc Thư viện ảnh. Vui lòng bật quyền trong Cài đặt thiết bị.',
       );
     }
     return true;

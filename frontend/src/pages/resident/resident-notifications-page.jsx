@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BellRing, CheckCheck, CreditCard, ExternalLink, FileText } from 'lucide-react';
 import { communicationApi, financeApi } from '../../services/endpoints';
@@ -42,7 +42,10 @@ export function ResidentNotificationsPage() {
   const [loadingFinanceDetail, setLoadingFinanceDetail] = useState(false);
 
   const loadNotifications = async (targetPage = notifPage) => {
-    const notifRes = await communicationApi.notifications({ page: targetPage, size: NOTIF_PAGE_SIZE });
+    const notifRes = await communicationApi.notifications({
+      page: targetPage,
+      size: NOTIF_PAGE_SIZE,
+    });
     setNotifications(notifRes.content || []);
     setNotifPage(notifRes.page ?? targetPage);
     setNotifTotalPages(notifRes.totalPages || 0);
@@ -57,22 +60,36 @@ export function ResidentNotificationsPage() {
     setAnnTotalElements(annRes.totalElements || 0);
   };
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      await Promise.all([loadNotifications(0), loadAnnouncements(0)]);
+      const [notifRes, annRes] = await Promise.all([
+        communicationApi.notifications({ page: 0, size: NOTIF_PAGE_SIZE }),
+        communicationApi.announcements({ page: 0, size: ANN_PAGE_SIZE }),
+      ]);
+      setNotifications(notifRes.content || []);
+      setNotifPage(notifRes.page ?? 0);
+      setNotifTotalPages(notifRes.totalPages || 0);
+      setNotifTotalElements(notifRes.totalElements || 0);
+      setAnnouncements(annRes.content || []);
+      setAnnPage(annRes.page ?? 0);
+      setAnnTotalPages(annRes.totalPages || 0);
+      setAnnTotalElements(annRes.totalElements || 0);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     load();
-    notificationAdapter.checkPermission().then(setPermState).catch(() => {});
-  }, []);
+    notificationAdapter
+      .checkPermission()
+      .then(setPermState)
+      .catch(() => {});
+  }, [load]);
 
   const handleEnableDeviceNotifications = async () => {
     const next = await notificationAdapter.requestPermission();
@@ -125,7 +142,9 @@ export function ResidentNotificationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-ocean-text">Thông báo của tôi</h1>
-          <p className="text-sm text-ocean-text/65 mt-1">Cập nhật hóa đơn, thanh toán, phản ánh và thông báo từ ban quản lý</p>
+          <p className="text-sm text-ocean-text/65 mt-1">
+            Cập nhật hóa đơn, thanh toán, phản ánh và thông báo từ ban quản lý
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {permState !== 'granted' && permState !== 'unavailable' && (
@@ -154,18 +173,22 @@ export function ResidentNotificationsPage() {
                       window.dispatchEvent(
                         new CustomEvent('homehub:open-chat-room', {
                           detail: { roomId: n.referenceId },
-                        })
+                        }),
                       );
                     } else if (isResident && n.referenceType === 'FINANCE_NOTIFICATION') {
                       openFinanceNotificationDetail(n.id);
                     }
                   }}
                   className={`rounded-lg border p-3.5 text-sm cursor-pointer transition-colors ${
-                    n.read ? 'border-ocean-border/15 bg-white' : 'border-ocean-primary/30 bg-ocean-surface-muted/60'
+                    n.read
+                      ? 'border-ocean-border/15 bg-white'
+                      : 'border-ocean-primary/30 bg-ocean-surface-muted/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-ocean-text">{localizeSlaPriorityText(n.title)}</span>
+                    <span className="font-semibold text-ocean-text">
+                      {localizeSlaPriorityText(n.title)}
+                    </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {isResident && n.referenceType === 'FINANCE_NOTIFICATION' && (
                         <Badge variant="info">Tài chính</Badge>
@@ -190,7 +213,9 @@ export function ResidentNotificationsPage() {
             page={notifPage}
             totalPages={notifTotalPages}
             totalElements={notifTotalElements}
-            onPageChange={(p) => loadNotifications(p).catch((err) => toast.error(extractApiError(err)))}
+            onPageChange={(p) =>
+              loadNotifications(p).catch((err) => toast.error(extractApiError(err)))
+            }
           />
         </Card>
 
@@ -204,7 +229,9 @@ export function ResidentNotificationsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-ocean-text">{a.title}</span>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {a.targetApartmentCode && <Badge variant="neutral">Căn hộ {a.targetApartmentCode}</Badge>}
+                      {a.targetApartmentCode && (
+                        <Badge variant="neutral">Căn hộ {a.targetApartmentCode}</Badge>
+                      )}
                       {a.targetType === 'ROLE' && a.targetRole && (
                         <Badge variant="warning">{ROLE_LABELS[a.targetRole] || a.targetRole}</Badge>
                       )}
@@ -225,7 +252,9 @@ export function ResidentNotificationsPage() {
             page={annPage}
             totalPages={annTotalPages}
             totalElements={annTotalElements}
-            onPageChange={(p) => loadAnnouncements(p).catch((err) => toast.error(extractApiError(err)))}
+            onPageChange={(p) =>
+              loadAnnouncements(p).catch((err) => toast.error(extractApiError(err)))
+            }
           />
         </Card>
       </div>
@@ -246,13 +275,17 @@ export function ResidentNotificationsPage() {
                 Kỳ {financeDetail.billingMonth}/{financeDetail.billingYear}
               </Badge>
               {financeDetail.nearestDueDate && (
-                <span>Hạn thanh toán: <strong>{formatDate(financeDetail.nearestDueDate)}</strong></span>
+                <span>
+                  Hạn thanh toán: <strong>{formatDate(financeDetail.nearestDueDate)}</strong>
+                </span>
               )}
             </div>
 
             <div className="rounded-lg bg-ocean-surface-muted/50 p-3 space-y-2 border border-ocean-border/15">
               <div className="font-medium text-ocean-text">{financeDetail.summary}</div>
-              <div className="whitespace-pre-line text-xs text-ocean-text/80">{financeDetail.description}</div>
+              <div className="whitespace-pre-line text-xs text-ocean-text/80">
+                {financeDetail.description}
+              </div>
               {financeDetail.paymentReminder && (
                 <div className="text-xs font-medium text-amber-700">
                   Nhắc thanh toán: {financeDetail.paymentReminder}
@@ -263,22 +296,31 @@ export function ResidentNotificationsPage() {
             <div className="grid grid-cols-3 gap-3 rounded-lg border border-ocean-border/15 p-3">
               <div>
                 <div className="text-xs text-ocean-text/60">Tổng tiền</div>
-                <div className="font-semibold text-ocean-text">{formatCurrency(financeDetail.totalAmount)}</div>
+                <div className="font-semibold text-ocean-text">
+                  {formatCurrency(financeDetail.totalAmount)}
+                </div>
               </div>
               <div>
                 <div className="text-xs text-ocean-text/60">Đã thanh toán</div>
-                <div className="font-semibold text-emerald-600">{formatCurrency(financeDetail.paidAmount)}</div>
+                <div className="font-semibold text-emerald-600">
+                  {formatCurrency(financeDetail.paidAmount)}
+                </div>
               </div>
               <div>
                 <div className="text-xs text-ocean-text/60">Còn nợ</div>
-                <div className="font-semibold text-red-600">{formatCurrency(financeDetail.remainingAmount)}</div>
+                <div className="font-semibold text-red-600">
+                  {formatCurrency(financeDetail.remainingAmount)}
+                </div>
               </div>
             </div>
 
             <div className="space-y-2">
               <div className="font-medium text-ocean-text">Các khoản phí / hóa đơn liên quan</div>
               {(financeDetail.invoices || []).map((inv) => {
-                const meta = INVOICE_STATUS_META[inv.status] || { label: inv.status, variant: 'neutral' };
+                const meta = INVOICE_STATUS_META[inv.status] || {
+                  label: inv.status,
+                  variant: 'neutral',
+                };
                 const canPay = Number(inv.remainingAmount) > 0 && inv.status !== 'CANCELLED';
                 return (
                   <div
@@ -287,12 +329,14 @@ export function ResidentNotificationsPage() {
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-ocean-primary-strong">{inv.invoiceCode}</span>
+                        <span className="font-semibold text-ocean-primary-strong">
+                          {inv.invoiceCode}
+                        </span>
                         <Badge variant={meta.variant}>{meta.label}</Badge>
                       </div>
                       <div className="text-xs text-ocean-text/70">
-                        {(inv.feeNames || []).length > 0 ? inv.feeNames.join(', ') : 'Phí dịch vụ'} · Hạn:{' '}
-                        {formatDate(inv.dueDate)}
+                        {(inv.feeNames || []).length > 0 ? inv.feeNames.join(', ') : 'Phí dịch vụ'}{' '}
+                        · Hạn: {formatDate(inv.dueDate)}
                       </div>
                       <div className="text-xs text-ocean-text/80">
                         Tổng: <strong>{formatCurrency(inv.totalAmount)}</strong> · Còn nợ:{' '}

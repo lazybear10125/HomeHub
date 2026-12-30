@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -23,19 +23,8 @@ import {
 } from '../../utils/formatters';
 import { authAlert, authToast, mapAuthApiError } from '../../utils/swal';
 import { fileAdapter } from '../../platform';
-import {
-  Badge,
-  Button,
-  Card,
-  Input,
-  Select,
-  Textarea,
-} from '../../components/ui';
-import {
-  DataTable,
-  Pagination,
-  SearchFilterBar,
-} from '../../components/data-table';
+import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
+import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 
 export function ResidencyRequestsPage() {
@@ -84,35 +73,41 @@ export function ResidencyRequestsPage() {
 
   const debouncedKeyword = useDebounce(keyword);
 
-  const load = async (targetPage = page) => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await residencyApi.managerRequests({
-        keyword: debouncedKeyword || undefined,
-        requestType: requestType || undefined,
-        status: statusFilter || undefined,
-        page: targetPage,
-        size: 10,
-      });
-      setItems(res.content || []);
-      setPage(res.page);
-      setTotalPages(res.totalPages);
-      setTotalElements(res.totalElements);
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(
+    async (targetPage = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await residencyApi.managerRequests({
+          keyword: debouncedKeyword || undefined,
+          requestType: requestType || undefined,
+          status: statusFilter || undefined,
+          page: targetPage,
+          size: 10,
+        });
+        setItems(res.content || []);
+        setPage(res.page);
+        setTotalPages(res.totalPages);
+        setTotalElements(res.totalElements);
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [debouncedKeyword, requestType, statusFilter],
+  );
 
   useEffect(() => {
-    buildingApi.buildings().then(setBuildings).catch(() => {});
+    buildingApi
+      .buildings()
+      .then(setBuildings)
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     load(0);
-  }, [debouncedKeyword, requestType, statusFilter]);
+  }, [load]);
 
   const openDetail = async (id) => {
     try {
@@ -206,7 +201,8 @@ export function ResidencyRequestsPage() {
         idCardNumber: offlineForm.idCardNumber.trim() || undefined,
         requestType: offlineForm.requestType,
         alsoResiding: offlineForm.requestType === 'OWNERSHIP' ? offlineForm.alsoResiding : false,
-        ownershipType: offlineForm.requestType === 'OWNERSHIP' ? offlineForm.ownershipType : undefined,
+        ownershipType:
+          offlineForm.requestType === 'OWNERSHIP' ? offlineForm.ownershipType : undefined,
         ownershipPercentage:
           offlineForm.requestType === 'OWNERSHIP'
             ? Number(offlineForm.ownershipType === 'SOLE' ? 100 : offlineForm.ownershipPercentage)
@@ -323,7 +319,8 @@ export function ResidencyRequestsPage() {
   const handleDownloadProtectedDocument = async (doc) => {
     try {
       const response = await residencyApi.downloadDocumentBlob(doc.id);
-      const contentType = doc.contentType || response.headers?.['content-type'] || 'application/pdf';
+      const contentType =
+        doc.contentType || response.headers?.['content-type'] || 'application/pdf';
       const result = await fileAdapter.downloadBlobFile({
         blob: response.data,
         fileName: doc.fileName || `document-${doc.id}`,
@@ -345,9 +342,7 @@ export function ResidencyRequestsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ocean-text">
-            Xác minh hồ sơ cư trú & sở hữu
-          </h1>
+          <h1 className="text-2xl font-semibold text-ocean-text">Xác minh hồ sơ cư trú & sở hữu</h1>
           <p className="text-sm text-ocean-text/65 mt-1">
             Kiểm tra tài liệu pháp lý, phê duyệt hoặc từ chối yêu cầu liên kết căn hộ của cư dân
           </p>
@@ -431,15 +426,13 @@ export function ResidencyRequestsPage() {
               title: 'Loại hồ sơ',
               render: (r) => (
                 <div>
-                  <div className="font-medium">
-                    {RESIDENCY_REQUEST_TYPE_LABELS[r.requestType]}
-                  </div>
+                  <div className="font-medium">{RESIDENCY_REQUEST_TYPE_LABELS[r.requestType]}</div>
                   <div className="text-xs text-ocean-text/60">
                     {r.requestType === 'OWNERSHIP'
                       ? `${r.alsoResiding ? 'Sở hữu + cư trú' : 'Chỉ sở hữu'} · ${r.ownershipPercentage ?? 100}%`
                       : r.requestType === 'TENANCY'
-                      ? `${formatDate(r.startDate)} → ${formatDate(r.endDate)}`
-                      : `Từ ${formatDate(r.startDate)}${r.sponsorName ? ` · BL: ${r.sponsorName}` : ''}`}
+                        ? `${formatDate(r.startDate)} → ${formatDate(r.endDate)}`
+                        : `Từ ${formatDate(r.startDate)}${r.sponsorName ? ` · BL: ${r.sponsorName}` : ''}`}
                   </div>
                   <div className="text-[11px] text-ocean-primary mt-0.5">
                     {REGISTRATION_CHANNEL_LABELS[r.channel] || r.channel || 'Trực tuyến'}
@@ -474,7 +467,12 @@ export function ResidencyRequestsPage() {
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
               render: (r) => (
-                <Button size="sm" variant="secondary" className="!px-2 !gap-1" onClick={() => openDetail(r.id)}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="!px-2 !gap-1"
+                  onClick={() => openDetail(r.id)}
+                >
                   <Eye className="h-3.5 w-3.5 shrink-0" /> Kiểm tra
                 </Button>
               ),
@@ -511,7 +509,8 @@ export function ResidencyRequestsPage() {
                   SĐT: {detail.residentPhone} · Email: {detail.residentEmail || '—'}
                 </div>
                 <div className="text-xs text-ocean-text/75">
-                  CCCD khai báo: {detail.idCardNumber || detail.residentIdCardNumber || 'Chưa cung cấp'}
+                  CCCD khai báo:{' '}
+                  {detail.idCardNumber || detail.residentIdCardNumber || 'Chưa cung cấp'}
                 </div>
               </div>
 
@@ -520,7 +519,9 @@ export function ResidencyRequestsPage() {
                   Thông tin căn hộ & quan hệ
                 </div>
                 <div>
-                  Căn hộ <strong>{detail.apartmentCode}</strong> ({detail.buildingName ? `${detail.buildingName} · ` : ''}{detail.floorName})
+                  Căn hộ <strong>{detail.apartmentCode}</strong> (
+                  {detail.buildingName ? `${detail.buildingName} · ` : ''}
+                  {detail.floorName})
                 </div>
                 <div className="text-xs text-ocean-text/75">
                   Loại: <strong>{RESIDENCY_REQUEST_TYPE_LABELS[detail.requestType]}</strong>
@@ -528,7 +529,8 @@ export function ResidencyRequestsPage() {
                     ` (${OWNERSHIP_TYPE_LABELS[detail.ownershipType] || 'Chủ sở hữu'} · ${detail.ownershipPercentage ?? 100}%)`}
                 </div>
                 <div className="text-xs text-ocean-text/75">
-                  Kênh đăng ký: <strong>{REGISTRATION_CHANNEL_LABELS[detail.channel] || 'Trực tuyến'}</strong>
+                  Kênh đăng ký:{' '}
+                  <strong>{REGISTRATION_CHANNEL_LABELS[detail.channel] || 'Trực tuyến'}</strong>
                   {detail.createdByName ? ` · Người lập: ${detail.createdByName}` : ''}
                 </div>
                 <div className="text-xs text-ocean-text/75">
@@ -602,9 +604,7 @@ export function ResidencyRequestsPage() {
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-ocean-text/60">
-                  Chưa có tài liệu đính kèm nào.
-                </p>
+                <p className="text-xs text-ocean-text/60">Chưa có tài liệu đính kèm nào.</p>
               )}
             </div>
 
@@ -681,19 +681,22 @@ export function ResidencyRequestsPage() {
                 className="space-y-3 pt-4 border-t border-ocean-border/10"
               >
                 <Textarea
-                  label={actionMode === 'MORE_INFO' ? 'Thông tin/tài liệu yêu cầu cư dân bổ sung (bắt buộc)' : 'Lý do từ chối (bắt buộc)'}
+                  label={
+                    actionMode === 'MORE_INFO'
+                      ? 'Thông tin/tài liệu yêu cầu cư dân bổ sung (bắt buộc)'
+                      : 'Lý do từ chối (bắt buộc)'
+                  }
                   required
-                  placeholder={actionMode === 'MORE_INFO'
-                    ? 'Ví dụ: Vui lòng tải lên thêm bản chụp trang có số căn hộ trên HĐMB hoặc CCCD rõ nét...'
-                    : 'Nêu rõ giấy tờ không hợp lệ hoặc lý do từ chối...'}
+                  placeholder={
+                    actionMode === 'MORE_INFO'
+                      ? 'Ví dụ: Vui lòng tải lên thêm bản chụp trang có số căn hộ trên HĐMB hoặc CCCD rõ nét...'
+                      : 'Nêu rõ giấy tờ không hợp lệ hoặc lý do từ chối...'
+                  }
                   value={actionReason}
                   onChange={(e) => setActionReason(e.target.value)}
                 />
                 <div className="flex justify-end gap-2">
-                  <Button
-                    variant="secondary"
-                    onClick={() => setActionMode(null)}
-                  >
+                  <Button variant="secondary" onClick={() => setActionMode(null)}>
                     Quay lại
                   </Button>
                   <Button
@@ -758,7 +761,11 @@ export function ResidencyRequestsPage() {
                   value={offlineFloorInput}
                   onChange={(e) => setOfflineFloorInput(e.target.value)}
                 />
-                <Button type="button" loading={offlineAptLoading} onClick={handleLookupOfflineApartment}>
+                <Button
+                  type="button"
+                  loading={offlineAptLoading}
+                  onClick={handleLookupOfflineApartment}
+                >
                   <Search className="h-4 w-4" /> Tìm căn hộ
                 </Button>
               </div>
@@ -789,7 +796,11 @@ export function ResidencyRequestsPage() {
                   value={offlineAptNum}
                   onChange={(e) => setOfflineAptNum(e.target.value)}
                 />
-                <Button type="button" loading={offlineAptLoading} onClick={handleLookupOfflineApartment}>
+                <Button
+                  type="button"
+                  loading={offlineAptLoading}
+                  onClick={handleLookupOfflineApartment}
+                >
                   <Search className="h-4 w-4" /> Tra cứu
                 </Button>
               </div>
@@ -797,7 +808,9 @@ export function ResidencyRequestsPage() {
 
             {offlineAptInfo && (
               <div className="rounded-lg border border-semantic-success/30 bg-emerald-50/70 px-3 py-2 text-xs text-ocean-text">
-                Căn hộ đã chọn: <strong>{offlineAptInfo.apartmentCode}</strong> — {offlineAptInfo.buildingName || 'Tòa nhà'} · {offlineAptInfo.floorName} · Số căn {offlineAptInfo.apartmentNumber} · {offlineAptInfo.area} m²
+                Căn hộ đã chọn: <strong>{offlineAptInfo.apartmentCode}</strong> —{' '}
+                {offlineAptInfo.buildingName || 'Tòa nhà'} · {offlineAptInfo.floorName} · Số căn{' '}
+                {offlineAptInfo.apartmentNumber} · {offlineAptInfo.area} m²
               </div>
             )}
           </div>
@@ -879,18 +892,24 @@ export function ResidencyRequestsPage() {
                 step="0.01"
                 disabled={offlineForm.ownershipType === 'SOLE'}
                 value={offlineForm.ownershipPercentage}
-                onChange={(e) => setOfflineForm((f) => ({ ...f, ownershipPercentage: e.target.value }))}
+                onChange={(e) =>
+                  setOfflineForm((f) => ({ ...f, ownershipPercentage: e.target.value }))
+                }
               />
               <Input
                 label="Số GCN / Hợp đồng mua bán"
                 value={offlineForm.ownershipCertificateNo}
-                onChange={(e) => setOfflineForm((f) => ({ ...f, ownershipCertificateNo: e.target.value }))}
+                onChange={(e) =>
+                  setOfflineForm((f) => ({ ...f, ownershipCertificateNo: e.target.value }))
+                }
               />
               <label className="sm:col-span-3 flex items-center gap-2 text-xs text-ocean-text">
                 <input
                   type="checkbox"
                   checked={offlineForm.alsoResiding}
-                  onChange={(e) => setOfflineForm((f) => ({ ...f, alsoResiding: e.target.checked }))}
+                  onChange={(e) =>
+                    setOfflineForm((f) => ({ ...f, alsoResiding: e.target.checked }))
+                  }
                 />
                 Chủ sở hữu trực tiếp cư trú tại căn hộ này
               </label>

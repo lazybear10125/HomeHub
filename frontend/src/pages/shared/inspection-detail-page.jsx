@@ -20,7 +20,16 @@ import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { fileAdapter } from '../../platform';
 import { extractApiError, formatDateTime } from '../../utils/formatters';
-import { Badge, Button, Card, ErrorState, Input, LoadingState, Select, Textarea } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Input,
+  LoadingState,
+  Select,
+  Textarea,
+} from '../../components/ui';
 import { FileUpload } from '../../components/file-upload';
 import { Modal } from '../../components/modal';
 import { INSPECTION_STATUS_META, INSPECTION_WORK_TYPE_LABELS } from './inspections-page';
@@ -154,7 +163,7 @@ export function InspectionDetailPage({ technicianMode = false }) {
   };
 
   const handleSaveChecklistSilently = async () => {
-    if (!canEditChecklist || !(detail?.checklistItems?.length)) return;
+    if (!canEditChecklist || !detail?.checklistItems?.length) return;
     await inspectionApi.saveChecklistResults(id, {
       items: detail.checklistItems.map((it) => ({
         itemId: it.id,
@@ -167,7 +176,7 @@ export function InspectionDetailPage({ technicianMode = false }) {
 
   const handleSubmitForApproval = async () => {
     const unfinishedMandatory = (detail?.checklistItems || []).filter(
-      (it) => it.mandatory && (checklistEdits[it.id]?.result || it.result) === 'PENDING'
+      (it) => it.mandatory && (checklistEdits[it.id]?.result || it.result) === 'PENDING',
     );
     if (unfinishedMandatory.length > 0) {
       toast.error(`Còn ${unfinishedMandatory.length} tiêu chí bắt buộc chưa có kết quả kiểm tra`);
@@ -242,10 +251,15 @@ export function InspectionDetailPage({ technicianMode = false }) {
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!detail) return null;
 
-  const statusMeta = INSPECTION_STATUS_META[detail.status] || { label: detail.status, variant: 'neutral' };
+  const statusMeta = INSPECTION_STATUS_META[detail.status] || {
+    label: detail.status,
+    variant: 'neutral',
+  };
   const ai = detail.latestAiAnalysis;
   const rec = detail.latestAcceptanceRecord;
-  const riskMeta = ai ? RISK_META[ai.riskLevel] || { label: ai.riskLevel, variant: 'neutral' } : null;
+  const riskMeta = ai
+    ? RISK_META[ai.riskLevel] || { label: ai.riskLevel, variant: 'neutral' }
+    : null;
 
   return (
     <div className="space-y-6">
@@ -267,7 +281,8 @@ export function InspectionDetailPage({ technicianMode = false }) {
         <div className="flex flex-wrap items-center gap-2">
           {canEditChecklist && (
             <Button variant="secondary" onClick={handleRunAiAnalysis} disabled={runningAi}>
-              <Bot className="h-4 w-4" /> {runningAi ? 'AI đang phân tích...' : 'AI phân tích kết quả'}
+              <Bot className="h-4 w-4" />{' '}
+              {runningAi ? 'AI đang phân tích...' : 'AI phân tích kết quả'}
             </Button>
           )}
           {canEditChecklist && (
@@ -319,12 +334,17 @@ export function InspectionDetailPage({ technicianMode = false }) {
             </div>
             <div>
               <span className="text-ocean-text/60">Thiết bị:</span>{' '}
-              <strong>{detail.assetCode ? `${detail.assetCode} - ${detail.assetName}` : 'Không gắn thiết bị'}</strong>
+              <strong>
+                {detail.assetCode
+                  ? `${detail.assetCode} - ${detail.assetName}`
+                  : 'Không gắn thiết bị'}
+              </strong>
             </div>
             <div>
               <span className="text-ocean-text/60">Vị trí:</span>{' '}
               <strong>
-                {detail.floorNumber ? `Tầng ${detail.floorNumber}` : ''} {detail.locationDetail || '—'}
+                {detail.floorNumber ? `Tầng ${detail.floorNumber}` : ''}{' '}
+                {detail.locationDetail || '—'}
               </strong>
             </div>
             <div>
@@ -347,7 +367,12 @@ export function InspectionDetailPage({ technicianMode = false }) {
             <div className="text-sm text-ocean-text/65 space-y-3">
               <p>Chưa có kết quả phân tích AI cho lần kiểm tra này.</p>
               {canEditChecklist && (
-                <Button variant="secondary" onClick={handleRunAiAnalysis} disabled={runningAi} className="w-full">
+                <Button
+                  variant="secondary"
+                  onClick={handleRunAiAnalysis}
+                  disabled={runningAi}
+                  className="w-full"
+                >
                   <Bot className="h-4 w-4" /> Chạy phân tích AI ngay
                 </Button>
               )}
@@ -362,7 +387,9 @@ export function InspectionDetailPage({ technicianMode = false }) {
                 <Badge variant="neutral">Hoàn thành {ai.completionPercentage}%</Badge>
               </div>
               {ai.fallbackReason && (
-                <div className="text-xs text-amber-700 bg-amber-50 rounded p-2">{ai.fallbackReason}</div>
+                <div className="text-xs text-amber-700 bg-amber-50 rounded p-2">
+                  {ai.fallbackReason}
+                </div>
               )}
               <div className="font-semibold text-ocean-primary-strong">
                 {DECISION_LABELS[ai.suggestedDecision] || ai.suggestedDecision}
@@ -410,7 +437,12 @@ export function InspectionDetailPage({ technicianMode = false }) {
         action={
           canEditChecklist && (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={handleRegenerateChecklist} disabled={regenerating}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={handleRegenerateChecklist}
+                disabled={regenerating}
+              >
                 <RefreshCw className="h-3.5 w-3.5" /> Tạo lại checklist AI
               </Button>
               <Button size="sm" onClick={handleSaveChecklist} disabled={savingChecklist}>
@@ -421,20 +453,31 @@ export function InspectionDetailPage({ technicianMode = false }) {
         }
       >
         {(detail.checklistItems || []).length === 0 ? (
-          <div className="text-sm text-ocean-text/60 py-4">Chưa có tiêu chí kiểm tra. Hãy bấm &quot;Tạo lại checklist AI&quot;.</div>
+          <div className="text-sm text-ocean-text/60 py-4">
+            Chưa có tiêu chí kiểm tra. Hãy bấm &quot;Tạo lại checklist AI&quot;.
+          </div>
         ) : (
           <div className="space-y-3">
             {detail.checklistItems.map((item) => {
-              const current = checklistEdits[item.id] || { result: item.result, note: item.note || '', evidenceImageUrl: item.evidenceImageUrl || '' };
+              const current = checklistEdits[item.id] || {
+                result: item.result,
+                note: item.note || '',
+                evidenceImageUrl: item.evidenceImageUrl || '',
+              };
               return (
-                <div key={item.id} className="rounded-lg border border-ocean-border/15 p-3 space-y-2">
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-ocean-border/15 p-3 space-y-2"
+                >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="font-medium text-sm text-ocean-text">
                         {item.itemOrder}. {item.criteriaName}{' '}
                         {item.mandatory && <span className="text-red-500">*</span>}
                       </div>
-                      <div className="text-xs text-ocean-text/65">{item.requirementDescription}</div>
+                      <div className="text-xs text-ocean-text/65">
+                        {item.requirementDescription}
+                      </div>
                     </div>
                     <Select
                       disabled={!canEditChecklist}
@@ -463,7 +506,7 @@ export function InspectionDetailPage({ technicianMode = false }) {
                           handleItemChange(
                             item.id,
                             'evidenceImageUrl',
-                            files?.[0]?.url || (typeof files?.[0] === 'string' ? files[0] : '')
+                            files?.[0]?.url || (typeof files?.[0] === 'string' ? files[0] : ''),
                           )
                         }
                       />
@@ -527,7 +570,15 @@ export function InspectionDetailPage({ technicianMode = false }) {
             <div className="space-y-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="info">{rec.recordCode}</Badge>
-                <Badge variant={rec.decision === 'APPROVED' ? 'success' : rec.decision === 'REJECTED' ? 'danger' : 'neutral'}>
+                <Badge
+                  variant={
+                    rec.decision === 'APPROVED'
+                      ? 'success'
+                      : rec.decision === 'REJECTED'
+                        ? 'danger'
+                        : 'neutral'
+                  }
+                >
                   {rec.decision}
                 </Badge>
               </div>
@@ -536,7 +587,9 @@ export function InspectionDetailPage({ technicianMode = false }) {
                 {rec.content}
               </pre>
               {records.length > 1 && (
-                <div className="text-xs text-ocean-text/60">Tổng cộng {records.length} phiên bản biên bản qua các lần kiểm tra.</div>
+                <div className="text-xs text-ocean-text/60">
+                  Tổng cộng {records.length} phiên bản biên bản qua các lần kiểm tra.
+                </div>
               )}
             </div>
           )}
@@ -548,7 +601,10 @@ export function InspectionDetailPage({ technicianMode = false }) {
           ) : (
             <div className="space-y-2.5 max-h-80 overflow-y-auto">
               {history.map((h) => (
-                <div key={h.id} className="rounded-lg border border-ocean-border/15 p-2.5 text-xs space-y-1">
+                <div
+                  key={h.id}
+                  className="rounded-lg border border-ocean-border/15 p-2.5 text-xs space-y-1"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-ocean-text flex items-center gap-1">
                       <History className="h-3.5 w-3.5 text-ocean-primary" />
@@ -565,7 +621,12 @@ export function InspectionDetailPage({ technicianMode = false }) {
         </Card>
       </div>
 
-      <Modal open={recordModalOpen} onClose={() => setRecordModalOpen(false)} title="Chỉnh sửa biên bản nghiệm thu" maxWidth="max-w-2xl">
+      <Modal
+        open={recordModalOpen}
+        onClose={() => setRecordModalOpen(false)}
+        title="Chỉnh sửa biên bản nghiệm thu"
+        maxWidth="max-w-2xl"
+      >
         <form onSubmit={handleSaveAcceptanceRecord} className="space-y-4">
           <Input
             label="Tiêu đề biên bản"
@@ -601,20 +662,28 @@ export function InspectionDetailPage({ technicianMode = false }) {
           decisionModal.type === 'APPROVE'
             ? 'Xác nhận phê duyệt nghiệm thu'
             : decisionModal.type === 'REJECT'
-            ? 'Từ chối nghiệm thu'
-            : 'Yêu cầu khắc phục & kiểm tra lại'
+              ? 'Từ chối nghiệm thu'
+              : 'Yêu cầu khắc phục & kiểm tra lại'
         }
       >
         <form onSubmit={handleManagerDecision} className="space-y-4">
           <Textarea
-            label={decisionModal.type === 'REWORK' ? 'Nội dung cần khắc phục (bắt buộc)' : 'Ghi chú quyết định'}
+            label={
+              decisionModal.type === 'REWORK'
+                ? 'Nội dung cần khắc phục (bắt buộc)'
+                : 'Ghi chú quyết định'
+            }
             required={decisionModal.type === 'REWORK'}
             rows={3}
             value={decisionModal.text}
             onChange={(e) => setDecisionModal({ ...decisionModal, text: e.target.value })}
           />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setDecisionModal({ open: false, type: '', text: '' })}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setDecisionModal({ open: false, type: '', text: '' })}
+            >
               Hủy
             </Button>
             <Button

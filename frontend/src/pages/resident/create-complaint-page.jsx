@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -7,7 +7,15 @@ import { buildingApi, complaintsApi } from '../../services/endpoints';
 import { complaintSchema } from '../../schemas/forms';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError } from '../../utils/formatters';
-import { Button, Card, ErrorState, Input, LoadingState, Select, Textarea } from '../../components/ui';
+import {
+  Button,
+  Card,
+  ErrorState,
+  Input,
+  LoadingState,
+  Select,
+  Textarea,
+} from '../../components/ui';
 import { FileUpload } from '../../components/file-upload';
 
 export function CreateComplaintPage() {
@@ -28,11 +36,14 @@ export function CreateComplaintPage() {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(complaintSchema) });
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [apts, cats] = await Promise.all([buildingApi.myApartments(), complaintsApi.categories()]);
+      const [apts, cats] = await Promise.all([
+        buildingApi.myApartments(),
+        complaintsApi.categories(),
+      ]);
       setApartments(apts || []);
       setCategories(cats || []);
       reset({
@@ -48,11 +59,11 @@ export function CreateComplaintPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [prefill, reset]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const onSubmit = async (values) => {
     try {
@@ -76,7 +87,9 @@ export function CreateComplaintPage() {
           </Button>
           <div>
             <h1 className="text-2xl font-semibold text-ocean-text">Gửi phản ánh mới</h1>
-            <p className="text-sm text-ocean-text/65 mt-0.5">Mô tả chi tiết sự cố để ban quản lý tiếp nhận và xử lý nhanh nhất</p>
+            <p className="text-sm text-ocean-text/65 mt-0.5">
+              Mô tả chi tiết sự cố để ban quản lý tiếp nhận và xử lý nhanh nhất
+            </p>
           </div>
         </div>
         <Link to="/resident/complaints/ai-assistant">
@@ -92,16 +105,28 @@ export function CreateComplaintPage() {
             <Select label="Căn hộ" error={errors.apartmentId?.message} {...register('apartmentId')}>
               <option value="">-- Chọn căn hộ --</option>
               {apartments.map((a) => (
-                <option key={a.id} value={a.id}>{a.apartmentCode}</option>
+                <option key={a.id} value={a.id}>
+                  {a.apartmentCode}
+                </option>
               ))}
             </Select>
-            <Select label="Danh mục sự cố" error={errors.categoryId?.message} {...register('categoryId')}>
+            <Select
+              label="Danh mục sự cố"
+              error={errors.categoryId?.message}
+              {...register('categoryId')}
+            >
               <option value="">-- Chọn danh mục --</option>
               {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
               ))}
             </Select>
-            <Select label="Mức độ ưu tiên" error={errors.priority?.message} {...register('priority')}>
+            <Select
+              label="Mức độ ưu tiên"
+              error={errors.priority?.message}
+              {...register('priority')}
+            >
               <option value="LOW">Thấp</option>
               <option value="MEDIUM">Trung bình</option>
               <option value="HIGH">Cao</option>
@@ -109,9 +134,23 @@ export function CreateComplaintPage() {
             </Select>
           </div>
 
-          <Input label="Tiêu đề phản ánh" placeholder="VD: Rò rỉ nước bồn rửa" error={errors.title?.message} {...register('title')} />
-          <Input label="Vị trí xảy ra sự cố" placeholder="VD: Phòng tắm chính / Hành lang tầng 2" {...register('locationDetail')} />
-          <Textarea label="Mô tả chi tiết" rows={4} error={errors.description?.message} {...register('description')} />
+          <Input
+            label="Tiêu đề phản ánh"
+            placeholder="VD: Rò rỉ nước bồn rửa"
+            error={errors.title?.message}
+            {...register('title')}
+          />
+          <Input
+            label="Vị trí xảy ra sự cố"
+            placeholder="VD: Phòng tắm chính / Hành lang tầng 2"
+            {...register('locationDetail')}
+          />
+          <Textarea
+            label="Mô tả chi tiết"
+            rows={4}
+            error={errors.description?.message}
+            {...register('description')}
+          />
 
           <FileUpload
             label="Hình ảnh minh họa (tùy chọn, tối đa 5 ảnh)"
@@ -121,8 +160,12 @@ export function CreateComplaintPage() {
           />
 
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => navigate(-1)}>Hủy</Button>
-            <Button type="submit" loading={isSubmitting}>Gửi phản ánh</Button>
+            <Button variant="secondary" onClick={() => navigate(-1)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={isSubmitting}>
+              Gửi phản ánh
+            </Button>
           </div>
         </form>
       </Card>

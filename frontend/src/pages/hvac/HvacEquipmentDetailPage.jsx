@@ -1,11 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Wrench } from 'lucide-react';
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { hvacApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
-import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
+import {
+  extractApiError,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+} from '../../utils/formatters';
 import {
   formatShortTime,
   HVAC_EQUIPMENT_TYPE_LABELS,
@@ -36,7 +50,7 @@ export function HvacEquipmentDetailPage() {
   const [statusNote, setStatusNote] = useState('');
   const [error, setError] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -50,11 +64,11 @@ export function HvacEquipmentDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     load();
-  }, [id]);
+  }, [load]);
 
   const handleUpdateEquipmentStatus = async (e) => {
     e.preventDefault();
@@ -89,7 +103,10 @@ export function HvacEquipmentDetailPage() {
   if (!detail) return null;
 
   const eq = detail.equipment;
-  const statusMeta = HVAC_OPERATING_STATUS_META[eq.operatingStatus] || { label: eq.operatingStatus, variant: 'neutral' };
+  const statusMeta = HVAC_OPERATING_STATUS_META[eq.operatingStatus] || {
+    label: eq.operatingStatus,
+    variant: 'neutral',
+  };
   const chartData = [...(detail.sensorHistory || [])].reverse().map((s) => ({
     ...s,
     timeLabel: formatShortTime(s.recordedAt),
@@ -108,11 +125,14 @@ export function HvacEquipmentDetailPage() {
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold text-ocean-text">{eq.equipmentCode} — {eq.name}</h1>
+              <h1 className="text-2xl font-semibold text-ocean-text">
+                {eq.equipmentCode} — {eq.name}
+              </h1>
               <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
             </div>
             <p className="text-sm text-ocean-text/65 mt-0.5">
-              {HVAC_EQUIPMENT_TYPE_LABELS[eq.equipmentType] || eq.equipmentType} · {eq.buildingName} · Tầng {eq.floor} · {eq.zone}
+              {HVAC_EQUIPMENT_TYPE_LABELS[eq.equipmentType] || eq.equipmentType} · {eq.buildingName}{' '}
+              · Tầng {eq.floor} · {eq.zone}
             </p>
           </div>
         </div>
@@ -127,24 +147,57 @@ export function HvacEquipmentDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card title="Thông số kỹ thuật & Xử lý sự cố">
           <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-2"><dt className="text-ocean-text/65">Hãng sản xuất:</dt><dd className="font-medium">{eq.manufacturer || '—'}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-ocean-text/65">Model:</dt><dd className="font-medium">{eq.model || '—'}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-ocean-text/65">Serial:</dt><dd className="font-medium">{eq.serialNumber || '—'}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-ocean-text/65">Công suất:</dt><dd className="font-medium">{eq.ratedCapacity || '—'}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-ocean-text/65">Vị trí:</dt><dd className="font-medium">{eq.location || '—'}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-ocean-text/65">Kỹ thuật viên:</dt><dd className="font-medium">{eq.assignedTechnicianName || 'Chưa phân công'}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-ocean-text/65">Lắp đặt:</dt><dd className="font-medium">{formatDate(eq.installationDate)}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-ocean-text/65">Hết bảo hành:</dt><dd className="font-medium">{formatDate(eq.warrantyExpiryDate)}</dd></div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ocean-text/65">Hãng sản xuất:</dt>
+              <dd className="font-medium">{eq.manufacturer || '—'}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ocean-text/65">Model:</dt>
+              <dd className="font-medium">{eq.model || '—'}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ocean-text/65">Serial:</dt>
+              <dd className="font-medium">{eq.serialNumber || '—'}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ocean-text/65">Công suất:</dt>
+              <dd className="font-medium">{eq.ratedCapacity || '—'}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ocean-text/65">Vị trí:</dt>
+              <dd className="font-medium">{eq.location || '—'}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ocean-text/65">Kỹ thuật viên:</dt>
+              <dd className="font-medium">{eq.assignedTechnicianName || 'Chưa phân công'}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ocean-text/65">Lắp đặt:</dt>
+              <dd className="font-medium">{formatDate(eq.installationDate)}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ocean-text/65">Hết bảo hành:</dt>
+              <dd className="font-medium">{formatDate(eq.warrantyExpiryDate)}</dd>
+            </div>
           </dl>
-          {eq.description && <p className="mt-3 pt-3 border-t border-ocean-border/10 text-xs text-ocean-text/75">{eq.description}</p>}
+          {eq.description && (
+            <p className="mt-3 pt-3 border-t border-ocean-border/10 text-xs text-ocean-text/75">
+              {eq.description}
+            </p>
+          )}
 
-          <form onSubmit={handleUpdateEquipmentStatus} className="mt-4 pt-4 border-t border-ocean-border/15 space-y-2.5">
+          <form
+            onSubmit={handleUpdateEquipmentStatus}
+            className="mt-4 pt-4 border-t border-ocean-border/15 space-y-2.5"
+          >
             <div className="text-xs font-semibold uppercase tracking-wide text-ocean-text/70">
               Cập nhật trạng thái xử lý sự cố
             </div>
             <Select value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>
               {Object.entries(HVAC_OPERATING_STATUS_META).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
               ))}
             </Select>
             <Input
@@ -167,8 +220,24 @@ export function HvacEquipmentDetailPage() {
                 <YAxis tick={{ fontSize: 11 }} width={44} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="tempNum" name="Nhiệt độ (°C)" stroke="#007d9c" strokeWidth={2} dot={false} isAnimationActive={false} />
-                <Line type="monotone" dataKey="energyNum" name="Điện năng (kWh)" stroke="#D97706" strokeWidth={2} dot={false} isAnimationActive={false} />
+                <Line
+                  type="monotone"
+                  dataKey="tempNum"
+                  name="Nhiệt độ (°C)"
+                  stroke="#007d9c"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="energyNum"
+                  name="Điện năng (kWh)"
+                  stroke="#D97706"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -176,7 +245,10 @@ export function HvacEquipmentDetailPage() {
       </div>
 
       {/* Equipment Anomalies & Fault History */}
-      <Card title="Cảnh báo bất thường & Lịch sử lỗi thiết bị" subtitle="Theo dõi và cập nhật trạng thái xử lý sự cố kỹ thuật">
+      <Card
+        title="Cảnh báo bất thường & Lịch sử lỗi thiết bị"
+        subtitle="Theo dõi và cập nhật trạng thái xử lý sự cố kỹ thuật"
+      >
         <HvacAnomalyTable
           anomalies={detail.anomalies || []}
           busyId={busyAnomalyId}
@@ -193,13 +265,24 @@ export function HvacEquipmentDetailPage() {
             data={detail.maintenancePlans || []}
             emptyTitle="Chưa có kế hoạch bảo trì"
             columns={[
-              { key: 'maintenanceType', title: 'Loại', render: (p) => HVAC_MAINTENANCE_TYPE_LABELS[p.maintenanceType] || p.maintenanceType },
-              { key: 'scheduledDate', title: 'Ngày dự kiến', render: (p) => formatDate(p.scheduledDate) },
+              {
+                key: 'maintenanceType',
+                title: 'Loại',
+                render: (p) => HVAC_MAINTENANCE_TYPE_LABELS[p.maintenanceType] || p.maintenanceType,
+              },
+              {
+                key: 'scheduledDate',
+                title: 'Ngày dự kiến',
+                render: (p) => formatDate(p.scheduledDate),
+              },
               {
                 key: 'status',
                 title: 'Trạng thái',
                 render: (p) => {
-                  const m = HVAC_MAINTENANCE_STATUS_META[p.status] || { label: p.status, variant: 'neutral' };
+                  const m = HVAC_MAINTENANCE_STATUS_META[p.status] || {
+                    label: p.status,
+                    variant: 'neutral',
+                  };
                   return <Badge variant={m.variant}>{m.label}</Badge>;
                 },
               },
@@ -213,7 +296,11 @@ export function HvacEquipmentDetailPage() {
             data={detail.maintenanceHistory || []}
             emptyTitle="Chưa có lịch sử bảo trì"
             columns={[
-              { key: 'maintenanceDate', title: 'Ngày', render: (h) => formatDateTime(h.maintenanceDate) },
+              {
+                key: 'maintenanceDate',
+                title: 'Ngày',
+                render: (h) => formatDateTime(h.maintenanceDate),
+              },
               { key: 'result', title: 'Kết quả' },
               { key: 'cost', title: 'Chi phí mô phỏng', render: (h) => formatCurrency(h.cost) },
             ]}
@@ -231,14 +318,18 @@ export function HvacEquipmentDetailPage() {
               {
                 key: 'recommendedMode',
                 title: 'Chế độ',
-                render: (r) => `${HVAC_OPERATING_MODE_LABELS[r.recommendedMode] || r.recommendedMode} (${r.targetTemperature}°C)`,
+                render: (r) =>
+                  `${HVAC_OPERATING_MODE_LABELS[r.recommendedMode] || r.recommendedMode} (${r.targetTemperature}°C)`,
               },
               { key: 'explanation', title: 'Giải thích' },
               {
                 key: 'status',
                 title: 'Trạng thái',
                 render: (r) => {
-                  const m = HVAC_RECOMMENDATION_STATUS_META[r.status] || { label: r.status, variant: 'neutral' };
+                  const m = HVAC_RECOMMENDATION_STATUS_META[r.status] || {
+                    label: r.status,
+                    variant: 'neutral',
+                  };
                   return <Badge variant={m.variant}>{m.label}</Badge>;
                 },
               },
@@ -252,7 +343,13 @@ export function HvacEquipmentDetailPage() {
             data={detail.operationHistory || []}
             emptyTitle="Chưa có lịch sử vận hành"
             columns={[
-              { key: 'createdAt', title: 'Thời gian', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap text-xs', render: (o) => formatDateTime(o.createdAt) },
+              {
+                key: 'createdAt',
+                title: 'Thời gian',
+                className: 'whitespace-nowrap',
+                tdClassName: 'whitespace-nowrap text-xs',
+                render: (o) => formatDateTime(o.createdAt),
+              },
               {
                 key: 'decisionSource',
                 title: 'Nguồn',

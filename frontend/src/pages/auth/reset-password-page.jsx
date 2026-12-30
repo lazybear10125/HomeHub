@@ -1,28 +1,22 @@
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Lock,
-  ShieldCheck,
-} from "lucide-react";
-import { resetPasswordSchema } from "../../schemas/forms";
-import { authApi } from "../../services/endpoints";
-import { authAlert, mapAuthApiError } from "../../utils/swal";
-import { Button } from "../../components/ui";
-import { AuthLayout } from "../../components/auth/auth-layout";
-import { AuthInput } from "../../components/auth/auth-input";
-import { AuthButton } from "../../components/auth/auth-button";
-import { LoginShowcase } from "../../components/auth/login-showcase";
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Lock, ShieldCheck } from 'lucide-react';
+import { resetPasswordSchema } from '../../schemas/forms';
+import { authApi } from '../../services/endpoints';
+import { authAlert, mapAuthApiError } from '../../utils/swal';
+import { Button } from '../../components/ui';
+import { AuthLayout } from '../../components/auth/auth-layout';
+import { AuthInput } from '../../components/auth/auth-input';
+import { AuthButton } from '../../components/auth/auth-button';
+import { LoginShowcase } from '../../components/auth/login-showcase';
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const token = searchParams.get("token")?.trim() || "";
-  const [tokenError, setTokenError] = useState("");
+  const token = searchParams.get('token')?.trim() || '';
+  const [tokenError, setTokenError] = useState('');
 
   const {
     register,
@@ -30,17 +24,17 @@ export function ResetPasswordPage() {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(resetPasswordSchema),
-    defaultValues: { newPassword: "", confirmPassword: "" },
+    defaultValues: { newPassword: '', confirmPassword: '' },
   });
 
   const onSubmit = async (values) => {
     if (!token) return;
 
     const confirmed = await authAlert.confirm({
-      title: "Xác nhận đổi mật khẩu?",
-      text: "Sau khi đổi mật khẩu, các phiên đăng nhập hiện tại sẽ được đăng xuất để đảm bảo an toàn.",
-      confirmButtonText: "Đặt lại mật khẩu",
-      cancelButtonText: "Kiểm tra lại",
+      title: 'Xác nhận đổi mật khẩu?',
+      text: 'Sau khi đổi mật khẩu, các phiên đăng nhập hiện tại sẽ được đăng xuất để đảm bảo an toàn.',
+      confirmButtonText: 'Đặt lại mật khẩu',
+      cancelButtonText: 'Kiểm tra lại',
     });
     if (!confirmed) return;
 
@@ -51,21 +45,18 @@ export function ResetPasswordPage() {
         confirmPassword: values.confirmPassword,
       });
       await authAlert.success({
-        title: "Đổi mật khẩu thành công",
-        text: "Mật khẩu mới của bạn đã được cập nhật. Vui lòng đăng nhập lại.",
-        confirmButtonText: "Đăng nhập ngay",
+        title: 'Đổi mật khẩu thành công',
+        text: 'Mật khẩu mới của bạn đã được cập nhật. Vui lòng đăng nhập lại.',
+        confirmButtonText: 'Đăng nhập ngay',
       });
-      navigate("/login", { replace: true });
+      navigate('/login', { replace: true });
     } catch (err) {
-      const message = mapAuthApiError(
-        err,
-        "Không thể đặt lại mật khẩu. Vui lòng thử lại.",
-      );
+      const message = mapAuthApiError(err, 'Không thể đặt lại mật khẩu. Vui lòng thử lại.');
       if (err?.response?.status === 400) {
         setTokenError(message);
       }
       await authAlert.error({
-        title: "Đặt lại mật khẩu thất bại",
+        title: 'Đặt lại mật khẩu thất bại',
         text: message,
       });
     }
@@ -101,7 +92,7 @@ export function ResetPasswordPage() {
             </div>
             <p className="text-xs text-ocean-text/80 leading-relaxed">
               {tokenError ||
-                "Liên kết đặt lại mật khẩu bị thiếu, không hợp lệ hoặc đã hết hạn sử dụng. Vui lòng gửi lại yêu cầu mới."}
+                'Liên kết đặt lại mật khẩu bị thiếu, không hợp lệ hoặc đã hết hạn sử dụng. Vui lòng gửi lại yêu cầu mới.'}
             </p>
           </div>
 
@@ -112,22 +103,14 @@ export function ResetPasswordPage() {
               </Button>
             </Link>
             <Link to="/login" className="sm:w-auto">
-              <Button
-                variant="secondary"
-                size="md"
-                className="w-full h-11"
-              >
+              <Button variant="secondary" size="md" className="w-full h-11">
                 Đăng nhập
               </Button>
             </Link>
           </div>
         </div>
       ) : (
-        <form
-          onSubmit={handleSubmit(onSubmit)}
-          className="space-y-4"
-          noValidate
-        >
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-1">
             <AuthInput
               id="reset-new-password"
@@ -138,7 +121,7 @@ export function ResetPasswordPage() {
               autoComplete="new-password"
               placeholder="Nhập mật khẩu mới"
               error={errors.newPassword?.message}
-              {...register("newPassword")}
+              {...register('newPassword')}
             />
             {!errors.newPassword && (
               <p className="text-[11px] text-ocean-text/55">
@@ -156,7 +139,7 @@ export function ResetPasswordPage() {
             autoComplete="new-password"
             placeholder="Nhập lại mật khẩu mới"
             error={errors.confirmPassword?.message}
-            {...register("confirmPassword")}
+            {...register('confirmPassword')}
           />
 
           <AuthButton

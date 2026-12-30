@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ban, Edit2, Plus } from 'lucide-react';
@@ -37,58 +37,64 @@ export function VehiclesPage({ residentMode = false }) {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(vehicleSchema) });
 
-  const load = async (targetPage = page) => {
-    setLoading(true);
-    setError('');
-    try {
-      if (residentMode) {
-        const [myVehs, myApts] = await Promise.all([vehiclesApi.myVehicles(), buildingApi.myApartments()]);
-        const kw = debouncedKeyword.trim().toLowerCase();
-        const filtered = (myVehs || []).filter((v) => {
-          const matchKw =
-            !kw ||
-            v.licensePlate?.toLowerCase().includes(kw) ||
-            v.brand?.toLowerCase().includes(kw) ||
-            v.apartmentCode?.toLowerCase().includes(kw);
-          const matchType = !typeFilter || v.vehicleType === typeFilter;
-          const matchStatus = !statusFilter || v.status === statusFilter;
-          return matchKw && matchType && matchStatus;
-        });
-        const pageSize = 10;
-        const tp = Math.max(1, Math.ceil(filtered.length / pageSize));
-        const safePage = Math.min(targetPage, tp - 1);
-        setVehicles(filtered.slice(safePage * pageSize, (safePage + 1) * pageSize));
-        setApartments(myApts || []);
-        setPage(safePage);
-        setTotalPages(tp);
-        setTotalElements(filtered.length);
-      } else {
-        const [vehRes, aptRes] = await Promise.all([
-          vehiclesApi.list({
-            keyword: debouncedKeyword || undefined,
-            vehicleType: typeFilter || undefined,
-            status: statusFilter || undefined,
-            page: targetPage,
-            size: 10,
-          }),
-          buildingApi.apartments({ page: 0, size: 200 }),
-        ]);
-        setVehicles(vehRes.content || []);
-        setPage(vehRes.page);
-        setTotalPages(vehRes.totalPages);
-        setTotalElements(vehRes.totalElements);
-        setApartments(aptRes.content || []);
+  const load = useCallback(
+    async (targetPage = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        if (residentMode) {
+          const [myVehs, myApts] = await Promise.all([
+            vehiclesApi.myVehicles(),
+            buildingApi.myApartments(),
+          ]);
+          const kw = debouncedKeyword.trim().toLowerCase();
+          const filtered = (myVehs || []).filter((v) => {
+            const matchKw =
+              !kw ||
+              v.licensePlate?.toLowerCase().includes(kw) ||
+              v.brand?.toLowerCase().includes(kw) ||
+              v.apartmentCode?.toLowerCase().includes(kw);
+            const matchType = !typeFilter || v.vehicleType === typeFilter;
+            const matchStatus = !statusFilter || v.status === statusFilter;
+            return matchKw && matchType && matchStatus;
+          });
+          const pageSize = 10;
+          const tp = Math.max(1, Math.ceil(filtered.length / pageSize));
+          const safePage = Math.min(targetPage, tp - 1);
+          setVehicles(filtered.slice(safePage * pageSize, (safePage + 1) * pageSize));
+          setApartments(myApts || []);
+          setPage(safePage);
+          setTotalPages(tp);
+          setTotalElements(filtered.length);
+        } else {
+          const [vehRes, aptRes] = await Promise.all([
+            vehiclesApi.list({
+              keyword: debouncedKeyword || undefined,
+              vehicleType: typeFilter || undefined,
+              status: statusFilter || undefined,
+              page: targetPage,
+              size: 10,
+            }),
+            buildingApi.apartments({ page: 0, size: 200 }),
+          ]);
+          setVehicles(vehRes.content || []);
+          setPage(vehRes.page);
+          setTotalPages(vehRes.totalPages);
+          setTotalElements(vehRes.totalElements);
+          setApartments(aptRes.content || []);
+        }
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [debouncedKeyword, typeFilter, statusFilter, residentMode],
+  );
 
   useEffect(() => {
     load(0);
-  }, [debouncedKeyword, typeFilter, statusFilter, residentMode]);
+  }, [load]);
 
   const openCreate = () => {
     setEditing(null);
@@ -152,7 +158,9 @@ export function VehiclesPage({ residentMode = false }) {
           <h1 className="text-2xl font-semibold text-ocean-text">
             {residentMode ? 'Phương tiện của tôi' : 'Quản lý phương tiện'}
           </h1>
-          <p className="text-sm text-ocean-text/65 mt-1">Đăng ký, tra cứu biển số và theo dõi trạng thái gửi xe</p>
+          <p className="text-sm text-ocean-text/65 mt-1">
+            Đăng ký, tra cứu biển số và theo dõi trạng thái gửi xe
+          </p>
         </div>
         <Button onClick={openCreate}>
           <Plus className="h-4 w-4" /> Đăng ký phương tiện
@@ -160,14 +168,26 @@ export function VehiclesPage({ residentMode = false }) {
       </div>
 
       <Card>
-        <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm biển số, căn hộ, hãng xe...">
-          <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-40">
+        <SearchFilterBar
+          searchValue={keyword}
+          onSearchChange={setKeyword}
+          searchPlaceholder="Tìm biển số, căn hộ, hãng xe..."
+        >
+          <Select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="w-40"
+          >
             <option value="">Tất cả loại xe</option>
             <option value="MOTORBIKE">Xe máy</option>
             <option value="CAR">Ô tô</option>
             <option value="OTHER">Khác</option>
           </Select>
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-40">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-40"
+          >
             <option value="">Mọi trạng thái</option>
             <option value="ACTIVE">Đang hoạt động</option>
             <option value="INACTIVE">Ngừng đăng ký</option>
@@ -186,7 +206,9 @@ export function VehiclesPage({ residentMode = false }) {
               title: 'Biển số',
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
-              render: (v) => <span className="font-semibold text-ocean-text">{v.licensePlate}</span>,
+              render: (v) => (
+                <span className="font-semibold text-ocean-text">{v.licensePlate}</span>
+              ),
             },
             {
               key: 'vehicleType',
@@ -195,8 +217,17 @@ export function VehiclesPage({ residentMode = false }) {
               tdClassName: 'whitespace-nowrap',
               render: (v) => VEHICLE_TYPE_LABELS[v.vehicleType] || v.vehicleType,
             },
-            { key: 'brand', title: 'Hãng / Dòng xe', render: (v) => [v.brand, v.model].filter(Boolean).join(' ') || '—' },
-            { key: 'apartmentCode', title: 'Căn hộ', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap' },
+            {
+              key: 'brand',
+              title: 'Hãng / Dòng xe',
+              render: (v) => [v.brand, v.model].filter(Boolean).join(' ') || '—',
+            },
+            {
+              key: 'apartmentCode',
+              title: 'Căn hộ',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+            },
             { key: 'residentName', title: 'Chủ phương tiện' },
             {
               key: 'registeredAt',
@@ -227,7 +258,12 @@ export function VehiclesPage({ residentMode = false }) {
                     <Button size="sm" variant="ghost" onClick={() => openEdit(v)} title="Sửa">
                       <Edit2 className="h-4 w-4" />
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setDeactivateTarget(v)} title="Ngừng đăng ký">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setDeactivateTarget(v)}
+                      title="Ngừng đăng ký"
+                    >
                       <Ban className="h-4 w-4 text-semantic-danger" />
                     </Button>
                   </div>
@@ -235,24 +271,49 @@ export function VehiclesPage({ residentMode = false }) {
             },
           ]}
         />
-        <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          onPageChange={(p) => load(p)}
+        />
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Cập nhật phương tiện' : 'Đăng ký phương tiện'}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? 'Cập nhật phương tiện' : 'Đăng ký phương tiện'}
+      >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <Select label="Căn hộ" error={errors.apartmentId?.message} disabled={Boolean(editing)} {...register('apartmentId')}>
+          <Select
+            label="Căn hộ"
+            error={errors.apartmentId?.message}
+            disabled={Boolean(editing)}
+            {...register('apartmentId')}
+          >
             <option value="">-- Chọn căn hộ --</option>
             {apartments.map((a) => (
-              <option key={a.id} value={a.id}>{a.apartmentCode}</option>
+              <option key={a.id} value={a.id}>
+                {a.apartmentCode}
+              </option>
             ))}
           </Select>
           <div className="grid grid-cols-2 gap-3">
-            <Select label="Loại xe" error={errors.vehicleType?.message} {...register('vehicleType')}>
+            <Select
+              label="Loại xe"
+              error={errors.vehicleType?.message}
+              {...register('vehicleType')}
+            >
               <option value="MOTORBIKE">Xe máy</option>
               <option value="CAR">Ô tô</option>
               <option value="OTHER">Khác</option>
             </Select>
-            <Input label="Biển số xe" placeholder="VD: 29H1-12345" error={errors.licensePlate?.message} {...register('licensePlate')} />
+            <Input
+              label="Biển số xe"
+              placeholder="VD: 29H1-12345"
+              error={errors.licensePlate?.message}
+              {...register('licensePlate')}
+            />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <Input label="Hãng xe" {...register('brand')} />
@@ -261,8 +322,12 @@ export function VehiclesPage({ residentMode = false }) {
           </div>
           <Textarea label="Ghi chú" {...register('note')} />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={isSubmitting}>Lưu</Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={isSubmitting}>
+              Lưu
+            </Button>
           </div>
         </form>
       </Modal>

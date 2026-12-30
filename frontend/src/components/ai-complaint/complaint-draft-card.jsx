@@ -1,13 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  FileEdit,
-  Info,
-  Pencil,
-  Sparkles,
-} from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, FileEdit, Info, Pencil, Sparkles } from 'lucide-react';
 import { PRIORITY_META } from '../../utils/formatters';
 import { Badge, Button, Card, Input, Select, Textarea } from '../ui';
 import { FileUpload } from '../file-upload';
@@ -33,7 +25,7 @@ export function ComplaintDraftCard({
     if (readyForReview && !hasErrors) {
       setIsEditing(false);
     }
-  }, [readyForReview]);
+  }, [readyForReview, hasErrors]);
 
   useEffect(() => {
     if (hasErrors) {
@@ -131,7 +123,9 @@ export function ComplaintDraftCard({
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                   <Badge variant={priorityMeta.variant}>{priorityMeta.label}</Badge>
                   {aiPriorityLabel && (
-                    <span className="text-xs text-ocean-text/65">(AI gợi ý: {aiPriorityLabel})</span>
+                    <span className="text-xs text-ocean-text/65">
+                      (AI gợi ý: {aiPriorityLabel})
+                    </span>
                   )}
                 </div>
               </div>
@@ -266,7 +260,8 @@ export function ComplaintDraftCard({
         <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900 flex items-start gap-2 break-words">
           <Info className="h-4 w-4 text-semantic-warning shrink-0 mt-0.5" />
           <span>
-            Lưu ý trước khi gửi: Các giá trị AI gợi ý chỉ mang tính hỗ trợ. Vui lòng kiểm tra kỹ căn hộ, vị trí và nội dung trước khi bấm <strong>Xác nhận gửi phản ánh</strong>.
+            Lưu ý trước khi gửi: Các giá trị AI gợi ý chỉ mang tính hỗ trợ. Vui lòng kiểm tra kỹ căn
+            hộ, vị trí và nội dung trước khi bấm <strong>Xác nhận gửi phản ánh</strong>.
           </span>
         </div>
 

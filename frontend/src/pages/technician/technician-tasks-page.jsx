@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Eye, Undo2 } from 'lucide-react';
 import { complaintsApi } from '../../services/endpoints';
@@ -27,35 +27,38 @@ export function TechnicianTasksPage() {
   const [returnReason, setReturnReason] = useState('');
   const [returning, setReturning] = useState(false);
 
-  const load = async (targetPage = page) => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await complaintsApi.myTasks({
-        onlyCurrent,
-        status: statusFilter || undefined,
-        page: targetPage,
-        size: 10,
-      });
-      setTasks(res.content || []);
-      setPage(res.page);
-      setTotalPages(res.totalPages);
-      setTotalElements(res.totalElements);
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(
+    async (targetPage = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await complaintsApi.myTasks({
+          onlyCurrent,
+          status: statusFilter || undefined,
+          page: targetPage,
+          size: 10,
+        });
+        setTasks(res.content || []);
+        setPage(res.page);
+        setTotalPages(res.totalPages);
+        setTotalElements(res.totalElements);
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onlyCurrent, statusFilter],
+  );
 
   useEffect(() => {
     load(0);
-  }, [onlyCurrent, statusFilter]);
+  }, [load]);
 
   const handleAccept = async (assignmentId) => {
     try {
       await complaintsApi.acceptTask(assignmentId);
-      toast.success("Đã tiếp nhận nhiệm vụ");
+      toast.success('Đã tiếp nhận nhiệm vụ');
       load(page);
     } catch (err) {
       toast.error(extractApiError(err));
@@ -67,7 +70,7 @@ export function TechnicianTasksPage() {
     setReturning(true);
     try {
       await complaintsApi.returnTask(returnTarget.id, returnReason);
-      toast.success("Đã trả lại công việc cho Ban quản lý");
+      toast.success('Đã trả lại công việc cho Ban quản lý');
       setReturnTarget(null);
       setReturnReason('');
       load(0);
@@ -82,15 +85,17 @@ export function TechnicianTasksPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ocean-text">
-            Công việc được phân công
-          </h1>
+          <h1 className="text-2xl font-semibold text-ocean-text">Công việc được phân công</h1>
           <p className="text-sm text-ocean-text/65 mt-1">
             Danh sách sự cố và lịch sử nhiệm vụ của bản thân
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-44">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-44"
+          >
             <option value="">Tất cả trạng thái</option>
             <option value="ASSIGNED">Đã phân công</option>
             <option value="IN_PROGRESS">Đang xử lý</option>
@@ -115,72 +120,67 @@ export function TechnicianTasksPage() {
           onRetry={() => load(page)}
           columns={[
             {
-              key: "complaintCode",
-              title: "Mã sự cố",
-              className: "whitespace-nowrap",
-              tdClassName: "whitespace-nowrap",
+              key: 'complaintCode',
+              title: 'Mã sự cố',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (t) => (
-                <strong className="text-ocean-primary-strong">
-                  {t.complaintCode}
-                </strong>
+                <strong className="text-ocean-primary-strong">{t.complaintCode}</strong>
               ),
             },
-            { key: "complaintTitle", title: "Tiêu đề" },
-            { key: "apartmentCode", title: "Căn hộ" },
-            { key: "categoryName", title: "Danh mục" },
+            { key: 'complaintTitle', title: 'Tiêu đề' },
+            { key: 'apartmentCode', title: 'Căn hộ' },
+            { key: 'categoryName', title: 'Danh mục' },
             {
-              key: "complaintPriority",
-              title: "Ưu tiên",
+              key: 'complaintPriority',
+              title: 'Ưu tiên',
               render: (t) => {
                 const m = PRIORITY_META[t.complaintPriority] || {
                   label: t.complaintPriority,
-                  variant: "neutral",
+                  variant: 'neutral',
                 };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
               },
             },
             {
-              key: "complaintStatus",
-              title: "Trạng thái",
+              key: 'complaintStatus',
+              title: 'Trạng thái',
               render: (t) => {
                 const m = COMPLAINT_STATUS_META[t.complaintStatus] || {
                   label: t.complaintStatus,
-                  variant: "neutral",
+                  variant: 'neutral',
                 };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
               },
             },
             {
-              key: "dueDate",
-              title: "Hạn xử lý",
+              key: 'dueDate',
+              title: 'Hạn xử lý',
               render: (t) => formatDateTime(t.dueDate),
             },
             {
-              key: "actions",
-              title: "Thao tác",
+              key: 'actions',
+              title: 'Thao tác',
               render: (t) => (
                 <div className="flex flex-wrap gap-2">
                   {t.current && !t.acceptedAt && (
-                    <Button
-                      size="sm"
-                      variant="success"
-                      onClick={() => handleAccept(t.id)}
-                    >
+                    <Button size="sm" variant="success" onClick={() => handleAccept(t.id)}>
                       <Check className="h-3.5 w-3.5" /> Tiếp nhận
                     </Button>
                   )}
-                  {t.current && (t.complaintStatus === 'ASSIGNED' || t.complaintStatus === 'IN_PROGRESS') && (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => {
-                        setReturnTarget(t);
-                        setReturnReason('');
-                      }}
-                    >
-                      <Undo2 className="h-3.5 w-3.5" /> Trả việc
-                    </Button>
-                  )}
+                  {t.current &&
+                    (t.complaintStatus === 'ASSIGNED' || t.complaintStatus === 'IN_PROGRESS') && (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => {
+                          setReturnTarget(t);
+                          setReturnReason('');
+                        }}
+                      >
+                        <Undo2 className="h-3.5 w-3.5" /> Trả việc
+                      </Button>
+                    )}
                   <Link to={`/technician/tasks/${t.complaintId}`}>
                     <Button size="sm" variant="secondary">
                       <Eye className="h-3.5 w-3.5" /> Xử lý
@@ -199,7 +199,11 @@ export function TechnicianTasksPage() {
         />
       </Card>
 
-      <Modal open={Boolean(returnTarget)} onClose={() => setReturnTarget(null)} title={`Trả lại nhiệm vụ ${returnTarget?.complaintCode || ''}`}>
+      <Modal
+        open={Boolean(returnTarget)}
+        onClose={() => setReturnTarget(null)}
+        title={`Trả lại nhiệm vụ ${returnTarget?.complaintCode || ''}`}
+      >
         <form onSubmit={handleReturnTask} className="space-y-4">
           <Textarea
             label="Lý do trả lại công việc"
@@ -209,8 +213,12 @@ export function TechnicianTasksPage() {
             onChange={(e) => setReturnReason(e.target.value)}
           />
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setReturnTarget(null)}>Hủy</Button>
-            <Button type="submit" variant="danger" loading={returning}>Xác nhận trả việc</Button>
+            <Button variant="secondary" onClick={() => setReturnTarget(null)}>
+              Hủy
+            </Button>
+            <Button type="submit" variant="danger" loading={returning}>
+              Xác nhận trả việc
+            </Button>
           </div>
         </form>
       </Modal>

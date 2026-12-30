@@ -34,7 +34,10 @@ export function createEmptyDraft(defaultApartmentId = '') {
   };
 }
 
-export function readAiDraftSession(userId, storage = typeof window !== 'undefined' ? window.sessionStorage : null) {
+export function readAiDraftSession(
+  userId,
+  storage = typeof window !== 'undefined' ? window.sessionStorage : null,
+) {
   const key = getAiDraftStorageKey(userId);
   if (!storage || !key) return null;
   try {
@@ -45,7 +48,11 @@ export function readAiDraftSession(userId, storage = typeof window !== 'undefine
   }
 }
 
-export function writeAiDraftSession(userId, payload, storage = typeof window !== 'undefined' ? window.sessionStorage : null) {
+export function writeAiDraftSession(
+  userId,
+  payload,
+  storage = typeof window !== 'undefined' ? window.sessionStorage : null,
+) {
   const key = getAiDraftStorageKey(userId);
   if (!storage || !key) return;
   try {
@@ -56,7 +63,10 @@ export function writeAiDraftSession(userId, payload, storage = typeof window !==
   }
 }
 
-export function clearHomeHubAiSession(userId, storage = typeof window !== 'undefined' ? window.sessionStorage : null) {
+export function clearHomeHubAiSession(
+  userId,
+  storage = typeof window !== 'undefined' ? window.sessionStorage : null,
+) {
   if (!storage) return;
   try {
     const key = getHomeHubAiStorageKey(userId);
@@ -75,7 +85,10 @@ export function clearHomeHubAiSession(userId, storage = typeof window !== 'undef
   }
 }
 
-export function clearAiDraftSession(userId, storage = typeof window !== 'undefined' ? window.sessionStorage : null) {
+export function clearAiDraftSession(
+  userId,
+  storage = typeof window !== 'undefined' ? window.sessionStorage : null,
+) {
   if (!storage) return;
   try {
     const key = getAiDraftStorageKey(userId);
@@ -98,14 +111,35 @@ export function mergeAiDraftResponse(prevDraft, resDraft = {}, editedFields = {}
   const isEdited = (field) => Boolean(editedFields && editedFields[field]);
   return {
     ...prevDraft,
-    apartmentId: !isEdited('apartmentId') && resDraft.apartmentId ? String(resDraft.apartmentId) : prevDraft.apartmentId,
-    categoryId: !isEdited('categoryId') && resDraft.categoryId ? String(resDraft.categoryId) : prevDraft.categoryId,
-    categoryCode: !isEdited('categoryId') && resDraft.categoryCode ? resDraft.categoryCode : prevDraft.categoryCode,
-    categoryName: !isEdited('categoryId') && resDraft.categoryName ? resDraft.categoryName : prevDraft.categoryName,
+    apartmentId:
+      !isEdited('apartmentId') && resDraft.apartmentId
+        ? String(resDraft.apartmentId)
+        : prevDraft.apartmentId,
+    categoryId:
+      !isEdited('categoryId') && resDraft.categoryId
+        ? String(resDraft.categoryId)
+        : prevDraft.categoryId,
+    categoryCode:
+      !isEdited('categoryId') && resDraft.categoryCode
+        ? resDraft.categoryCode
+        : prevDraft.categoryCode,
+    categoryName:
+      !isEdited('categoryId') && resDraft.categoryName
+        ? resDraft.categoryName
+        : prevDraft.categoryName,
     title: !isEdited('title') && resDraft.title ? resDraft.title : prevDraft.title,
-    description: !isEdited('description') && resDraft.description ? resDraft.description : prevDraft.description,
-    locationDetail: !isEdited('locationDetail') && resDraft.locationDetail ? resDraft.locationDetail : prevDraft.locationDetail,
-    priority: !isEdited('priority') && resDraft.prioritySuggestion ? resDraft.prioritySuggestion : (prevDraft.priority || 'MEDIUM'),
+    description:
+      !isEdited('description') && resDraft.description
+        ? resDraft.description
+        : prevDraft.description,
+    locationDetail:
+      !isEdited('locationDetail') && resDraft.locationDetail
+        ? resDraft.locationDetail
+        : prevDraft.locationDetail,
+    priority:
+      !isEdited('priority') && resDraft.prioritySuggestion
+        ? resDraft.prioritySuggestion
+        : prevDraft.priority || 'MEDIUM',
     aiSuggestedPriority: resDraft.prioritySuggestion || prevDraft.aiSuggestedPriority,
     aiSuggestedCategoryCode: resDraft.categoryCode || prevDraft.aiSuggestedCategoryCode,
     suggestedDepartment: resDraft.suggestedDepartment || prevDraft.suggestedDepartment,
@@ -162,13 +196,21 @@ export function formatAiErrorMessage(error) {
     return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.';
   }
   if (status === 403) {
-    return serverMessage || 'Bạn không có quyền sử dụng tính năng này hoặc truy cập căn hộ đã chọn.';
+    return (
+      serverMessage || 'Bạn không có quyền sử dụng tính năng này hoặc truy cập căn hộ đã chọn.'
+    );
   }
   if (status === 429) {
-    return serverMessage || 'Bạn đang gửi quá nhiều yêu cầu tới AI. Vui lòng chờ ít phút hoặc dùng form truyền thống.';
+    return (
+      serverMessage ||
+      'Bạn đang gửi quá nhiều yêu cầu tới AI. Vui lòng chờ ít phút hoặc dùng form truyền thống.'
+    );
   }
   if (status === 503 || status >= 500) {
-    return serverMessage || 'Trợ lý AI hiện tạm thời không khả dụng. Bạn có thể thử lại hoặc dùng form truyền thống.';
+    return (
+      serverMessage ||
+      'Trợ lý AI hiện tạm thời không khả dụng. Bạn có thể thử lại hoặc dùng form truyền thống.'
+    );
   }
   return serverMessage || error.message || 'Đã xảy ra lỗi khi trao đổi với trợ lý AI.';
 }

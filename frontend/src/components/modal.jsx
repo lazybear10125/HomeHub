@@ -127,7 +127,7 @@ export function Modal({ open, onClose, title, children, footer, maxWidth = 'max-
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }
 
@@ -213,6 +213,6 @@ export function ImagePreviewModal({ imageUrl, onClose }) {
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

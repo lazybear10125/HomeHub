@@ -1,11 +1,11 @@
-import { Button } from "../ui";
+import { Button } from '../ui';
 
 export function AuthButton({
   icon: Icon,
   loading = false,
   loadingText,
   children,
-  className = "",
+  className = '',
   ...props
 }) {
   return (

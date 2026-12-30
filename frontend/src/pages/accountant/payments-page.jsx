@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { Check, Download, Landmark, X } from "lucide-react";
-import { financeApi } from "../../services/endpoints";
-import { useAuth } from "../../contexts/auth-context";
-import { useToast } from "../../contexts/toast-context";
-import { useDebounce } from "../../hooks/use-debounce";
-import { fileAdapter } from "../../platform";
+import { useCallback, useEffect, useState } from 'react';
+import { Check, Download, Landmark, X } from 'lucide-react';
+import { financeApi } from '../../services/endpoints';
+import { useAuth } from '../../contexts/auth-context';
+import { useToast } from '../../contexts/toast-context';
+import { useDebounce } from '../../hooks/use-debounce';
+import { fileAdapter } from '../../platform';
 import {
   DEFAULT_QR_TEMPLATE_URL,
   extractApiError,
@@ -14,99 +14,89 @@ import {
   PAYMENT_STATUS_META,
   resolveMediaUrl,
   resolveQrTemplateUrl,
-} from "../../utils/formatters";
-import {
-  Badge,
-  Button,
-  Card,
-  Input,
-  Select,
-  Textarea,
-} from "../../components/ui";
-import {
-  DataTable,
-  Pagination,
-  SearchFilterBar,
-} from "../../components/data-table";
-import { ImagePreviewModal, Modal } from "../../components/modal";
+} from '../../utils/formatters';
+import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
+import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
+import { ImagePreviewModal, Modal } from '../../components/modal';
 
 export function PaymentsPage() {
   const toast = useToast();
   const { hasAnyRole } = useAuth();
-  const canConfirm = hasAnyRole(["ADMIN", "ACCOUNTANT"]);
+  const canConfirm = hasAnyRole(['ADMIN', 'ACCOUNTANT']);
 
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
-  const [keyword, setKeyword] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [keyword, setKeyword] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
 
   const [rejectTarget, setRejectTarget] = useState(null);
-  const [rejectReason, setRejectReason] = useState("");
+  const [rejectReason, setRejectReason] = useState('');
   const [previewUrl, setPreviewUrl] = useState(null);
 
   const [bankModal, setBankModal] = useState(false);
-  const [accounts, setAccounts] = useState([]);
   const [bankForm, setBankForm] = useState({
-    bankName: "",
-    bankCode: "",
-    accountNumber: "",
-    accountHolder: "",
+    bankName: '',
+    bankCode: '',
+    accountNumber: '',
+    accountHolder: '',
     qrTemplateUrl: DEFAULT_QR_TEMPLATE_URL,
   });
 
   const debouncedKeyword = useDebounce(keyword);
 
-  const load = async (targetPage = page) => {
-    setLoading(true);
-    setError("");
-    try {
-      const [res, accs] = await Promise.all([
-        financeApi.payments({
-          keyword: debouncedKeyword || undefined,
-          status: statusFilter || undefined,
-          page: targetPage,
-          size: 10,
-        }),
-        financeApi.paymentAccounts(),
-      ]);
-      setItems(res.content || []);
-      setPage(res.page);
-      setTotalPages(res.totalPages);
-      setTotalElements(res.totalElements);
-      setAccounts(accs || []);
-      if (accs?.length) {
-        setBankForm({
-          ...accs[0],
-          qrTemplateUrl: accs[0].qrTemplateUrl?.trim() || DEFAULT_QR_TEMPLATE_URL,
-        });
-      } else {
-        setBankForm({
-          bankName: "",
-          bankCode: "",
-          accountNumber: "",
-          accountHolder: "",
-          qrTemplateUrl: DEFAULT_QR_TEMPLATE_URL,
-        });
+  const load = useCallback(
+    async (targetPage = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        const [res, accs] = await Promise.all([
+          financeApi.payments({
+            keyword: debouncedKeyword || undefined,
+            status: statusFilter || undefined,
+            page: targetPage,
+            size: 10,
+          }),
+          financeApi.paymentAccounts(),
+        ]);
+        setItems(res.content || []);
+        setPage(res.page);
+        setTotalPages(res.totalPages);
+        setTotalElements(res.totalElements);
+        if (accs?.length) {
+          setBankForm({
+            ...accs[0],
+            qrTemplateUrl: accs[0].qrTemplateUrl?.trim() || DEFAULT_QR_TEMPLATE_URL,
+          });
+        } else {
+          setBankForm({
+            bankName: '',
+            bankCode: '',
+            accountNumber: '',
+            accountHolder: '',
+            qrTemplateUrl: DEFAULT_QR_TEMPLATE_URL,
+          });
+        }
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [debouncedKeyword, statusFilter],
+  );
 
   useEffect(() => {
     load(0);
-  }, [debouncedKeyword, statusFilter]);
+  }, [load]);
 
   const handleConfirm = async (id) => {
     try {
       await financeApi.confirmPayment(id);
-      toast.success("Đã xác nhận thanh toán");
+      toast.success('Đã xác nhận thanh toán');
       load(page);
     } catch (err) {
       toast.error(extractApiError(err));
@@ -117,9 +107,9 @@ export function PaymentsPage() {
     e.preventDefault();
     try {
       await financeApi.rejectPayment(rejectTarget.id, rejectReason);
-      toast.success("Đã từ chối thanh toán");
+      toast.success('Đã từ chối thanh toán');
       setRejectTarget(null);
-      setRejectReason("");
+      setRejectReason('');
       load(page);
     } catch (err) {
       toast.error(extractApiError(err));
@@ -132,10 +122,10 @@ export function PaymentsPage() {
       const result = await fileAdapter.downloadBlobFile({
         blob,
         fileName: `phieu-thu-${code || id}.pdf`,
-        contentType: "application/pdf",
+        contentType: 'application/pdf',
         openPrompt: fileAdapter.isNativeFileHandler(),
       });
-      if (result.mode === "native" && result.savedToDocuments) {
+      if (result.mode === 'native' && result.savedToDocuments) {
         toast.success(`Đã lưu phiếu thu vào ${result.savedLocation}`);
       }
     } catch (err) {
@@ -147,10 +137,10 @@ export function PaymentsPage() {
     e.preventDefault();
     const payload = {
       ...bankForm,
-      bankName: (bankForm.bankName || "").trim() || "Ngân hàng",
-      bankCode: (bankForm.bankCode || "").trim() || "BANK",
-      accountHolder: (bankForm.accountHolder || "").trim() || "HOMEHUB",
-      accountNumber: (bankForm.accountNumber || "").trim(),
+      bankName: (bankForm.bankName || '').trim() || 'Ngân hàng',
+      bankCode: (bankForm.bankCode || '').trim() || 'BANK',
+      accountHolder: (bankForm.accountHolder || '').trim() || 'HOMEHUB',
+      accountNumber: (bankForm.accountNumber || '').trim(),
       qrTemplateUrl: DEFAULT_QR_TEMPLATE_URL,
     };
     try {
@@ -159,7 +149,7 @@ export function PaymentsPage() {
       } else {
         await financeApi.createPaymentAccount(payload);
       }
-      toast.success("Đã lưu tài khoản nhận tiền");
+      toast.success('Đã lưu tài khoản nhận tiền');
       setBankModal(false);
       load(page);
     } catch (err) {
@@ -171,12 +161,9 @@ export function PaymentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ocean-text">
-            Quản lý thanh toán & Đối soát
-          </h1>
+          <h1 className="text-2xl font-semibold text-ocean-text">Quản lý thanh toán & Đối soát</h1>
           <p className="text-sm text-ocean-text/65 mt-1">
-            Kiểm tra giao dịch chuyển khoản, ghi nhận tiền mặt và xác nhận công
-            nợ
+            Kiểm tra giao dịch chuyển khoản, ghi nhận tiền mặt và xác nhận công nợ
           </p>
         </div>
         {canConfirm && (
@@ -212,8 +199,8 @@ export function PaymentsPage() {
           onRetry={() => load(page)}
           columns={[
             {
-              key: "paymentCode",
-              title: "Giao dịch",
+              key: 'paymentCode',
+              title: 'Giao dịch',
               render: (p) => (
                 <div className="min-w-0 max-w-[150px]">
                   <div className="font-semibold text-ocean-text whitespace-nowrap">
@@ -221,16 +208,16 @@ export function PaymentsPage() {
                   </div>
                   <div
                     className="text-xs text-ocean-text/55 truncate"
-                    title={p.transactionReference || ""}
+                    title={p.transactionReference || ''}
                   >
-                    {p.transactionReference || "—"}
+                    {p.transactionReference || '—'}
                   </div>
                 </div>
               ),
             },
             {
-              key: "invoiceCode",
-              title: "Hóa đơn",
+              key: 'invoiceCode',
+              title: 'Hóa đơn',
               render: (p) => (
                 <div className="whitespace-nowrap">
                   <div className="font-medium text-ocean-text">{p.invoiceCode}</div>
@@ -239,9 +226,9 @@ export function PaymentsPage() {
               ),
             },
             {
-              key: "paymentMethod",
-              title: "Phương thức",
-              tdClassName: "whitespace-nowrap",
+              key: 'paymentMethod',
+              title: 'Phương thức',
+              tdClassName: 'whitespace-nowrap',
               render: (p) => (
                 <div>
                   <div>{PAYMENT_METHOD_LABELS[p.paymentMethod] || p.paymentMethod}</div>
@@ -258,40 +245,40 @@ export function PaymentsPage() {
               ),
             },
             {
-              key: "amount",
-              title: "Số tiền",
-              className: "whitespace-nowrap",
-              tdClassName: "whitespace-nowrap",
+              key: 'amount',
+              title: 'Số tiền',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (p) => <strong>{formatCurrency(p.amount)}</strong>,
             },
             {
-              key: "status",
-              title: "Trạng thái",
-              className: "whitespace-nowrap",
-              tdClassName: "whitespace-nowrap",
+              key: 'status',
+              title: 'Trạng thái',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (p) => {
                 const m = PAYMENT_STATUS_META[p.status] || {
                   label: p.status,
-                  variant: "neutral",
+                  variant: 'neutral',
                 };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
               },
             },
             {
-              key: "paidAt",
-              title: "Thời gian",
-              className: "whitespace-nowrap",
-              tdClassName: "whitespace-nowrap text-xs text-ocean-text/75",
+              key: 'paidAt',
+              title: 'Thời gian',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap text-xs text-ocean-text/75',
               render: (p) => formatDateTime(p.paidAt),
             },
             {
-              key: "actions",
-              title: "Thao tác",
-              className: "text-right whitespace-nowrap",
-              tdClassName: "whitespace-nowrap",
+              key: 'actions',
+              title: 'Thao tác',
+              className: 'text-right whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
               render: (p) => (
                 <div className="flex items-center justify-end gap-1">
-                  {canConfirm && p.status === "PENDING" && (
+                  {canConfirm && p.status === 'PENDING' && (
                     <>
                       <Button
                         size="sm"
@@ -311,7 +298,7 @@ export function PaymentsPage() {
                       </Button>
                     </>
                   )}
-                  {p.status === "CONFIRMED" && (
+                  {p.status === 'CONFIRMED' && (
                     <Button
                       size="sm"
                       variant="secondary"
@@ -368,9 +355,7 @@ export function PaymentsPage() {
             required
             placeholder="Nhập số tài khoản nhận tiền"
             value={bankForm.accountNumber}
-            onChange={(e) =>
-              setBankForm({ ...bankForm, accountNumber: e.target.value })
-            }
+            onChange={(e) => setBankForm({ ...bankForm, accountNumber: e.target.value })}
           />
           <div className="rounded-lg border border-ocean-border/15 bg-ocean-surface/60 p-4 flex flex-col items-center gap-2 text-center">
             <img
@@ -378,9 +363,7 @@ export function PaymentsPage() {
               alt="Mã QR thanh toán mặc định"
               className="w-40 h-40 rounded-lg border border-ocean-border/20 bg-white object-contain p-1"
             />
-            <div className="text-xs font-medium text-ocean-text/80">
-              Mã QR thanh toán mặc định
-            </div>
+            <div className="text-xs font-medium text-ocean-text/80">Mã QR thanh toán mặc định</div>
           </div>
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setBankModal(false)}>
@@ -391,10 +374,7 @@ export function PaymentsPage() {
         </form>
       </Modal>
 
-      <ImagePreviewModal
-        imageUrl={previewUrl}
-        onClose={() => setPreviewUrl(null)}
-      />
+      <ImagePreviewModal imageUrl={previewUrl} onClose={() => setPreviewUrl(null)} />
     </div>
   );
 }

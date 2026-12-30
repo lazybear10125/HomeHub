@@ -48,9 +48,7 @@ export class ChatSocketManager {
             latestToken = refreshed;
           }
         }
-        client.connectHeaders = latestToken
-          ? { Authorization: `Bearer ${latestToken}` }
-          : {};
+        client.connectHeaders = latestToken ? { Authorization: `Bearer ${latestToken}` } : {};
       },
       onConnect: () => {
         this.connected = true;

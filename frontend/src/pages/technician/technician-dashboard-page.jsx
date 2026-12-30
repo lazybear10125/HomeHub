@@ -14,7 +14,16 @@ import {
 import { inspectionApi, workforceApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError, formatDateTime, PRIORITY_META } from '../../utils/formatters';
-import { Badge, Button, Card, ErrorState, Input, LoadingState, Select, Textarea } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Input,
+  LoadingState,
+  Select,
+  Textarea,
+} from '../../components/ui';
 import { SearchFilterBar } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 import { FileUpload } from '../../components/file-upload';
@@ -23,7 +32,12 @@ import { INSPECTION_WORK_TYPE_LABELS } from '../shared/inspections-page';
 const KANBAN_COLUMNS = [
   { key: 'PENDING_ACCEPTANCE', label: 'Chờ tiếp nhận', badgeVariant: 'info', icon: Wrench },
   { key: 'IN_PROGRESS', label: 'Đang xử lý', badgeVariant: 'warning', icon: Clock },
-  { key: 'PENDING_INSPECTION', label: 'Chờ nghiệm thu', badgeVariant: 'primary', icon: ClipboardCheck },
+  {
+    key: 'PENDING_INSPECTION',
+    label: 'Chờ nghiệm thu',
+    badgeVariant: 'primary',
+    icon: ClipboardCheck,
+  },
   { key: 'COMPLETED', label: 'Hoàn thành', badgeVariant: 'success', icon: CheckCircle2 },
 ];
 
@@ -149,7 +163,10 @@ export function TechnicianDashboardPage() {
   }, {});
 
   const renderCard = (item) => {
-    const priMeta = PRIORITY_META[item.priority] || { label: item.priority || 'Bình thường', variant: 'neutral' };
+    const priMeta = PRIORITY_META[item.priority] || {
+      label: item.priority || 'Bình thường',
+      variant: 'neutral',
+    };
     return (
       <div
         key={`${item.sourceType}-${item.sourceId}`}
@@ -158,8 +175,8 @@ export function TechnicianDashboardPage() {
           item.overdue
             ? 'border-red-300 bg-red-50/40'
             : item.priority === 'URGENT' || item.priority === 'HIGH'
-            ? 'border-amber-300'
-            : 'border-ocean-border/15'
+              ? 'border-amber-300'
+              : 'border-ocean-border/15'
         }`}
       >
         <div className="flex items-center justify-between gap-2">
@@ -172,7 +189,8 @@ export function TechnicianDashboardPage() {
         <div className="font-semibold text-sm text-ocean-text line-clamp-2">{item.title}</div>
         <div className="text-xs text-ocean-text/70 space-y-0.5">
           <div>
-            {INSPECTION_WORK_TYPE_LABELS[item.workTypeLabel] || item.workTypeLabel} · {item.areaFloorLabel || 'Tòa nhà'}
+            {INSPECTION_WORK_TYPE_LABELS[item.workTypeLabel] || item.workTypeLabel} ·{' '}
+            {item.areaFloorLabel || 'Tòa nhà'}
           </div>
           {item.assetLabel && <div className="truncate">Thiết bị: {item.assetLabel}</div>}
           {item.dueDate && <div>Hạn: {formatDateTime(item.dueDate)}</div>}
@@ -230,7 +248,9 @@ export function TechnicianDashboardPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ocean-text">Không gian làm việc Kỹ thuật viên</h1>
+          <h1 className="text-2xl font-semibold text-ocean-text">
+            Không gian làm việc Kỹ thuật viên
+          </h1>
           <p className="text-sm text-ocean-text/65 mt-0.5">
             Theo dõi công việc theo Kanban & thực hiện xử lý nhanh trên thiết bị di động
           </p>
@@ -246,7 +266,9 @@ export function TechnicianDashboardPage() {
             setOverdueOnly(false);
           }}
           className={`text-left rounded-lg border px-3 py-2.5 transition-colors ${
-            !stageFilter && !overdueOnly ? 'border-ocean-primary bg-ocean-primary/5' : 'border-ocean-border/15 bg-white'
+            !stageFilter && !overdueOnly
+              ? 'border-ocean-primary bg-ocean-primary/5'
+              : 'border-ocean-border/15 bg-white'
           }`}
         >
           <div className="text-xs text-ocean-text/60">Tổng công việc</div>
@@ -260,7 +282,9 @@ export function TechnicianDashboardPage() {
             setMobileTab('IN_PROGRESS');
           }}
           className={`text-left rounded-lg border px-3 py-2.5 transition-colors ${
-            stageFilter === 'IN_PROGRESS' ? 'border-amber-500 bg-amber-50' : 'border-ocean-border/15 bg-white'
+            stageFilter === 'IN_PROGRESS'
+              ? 'border-amber-500 bg-amber-50'
+              : 'border-ocean-border/15 bg-white'
           }`}
         >
           <div className="text-xs text-ocean-text/60">Đang xử lý</div>
@@ -274,7 +298,9 @@ export function TechnicianDashboardPage() {
             setMobileTab('PENDING_INSPECTION');
           }}
           className={`text-left rounded-lg border px-3 py-2.5 transition-colors ${
-            stageFilter === 'PENDING_INSPECTION' ? 'border-ocean-primary bg-ocean-primary/5' : 'border-ocean-border/15 bg-white'
+            stageFilter === 'PENDING_INSPECTION'
+              ? 'border-ocean-primary bg-ocean-primary/5'
+              : 'border-ocean-border/15 bg-white'
           }`}
         >
           <div className="text-xs text-ocean-text/60">Chờ nghiệm thu</div>
@@ -303,14 +329,22 @@ export function TechnicianDashboardPage() {
           onSearchChange={setKeyword}
           searchPlaceholder="Tìm mã công việc, tên công việc, khu vực..."
         >
-          <Select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="w-40">
+          <Select
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="w-40"
+          >
             <option value="">Mọi ưu tiên</option>
             <option value="URGENT">Khẩn cấp</option>
             <option value="HIGH">Cao</option>
             <option value="MEDIUM">Trung bình</option>
             <option value="LOW">Thấp</option>
           </Select>
-          <Select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className="w-44">
+          <Select
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value)}
+            className="w-44"
+          >
             <option value="">Tất cả trạng thái</option>
             {KANBAN_COLUMNS.map((c) => (
               <option key={c.key} value={c.key}>
@@ -339,7 +373,9 @@ export function TechnicianDashboardPage() {
                 }`}
               >
                 <span>{col.label}</span>
-                <span className={`px-1.5 py-0.5 rounded-full text-[11px] ${active ? 'bg-white/20' : 'bg-ocean-surface-muted'}`}>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[11px] ${active ? 'bg-white/20' : 'bg-ocean-surface-muted'}`}
+                >
                   {count}
                 </span>
               </button>
@@ -363,7 +399,10 @@ export function TechnicianDashboardPage() {
           const ColIcon = col.icon;
           const list = grouped[col.key] || [];
           return (
-            <div key={col.key} className="rounded-xl border border-ocean-border/15 bg-ocean-surface-muted/35 p-3 space-y-3">
+            <div
+              key={col.key}
+              className="rounded-xl border border-ocean-border/15 bg-ocean-surface-muted/35 p-3 space-y-3"
+            >
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-ocean-border/15">
                 <span className="font-semibold text-xs text-ocean-text flex items-center gap-1.5">
                   <ColIcon className="h-4 w-4 text-ocean-primary" /> {col.label}
@@ -400,7 +439,8 @@ export function TechnicianDashboardPage() {
             {activeTask.sourceType === 'INSPECTION' ? (
               <div className="space-y-3">
                 <p className="text-ocean-text/80">
-                  Đây là hồ sơ kiểm tra & nghiệm thu chuyên sâu. Nhấn nút bên dưới để mở trang checklist và phân tích AI.
+                  Đây là hồ sơ kiểm tra & nghiệm thu chuyên sâu. Nhấn nút bên dưới để mở trang
+                  checklist và phân tích AI.
                 </p>
                 <Button
                   className="w-full min-h-[44px]"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -93,8 +93,7 @@ const initialRequestForm = (type = 'OWNERSHIP') => ({
   endDate: '',
   idCardNumber: '',
   note: '',
-  documentType:
-    REQUEST_TYPE_OPTIONS.find((o) => o.value === type)?.defaultDocType || 'OTHER',
+  documentType: REQUEST_TYPE_OPTIONS.find((o) => o.value === type)?.defaultDocType || 'OTHER',
   file: null,
 });
 
@@ -172,30 +171,30 @@ export function ResidentApartmentPage() {
     load();
   }, []);
 
+  const openCreateRequest = useCallback(
+    (type = 'OWNERSHIP') => {
+      setEditingRejectedReq(null);
+      setLookupApt(null);
+      setLookupError('');
+      setForgotCodeOpen(false);
+      setForgotBuildingId(buildings[0]?.id ? String(buildings[0].id) : '');
+      setForgotFloorNumber('');
+      setForgotApartmentNumber('');
+      setReqForm({
+        ...initialRequestForm(type),
+        idCardNumber: profile?.idCardNumber || '',
+      });
+      setRequestModalOpen(true);
+    },
+    [buildings, profile?.idCardNumber],
+  );
+
   useEffect(() => {
     const typeParam = searchParams.get('type');
-    if (
-      typeParam &&
-      ['OWNERSHIP', 'TENANCY', 'FAMILY_MEMBER'].includes(typeParam)
-    ) {
+    if (typeParam && ['OWNERSHIP', 'TENANCY', 'FAMILY_MEMBER'].includes(typeParam)) {
       openCreateRequest(typeParam);
     }
-  }, [searchParams]);
-
-  const openCreateRequest = (type = 'OWNERSHIP') => {
-    setEditingRejectedReq(null);
-    setLookupApt(null);
-    setLookupError('');
-    setForgotCodeOpen(false);
-    setForgotBuildingId(buildings[0]?.id ? String(buildings[0].id) : '');
-    setForgotFloorNumber('');
-    setForgotApartmentNumber('');
-    setReqForm({
-      ...initialRequestForm(type),
-      idCardNumber: profile?.idCardNumber || '',
-    });
-    setRequestModalOpen(true);
-  };
+  }, [searchParams, openCreateRequest]);
 
   const openResubmitModal = (req) => {
     setEditingRejectedReq(req);
@@ -215,7 +214,8 @@ export function ResidentApartmentPage() {
       requestType: req.requestType,
       alsoResiding: Boolean(req.alsoResiding),
       ownershipType: req.ownershipType || 'SOLE',
-      ownershipPercentage: req.ownershipPercentage != null ? String(req.ownershipPercentage) : '100',
+      ownershipPercentage:
+        req.ownershipPercentage != null ? String(req.ownershipPercentage) : '100',
       ownershipCertificateNo: req.ownershipCertificateNo || '',
       landlordName: req.landlordName || '',
       landlordPhone: req.landlordPhone || '',
@@ -225,8 +225,7 @@ export function ResidentApartmentPage() {
       idCardNumber: req.idCardNumber || profile?.idCardNumber || '',
       note: req.note || '',
       documentType:
-        REQUEST_TYPE_OPTIONS.find((o) => o.value === req.requestType)?.defaultDocType ||
-        'OTHER',
+        REQUEST_TYPE_OPTIONS.find((o) => o.value === req.requestType)?.defaultDocType || 'OTHER',
       file: null,
     });
     setRequestModalOpen(true);
@@ -343,11 +342,12 @@ export function ResidentApartmentPage() {
       if (editingRejectedReq) {
         saved = await residencyApi.resubmitRequest(editingRejectedReq.id, {
           alsoResiding: reqForm.alsoResiding,
-          ownershipType:
-            reqForm.requestType === 'OWNERSHIP' ? reqForm.ownershipType : null,
+          ownershipType: reqForm.requestType === 'OWNERSHIP' ? reqForm.ownershipType : null,
           ownershipPercentage: ownershipPctPayload,
           ownershipCertificateNo:
-            reqForm.requestType === 'OWNERSHIP' ? (reqForm.ownershipCertificateNo.trim() || null) : null,
+            reqForm.requestType === 'OWNERSHIP'
+              ? reqForm.ownershipCertificateNo.trim() || null
+              : null,
           landlordName: reqForm.landlordName.trim() || null,
           landlordPhone: reqForm.landlordPhone.trim() || null,
           sponsorName: reqForm.sponsorName.trim() || null,
@@ -362,11 +362,12 @@ export function ResidentApartmentPage() {
           floorNumber: Number(reqForm.floorNumber),
           requestType: reqForm.requestType,
           alsoResiding: reqForm.alsoResiding,
-          ownershipType:
-            reqForm.requestType === 'OWNERSHIP' ? reqForm.ownershipType : null,
+          ownershipType: reqForm.requestType === 'OWNERSHIP' ? reqForm.ownershipType : null,
           ownershipPercentage: ownershipPctPayload,
           ownershipCertificateNo:
-            reqForm.requestType === 'OWNERSHIP' ? (reqForm.ownershipCertificateNo.trim() || null) : null,
+            reqForm.requestType === 'OWNERSHIP'
+              ? reqForm.ownershipCertificateNo.trim() || null
+              : null,
           landlordName: reqForm.landlordName.trim() || null,
           landlordPhone: reqForm.landlordPhone.trim() || null,
           sponsorName: reqForm.sponsorName.trim() || null,
@@ -378,18 +379,12 @@ export function ResidentApartmentPage() {
       }
 
       if (reqForm.file && saved?.id) {
-        await residencyApi.uploadDocument(
-          saved.id,
-          reqForm.documentType,
-          reqForm.file,
-        );
+        await residencyApi.uploadDocument(saved.id, reqForm.documentType, reqForm.file);
       }
 
       setRequestModalOpen(false);
       await authAlert.success({
-        title: editingRejectedReq
-          ? 'Đã gửi lại hồ sơ'
-          : 'Đã gửi yêu cầu liên kết căn hộ',
+        title: editingRejectedReq ? 'Đã gửi lại hồ sơ' : 'Đã gửi yêu cầu liên kết căn hộ',
         text: `Yêu cầu cho căn hộ ${verifiedApt?.apartmentCode || editingRejectedReq?.apartmentCode} đang chờ Ban quản lý xác minh và phê duyệt.`,
       });
       load();
@@ -435,8 +430,7 @@ export function ResidentApartmentPage() {
   const openUploadModal = (req) => {
     setUploadTargetReq(req);
     setUploadDocType(
-      REQUEST_TYPE_OPTIONS.find((o) => o.value === req.requestType)?.defaultDocType ||
-        'OTHER',
+      REQUEST_TYPE_OPTIONS.find((o) => o.value === req.requestType)?.defaultDocType || 'OTHER',
     );
     setUploadFile(null);
   };
@@ -452,11 +446,7 @@ export function ResidentApartmentPage() {
     }
     setUploadingDoc(true);
     try {
-      await residencyApi.uploadDocument(
-        uploadTargetReq.id,
-        uploadDocType,
-        uploadFile,
-      );
+      await residencyApi.uploadDocument(uploadTargetReq.id, uploadDocType, uploadFile);
       setUploadTargetReq(null);
       authToast.success('Đã tải lên tài liệu xác minh');
       if (detailRequest?.id === uploadTargetReq.id) {
@@ -476,7 +466,8 @@ export function ResidentApartmentPage() {
   const handleDownloadProtectedDocument = async (doc) => {
     try {
       const response = await residencyApi.downloadDocumentBlob(doc.id);
-      const contentType = doc.contentType || response.headers?.['content-type'] || 'application/pdf';
+      const contentType =
+        doc.contentType || response.headers?.['content-type'] || 'application/pdf';
       const result = await fileAdapter.downloadBlobFile({
         blob: response.data,
         fileName: doc.fileName || `document-${doc.id}`,
@@ -579,11 +570,10 @@ export function ResidentApartmentPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-ocean-text">
-            Căn hộ & Quan hệ cư trú
-          </h1>
+          <h1 className="text-2xl font-semibold text-ocean-text">Căn hộ & Quan hệ cư trú</h1>
           <p className="text-sm text-ocean-text/65 mt-1">
-            Nhập mã căn hộ do Ban quản lý cung cấp để gửi yêu cầu liên kết sở hữu, thuê hoặc thành viên gia đình
+            Nhập mã căn hộ do Ban quản lý cung cấp để gửi yêu cầu liên kết sở hữu, thuê hoặc thành
+            viên gia đình
           </p>
         </div>
         <Button onClick={() => openCreateRequest('OWNERSHIP')}>
@@ -706,7 +696,8 @@ export function ResidentApartmentPage() {
                         <div key={own.id} className="text-sm space-y-1">
                           <div className="flex items-center justify-between">
                             <span className="font-medium text-ocean-text">
-                              {OWNERSHIP_TYPE_LABELS[own.ownershipType] || own.ownershipType} ({own.ownershipPercentage ?? 100}%)
+                              {OWNERSHIP_TYPE_LABELS[own.ownershipType] || own.ownershipType} (
+                              {own.ownershipPercentage ?? 100}%)
                             </span>
                             <Badge variant={own.active ? 'success' : 'neutral'}>
                               {own.active ? 'Đang sở hữu' : 'Đã kết thúc'}
@@ -715,7 +706,9 @@ export function ResidentApartmentPage() {
                           <div className="text-xs text-ocean-text/70">
                             Từ ngày: {formatDate(own.startDate)}
                             {own.endDate ? ` · Đến: ${formatDate(own.endDate)}` : ''}
-                            {own.ownershipCertificateNo ? ` · Số sổ: ${own.ownershipCertificateNo}` : ''}
+                            {own.ownershipCertificateNo
+                              ? ` · Số sổ: ${own.ownershipCertificateNo}`
+                              : ''}
                           </div>
                         </div>
                       ))
@@ -732,11 +725,10 @@ export function ResidentApartmentPage() {
                     </div>
                     {ov.myResidencies?.length > 0 ? (
                       ov.myResidencies.map((res) => {
-                        const resStatus =
-                          RESIDENCY_STATUS_META[res.status] || {
-                            label: res.active ? 'Đang cư trú' : 'Đã kết thúc',
-                            variant: res.active ? 'success' : 'neutral',
-                          };
+                        const resStatus = RESIDENCY_STATUS_META[res.status] || {
+                          label: res.active ? 'Đang cư trú' : 'Đã kết thúc',
+                          variant: res.active ? 'success' : 'neutral',
+                        };
                         return (
                           <div key={res.id} className="text-sm space-y-1">
                             <div className="flex items-center justify-between">
@@ -801,11 +793,7 @@ export function ResidentApartmentPage() {
         title="Yêu cầu liên kết căn hộ của tôi"
         subtitle="Theo dõi trạng thái xác minh, bổ sung giấy tờ hoặc gửi lại hồ sơ bị từ chối"
         action={
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => openCreateRequest('OWNERSHIP')}
-          >
+          <Button size="sm" variant="secondary" onClick={() => openCreateRequest('OWNERSHIP')}>
             <Plus className="h-3.5 w-3.5" /> Yêu cầu mới
           </Button>
         }
@@ -857,11 +845,15 @@ export function ResidentApartmentPage() {
                 return (
                   <div className="space-y-1">
                     <Badge variant={meta.variant}>{meta.label}</Badge>
-                    {(r.status === 'REJECTED' || r.status === 'NEED_MORE_INFO') && r.rejectionReason && (
-                      <div className={`text-xs max-w-xs ${r.status === 'NEED_MORE_INFO' ? 'text-amber-700' : 'text-semantic-danger'}`}>
-                        {r.status === 'NEED_MORE_INFO' ? 'Yêu cầu bổ sung:' : 'Lý do:'} {r.rejectionReason}
-                      </div>
-                    )}
+                    {(r.status === 'REJECTED' || r.status === 'NEED_MORE_INFO') &&
+                      r.rejectionReason && (
+                        <div
+                          className={`text-xs max-w-xs ${r.status === 'NEED_MORE_INFO' ? 'text-amber-700' : 'text-semantic-danger'}`}
+                        >
+                          {r.status === 'NEED_MORE_INFO' ? 'Yêu cầu bổ sung:' : 'Lý do:'}{' '}
+                          {r.rejectionReason}
+                        </div>
+                      )}
                   </div>
                 );
               },
@@ -881,19 +873,13 @@ export function ResidentApartmentPage() {
               title: 'Thao tác',
               render: (r) => (
                 <div className="flex flex-wrap gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => handleOpenDetail(r.id)}
-                  >
+                  <Button size="sm" variant="secondary" onClick={() => handleOpenDetail(r.id)}>
                     <Eye className="h-3.5 w-3.5" /> Chi tiết
                   </Button>
-                  {(r.status === 'PENDING' || r.status === 'REJECTED' || r.status === 'NEED_MORE_INFO') && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => openUploadModal(r)}
-                    >
+                  {(r.status === 'PENDING' ||
+                    r.status === 'REJECTED' ||
+                    r.status === 'NEED_MORE_INFO') && (
+                    <Button size="sm" variant="secondary" onClick={() => openUploadModal(r)}>
                       <FileUp className="h-3.5 w-3.5" /> Tài liệu
                     </Button>
                   )}
@@ -903,11 +889,7 @@ export function ResidentApartmentPage() {
                     </Button>
                   )}
                   {(r.status === 'PENDING' || r.status === 'NEED_MORE_INFO') && (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => handleCancelRequest(r)}
-                    >
+                    <Button size="sm" variant="danger" onClick={() => handleCancelRequest(r)}>
                       <XCircle className="h-3.5 w-3.5" /> Hủy
                     </Button>
                   )}
@@ -948,11 +930,7 @@ export function ResidentApartmentPage() {
                 title: 'Thao tác',
                 render: (i) =>
                   i.status === 'PENDING' ? (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => handleCancelInvitation(i)}
-                    >
+                    <Button size="sm" variant="danger" onClick={() => handleCancelInvitation(i)}>
                       Hủy lời mời
                     </Button>
                   ) : (
@@ -994,11 +972,10 @@ export function ResidentApartmentPage() {
                 key: 'status',
                 title: 'Trạng thái',
                 render: (r) => {
-                  const meta =
-                    RESIDENCY_STATUS_META[r.status] || {
-                      label: r.active ? 'Đang ở' : 'Đã kết thúc',
-                      variant: r.active ? 'success' : 'neutral',
-                    };
+                  const meta = RESIDENCY_STATUS_META[r.status] || {
+                    label: r.active ? 'Đang ở' : 'Đã kết thúc',
+                    variant: r.active ? 'success' : 'neutral',
+                  };
                   return <Badge variant={meta.variant}>{meta.label}</Badge>;
                 },
               },
@@ -1089,7 +1066,9 @@ export function ResidentApartmentPage() {
                     Hướng dẫn & Tra cứu nhanh khi không nhớ mã căn hộ
                   </div>
                   <p className="text-ocean-text/75 leading-relaxed">
-                    Bạn có thể kiểm tra mã căn hộ trên Hợp đồng mua bán/thuê, Thông báo phí hàng tháng, hoặc chọn chính xác Tòa nhà + Tầng + Số căn hộ bên dưới (nếu vẫn gặp khó khăn, vui lòng liên hệ Văn phòng Ban quản lý để được hỗ trợ).
+                    Bạn có thể kiểm tra mã căn hộ trên Hợp đồng mua bán/thuê, Thông báo phí hàng
+                    tháng, hoặc chọn chính xác Tòa nhà + Tầng + Số căn hộ bên dưới (nếu vẫn gặp khó
+                    khăn, vui lòng liên hệ Văn phòng Ban quản lý để được hỗ trợ).
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
                     <Select
@@ -1099,7 +1078,9 @@ export function ResidentApartmentPage() {
                     >
                       <option value="">Chọn tòa</option>
                       {buildings.map((b) => (
-                        <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({b.code})
+                        </option>
                       ))}
                     </Select>
                     <Input
@@ -1135,9 +1116,7 @@ export function ResidentApartmentPage() {
                       <CheckCircle2 className="h-4 w-4" />
                       Đã xác nhận căn hộ {lookupApt.apartmentCode}
                     </span>
-                    <Badge variant={lookupStatusMeta.variant}>
-                      {lookupStatusMeta.label}
-                    </Badge>
+                    <Badge variant={lookupStatusMeta.variant}>{lookupStatusMeta.label}</Badge>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-ocean-text/80">
                     <div>
@@ -1269,9 +1248,7 @@ export function ResidentApartmentPage() {
                 label="Tên chủ sở hữu / chủ hộ bảo lãnh (nếu có)"
                 placeholder="VD: Nguyễn Văn An"
                 value={reqForm.sponsorName}
-                onChange={(e) =>
-                  setReqForm((prev) => ({ ...prev, sponsorName: e.target.value }))
-                }
+                onChange={(e) => setReqForm((prev) => ({ ...prev, sponsorName: e.target.value }))}
               />
             </div>
           )}
@@ -1282,17 +1259,13 @@ export function ResidentApartmentPage() {
                 label="Tên bên cho thuê (tùy chọn)"
                 placeholder="Nguyễn Văn Chủ Nhà"
                 value={reqForm.landlordName}
-                onChange={(e) =>
-                  setReqForm((prev) => ({ ...prev, landlordName: e.target.value }))
-                }
+                onChange={(e) => setReqForm((prev) => ({ ...prev, landlordName: e.target.value }))}
               />
               <Input
                 label="SĐT bên cho thuê (tùy chọn)"
                 placeholder="0901234567"
                 value={reqForm.landlordPhone}
-                onChange={(e) =>
-                  setReqForm((prev) => ({ ...prev, landlordPhone: e.target.value }))
-                }
+                onChange={(e) => setReqForm((prev) => ({ ...prev, landlordPhone: e.target.value }))}
               />
             </div>
           )}
@@ -1303,15 +1276,13 @@ export function ResidentApartmentPage() {
                 reqForm.requestType === 'OWNERSHIP'
                   ? 'Ngày bắt đầu sở hữu'
                   : reqForm.requestType === 'TENANCY'
-                  ? 'Ngày bắt đầu thuê'
-                  : 'Ngày bắt đầu cư trú'
+                    ? 'Ngày bắt đầu thuê'
+                    : 'Ngày bắt đầu cư trú'
               }
               type="date"
               required
               value={reqForm.startDate}
-              onChange={(e) =>
-                setReqForm((prev) => ({ ...prev, startDate: e.target.value }))
-              }
+              onChange={(e) => setReqForm((prev) => ({ ...prev, startDate: e.target.value }))}
             />
 
             {reqForm.requestType === 'TENANCY' ? (
@@ -1320,18 +1291,14 @@ export function ResidentApartmentPage() {
                 type="date"
                 required
                 value={reqForm.endDate}
-                onChange={(e) =>
-                  setReqForm((prev) => ({ ...prev, endDate: e.target.value }))
-                }
+                onChange={(e) => setReqForm((prev) => ({ ...prev, endDate: e.target.value }))}
               />
             ) : (
               <Input
                 label="Số CCCD/CMND (tùy chọn để đối chiếu)"
                 placeholder="001090001122"
                 value={reqForm.idCardNumber}
-                onChange={(e) =>
-                  setReqForm((prev) => ({ ...prev, idCardNumber: e.target.value }))
-                }
+                onChange={(e) => setReqForm((prev) => ({ ...prev, idCardNumber: e.target.value }))}
               />
             )}
           </div>
@@ -1341,9 +1308,7 @@ export function ResidentApartmentPage() {
               label="Số CCCD/CMND người thuê (tùy chọn)"
               placeholder="001090001122"
               value={reqForm.idCardNumber}
-              onChange={(e) =>
-                setReqForm((prev) => ({ ...prev, idCardNumber: e.target.value }))
-              }
+              onChange={(e) => setReqForm((prev) => ({ ...prev, idCardNumber: e.target.value }))}
             />
           )}
 
@@ -1355,9 +1320,7 @@ export function ResidentApartmentPage() {
                 : 'Thông tin xác minh thêm (nếu có)...'
             }
             value={reqForm.note}
-            onChange={(e) =>
-              setReqForm((prev) => ({ ...prev, note: e.target.value }))
-            }
+            onChange={(e) => setReqForm((prev) => ({ ...prev, note: e.target.value }))}
           />
 
           <div className="rounded-lg border border-dashed border-ocean-border/30 p-3.5 space-y-3">
@@ -1368,9 +1331,7 @@ export function ResidentApartmentPage() {
               <Select
                 label="Loại tài liệu"
                 value={reqForm.documentType}
-                onChange={(e) =>
-                  setReqForm((prev) => ({ ...prev, documentType: e.target.value }))
-                }
+                onChange={(e) => setReqForm((prev) => ({ ...prev, documentType: e.target.value }))}
               >
                 {Object.entries(DOCUMENT_TYPE_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -1398,10 +1359,7 @@ export function ResidentApartmentPage() {
           </div>
 
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button
-              variant="secondary"
-              onClick={() => setRequestModalOpen(false)}
-            >
+            <Button variant="secondary" onClick={() => setRequestModalOpen(false)}>
               Hủy
             </Button>
             <Button type="submit" loading={submittingReq}>
@@ -1429,8 +1387,7 @@ export function ResidentApartmentPage() {
                 <span className="text-ocean-text/65">Trạng thái:</span>{' '}
                 <Badge
                   variant={
-                    RESIDENCY_REQUEST_STATUS_META[detailRequest.status]?.variant ||
-                    'neutral'
+                    RESIDENCY_REQUEST_STATUS_META[detailRequest.status]?.variant || 'neutral'
                   }
                 >
                   {RESIDENCY_REQUEST_STATUS_META[detailRequest.status]?.label ||
@@ -1446,7 +1403,9 @@ export function ResidentApartmentPage() {
               </div>
               <div>
                 <span className="text-ocean-text/65">Kênh đăng ký:</span>{' '}
-                <strong>{REGISTRATION_CHANNEL_LABELS[detailRequest.channel] || 'Trực tuyến'}</strong>
+                <strong>
+                  {REGISTRATION_CHANNEL_LABELS[detailRequest.channel] || 'Trực tuyến'}
+                </strong>
               </div>
               <div>
                 <span className="text-ocean-text/65">Từ ngày:</span>{' '}
@@ -1589,10 +1548,7 @@ export function ResidentApartmentPage() {
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-            <Button
-              variant="secondary"
-              onClick={() => setUploadTargetReq(null)}
-            >
+            <Button variant="secondary" onClick={() => setUploadTargetReq(null)}>
               Đóng
             </Button>
             <Button type="submit" loading={uploadingDoc}>
@@ -1614,9 +1570,7 @@ export function ResidentApartmentPage() {
             required
             placeholder="Nguyễn Thị B"
             value={inviteForm.inviteeName}
-            onChange={(e) =>
-              setInviteForm((p) => ({ ...p, inviteeName: e.target.value }))
-            }
+            onChange={(e) => setInviteForm((p) => ({ ...p, inviteeName: e.target.value }))}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
@@ -1624,27 +1578,21 @@ export function ResidentApartmentPage() {
               required
               placeholder="0901234567"
               value={inviteForm.inviteePhone}
-              onChange={(e) =>
-                setInviteForm((p) => ({ ...p, inviteePhone: e.target.value }))
-              }
+              onChange={(e) => setInviteForm((p) => ({ ...p, inviteePhone: e.target.value }))}
             />
             <Input
               label="Email (nếu có)"
               type="email"
               placeholder="member@example.com"
               value={inviteForm.inviteeEmail}
-              onChange={(e) =>
-                setInviteForm((p) => ({ ...p, inviteeEmail: e.target.value }))
-              }
+              onChange={(e) => setInviteForm((p) => ({ ...p, inviteeEmail: e.target.value }))}
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
               label="Vai trò cư trú"
               value={inviteForm.relationshipType}
-              onChange={(e) =>
-                setInviteForm((p) => ({ ...p, relationshipType: e.target.value }))
-              }
+              onChange={(e) => setInviteForm((p) => ({ ...p, relationshipType: e.target.value }))}
             >
               <option value="MEMBER">Thành viên gia đình</option>
               <option value="TENANT">Người thuê</option>
@@ -1654,18 +1602,14 @@ export function ResidentApartmentPage() {
               type="date"
               required
               value={inviteForm.startDate}
-              onChange={(e) =>
-                setInviteForm((p) => ({ ...p, startDate: e.target.value }))
-              }
+              onChange={(e) => setInviteForm((p) => ({ ...p, startDate: e.target.value }))}
             />
           </div>
           <Textarea
             label="Ghi chú"
             placeholder="VD: Vợ/chồng/con/ông bà cư trú tại căn hộ..."
             value={inviteForm.note}
-            onChange={(e) =>
-              setInviteForm((p) => ({ ...p, note: e.target.value }))
-            }
+            onChange={(e) => setInviteForm((p) => ({ ...p, note: e.target.value }))}
           />
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
             <Button variant="secondary" onClick={() => setInviteApt(null)}>

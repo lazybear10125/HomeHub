@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,10 +9,7 @@ import { useAuth } from '../../contexts/auth-context';
 import { useDebounce } from '../../hooks/use-debounce';
 import { authAlert, authToast, mapAuthApiError } from '../../utils/swal';
 import { extractApiError } from '../../utils/formatters';
-import {
-  HVAC_EQUIPMENT_TYPE_LABELS,
-  HVAC_OPERATING_STATUS_META,
-} from '../../utils/hvac-helpers';
+import { HVAC_EQUIPMENT_TYPE_LABELS, HVAC_OPERATING_STATUS_META } from '../../utils/hvac-helpers';
 import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 import { Modal } from '../../components/modal';
@@ -47,38 +44,44 @@ export function HvacEquipmentListPage() {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(hvacEquipmentSchema) });
 
-  const load = async (targetPage = page) => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await hvacApi.listEquipment({
-        keyword: debouncedKeyword || undefined,
-        type: typeFilter || undefined,
-        status: statusFilter || undefined,
-        zone: zoneFilter || undefined,
-        page: targetPage,
-        size: 10,
-      });
-      setItems(res.content || []);
-      setPage(res.page || 0);
-      setTotalPages(res.totalPages || 0);
-      setTotalElements(res.totalElements || 0);
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(
+    async (targetPage = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await hvacApi.listEquipment({
+          keyword: debouncedKeyword || undefined,
+          type: typeFilter || undefined,
+          status: statusFilter || undefined,
+          zone: zoneFilter || undefined,
+          page: targetPage,
+          size: 10,
+        });
+        setItems(res.content || []);
+        setPage(res.page || 0);
+        setTotalPages(res.totalPages || 0);
+        setTotalElements(res.totalElements || 0);
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [debouncedKeyword, typeFilter, statusFilter, zoneFilter],
+  );
 
   useEffect(() => {
     if (canManage) {
-      usersApi.technicians().then((list) => setTechnicians(list || [])).catch(() => {});
+      usersApi
+        .technicians()
+        .then((list) => setTechnicians(list || []))
+        .catch(() => {});
     }
   }, [canManage]);
 
   useEffect(() => {
     load(0);
-  }, [debouncedKeyword, typeFilter, statusFilter, zoneFilter]);
+  }, [load]);
 
   const openCreate = () => {
     setEditing(null);
@@ -130,7 +133,9 @@ export function HvacEquipmentListPage() {
     const payload = {
       ...values,
       equipmentCode: values.equipmentCode.trim().toUpperCase(),
-      assignedTechnicianId: values.assignedTechnicianId ? Number(values.assignedTechnicianId) : null,
+      assignedTechnicianId: values.assignedTechnicianId
+        ? Number(values.assignedTechnicianId)
+        : null,
       installationDate: values.installationDate || null,
       warrantyExpiryDate: values.warrantyExpiryDate || null,
     };
@@ -186,21 +191,37 @@ export function HvacEquipmentListPage() {
           onSearchChange={setKeyword}
           searchPlaceholder="Tìm mã thiết bị, tên, model..."
         >
-          <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-44">
+          <Select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="w-44"
+          >
             <option value="">Tất cả loại</option>
             {Object.entries(HVAC_EQUIPMENT_TYPE_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
+              <option key={k} value={k}>
+                {v}
+              </option>
             ))}
           </Select>
-          <Select value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value)} className="w-44">
+          <Select
+            value={zoneFilter}
+            onChange={(e) => setZoneFilter(e.target.value)}
+            className="w-44"
+          >
             <option value="">Mọi khu vực</option>
             <option value="Shopping Area">Shopping Area</option>
             <option value="Mechanical Room">Mechanical Room</option>
           </Select>
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-40">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-40"
+          >
             <option value="">Mọi trạng thái</option>
             {Object.entries(HVAC_OPERATING_STATUS_META).map(([k, v]) => (
-              <option key={k} value={k}>{v.label}</option>
+              <option key={k} value={k}>
+                {v.label}
+              </option>
             ))}
           </Select>
         </SearchFilterBar>
@@ -218,8 +239,12 @@ export function HvacEquipmentListPage() {
               title: 'Thiết bị',
               render: (eq) => (
                 <div className="min-w-0 max-w-[220px]">
-                  <div className="font-semibold text-ocean-primary-strong whitespace-nowrap">{eq.equipmentCode}</div>
-                  <div className="text-xs text-ocean-text/80 truncate" title={eq.name}>{eq.name}</div>
+                  <div className="font-semibold text-ocean-primary-strong whitespace-nowrap">
+                    {eq.equipmentCode}
+                  </div>
+                  <div className="text-xs text-ocean-text/80 truncate" title={eq.name}>
+                    {eq.name}
+                  </div>
                 </div>
               ),
             },
@@ -235,8 +260,12 @@ export function HvacEquipmentListPage() {
               title: 'Vị trí',
               render: (eq) => (
                 <div className="text-xs">
-                  <div className="font-medium">Tầng {eq.floor} · {eq.zone || '—'}</div>
-                  <div className="text-ocean-text/60">{eq.buildingName || 'Trung tâm thương mại'}</div>
+                  <div className="font-medium">
+                    Tầng {eq.floor} · {eq.zone || '—'}
+                  </div>
+                  <div className="text-ocean-text/60">
+                    {eq.buildingName || 'Trung tâm thương mại'}
+                  </div>
                 </div>
               ),
             },
@@ -246,7 +275,10 @@ export function HvacEquipmentListPage() {
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
               render: (eq) => {
-                const m = HVAC_OPERATING_STATUS_META[eq.operatingStatus] || { label: eq.operatingStatus, variant: 'neutral' };
+                const m = HVAC_OPERATING_STATUS_META[eq.operatingStatus] || {
+                  label: eq.operatingStatus,
+                  variant: 'neutral',
+                };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
               },
             },
@@ -258,7 +290,9 @@ export function HvacEquipmentListPage() {
               render: (eq) => (
                 <div>
                   <div>{eq.latestTemperature != null ? `${eq.latestTemperature} °C` : '—'}</div>
-                  <div className="text-ocean-text/60">{eq.latestEnergy != null ? `${eq.latestEnergy} kWh` : '—'}</div>
+                  <div className="text-ocean-text/60">
+                    {eq.latestEnergy != null ? `${eq.latestEnergy} kWh` : '—'}
+                  </div>
                 </div>
               ),
             },
@@ -274,7 +308,10 @@ export function HvacEquipmentListPage() {
                   OVERDUE: { label: 'Quá hạn', variant: 'danger' },
                   NEEDS_ATTENTION: { label: 'Cần kiểm tra', variant: 'warning' },
                 };
-                const m = map[eq.maintenanceStatus] || { label: eq.maintenanceStatus, variant: 'neutral' };
+                const m = map[eq.maintenanceStatus] || {
+                  label: eq.maintenanceStatus,
+                  variant: 'neutral',
+                };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
               },
             },
@@ -292,10 +329,22 @@ export function HvacEquipmentListPage() {
                   </Link>
                   {canManage && (
                     <>
-                      <Button size="sm" variant="ghost" className="!px-2" onClick={() => openEdit(eq)} title="Sửa">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="!px-2"
+                        onClick={() => openEdit(eq)}
+                        title="Sửa"
+                      >
                         <Edit2 className="h-3.5 w-3.5" />
                       </Button>
-                      <Button size="sm" variant="ghost" className="!px-2" onClick={() => handleDelete(eq)} title="Xóa">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="!px-2"
+                        onClick={() => handleDelete(eq)}
+                        title="Xóa"
+                      >
                         <Trash2 className="h-3.5 w-3.5 text-semantic-danger" />
                       </Button>
                     </>
@@ -305,21 +354,47 @@ export function HvacEquipmentListPage() {
             },
           ]}
         />
-        <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          onPageChange={(p) => load(p)}
+        />
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? `Cập nhật ${editing.equipmentCode}` : 'Thêm thiết bị HVAC'} maxWidth="max-w-2xl">
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? `Cập nhật ${editing.equipmentCode}` : 'Thêm thiết bị HVAC'}
+        maxWidth="max-w-2xl"
+      >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input label="Mã thiết bị *" placeholder="VD: AHU-03-02" error={errors.equipmentCode?.message} {...register('equipmentCode')} />
-            <Select label="Loại thiết bị *" error={errors.equipmentType?.message} {...register('equipmentType')}>
+            <Input
+              label="Mã thiết bị *"
+              placeholder="VD: AHU-03-02"
+              error={errors.equipmentCode?.message}
+              {...register('equipmentCode')}
+            />
+            <Select
+              label="Loại thiết bị *"
+              error={errors.equipmentType?.message}
+              {...register('equipmentType')}
+            >
               {Object.entries(HVAC_EQUIPMENT_TYPE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
+                <option key={k} value={k}>
+                  {v}
+                </option>
               ))}
             </Select>
           </div>
 
-          <Input label="Tên thiết bị *" placeholder="VD: AHU Khu mua sắm Đông" error={errors.name?.message} {...register('name')} />
+          <Input
+            label="Tên thiết bị *"
+            placeholder="VD: AHU Khu mua sắm Đông"
+            error={errors.name?.message}
+            {...register('name')}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input label="Hãng sản xuất" {...register('manufacturer')} />
@@ -337,8 +412,16 @@ export function HvacEquipmentListPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input label="Vị trí chi tiết" placeholder="VD: Tầng 3 — Mechanical Room" {...register('location')} />
-            <Input label="Công suất định mức" placeholder="VD: 250 RT / 18,000 CFM" {...register('ratedCapacity')} />
+            <Input
+              label="Vị trí chi tiết"
+              placeholder="VD: Tầng 3 — Mechanical Room"
+              {...register('location')}
+            />
+            <Input
+              label="Công suất định mức"
+              placeholder="VD: 250 RT / 18,000 CFM"
+              {...register('ratedCapacity')}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -346,7 +429,9 @@ export function HvacEquipmentListPage() {
             <Input label="Hết hạn bảo hành" type="date" {...register('warrantyExpiryDate')} />
             <Select label="Trạng thái vận hành" {...register('operatingStatus')}>
               {Object.entries(HVAC_OPERATING_STATUS_META).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
               ))}
             </Select>
           </div>
@@ -354,15 +439,21 @@ export function HvacEquipmentListPage() {
           <Select label="Kỹ thuật viên phụ trách" {...register('assignedTechnicianId')}>
             <option value="">-- Chưa phân công --</option>
             {technicians.map((t) => (
-              <option key={t.id} value={t.id}>{t.fullName} ({t.username})</option>
+              <option key={t.id} value={t.id}>
+                {t.fullName} ({t.username})
+              </option>
             ))}
           </Select>
 
           <Textarea label="Mô tả" rows={2} {...register('description')} />
 
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={isSubmitting}>Lưu thiết bị</Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={isSubmitting}>
+              Lưu thiết bị
+            </Button>
           </div>
         </form>
       </Modal>

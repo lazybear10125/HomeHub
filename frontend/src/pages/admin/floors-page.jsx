@@ -25,7 +25,12 @@ export function FloorsPage() {
 
   const [buildingModalOpen, setBuildingModalOpen] = useState(false);
   const [editingBuilding, setEditingBuilding] = useState(null);
-  const [buildingForm, setBuildingForm] = useState({ code: '', name: '', address: '', description: '' });
+  const [buildingForm, setBuildingForm] = useState({
+    code: '',
+    name: '',
+    address: '',
+    description: '',
+  });
   const [savingBuilding, setSavingBuilding] = useState(false);
 
   const {
@@ -41,10 +46,7 @@ export function FloorsPage() {
     setLoading(true);
     setError('');
     try {
-      const [bList, fList] = await Promise.all([
-        buildingApi.buildings(),
-        buildingApi.floors(),
-      ]);
+      const [bList, fList] = await Promise.all([buildingApi.buildings(), buildingApi.floors()]);
       setBuildings(bList || []);
       setAllFloors(fList || []);
     } catch (err) {
@@ -66,7 +68,8 @@ export function FloorsPage() {
   const openCreate = () => {
     setEditing(null);
     const hasLastCreated =
-      lastCreatedBuildingId && buildings.some((b) => String(b.id) === String(lastCreatedBuildingId));
+      lastCreatedBuildingId &&
+      buildings.some((b) => String(b.id) === String(lastCreatedBuildingId));
     const defaultBuildingId = String(
       buildingFilter || (hasLastCreated ? lastCreatedBuildingId : '') || buildings[0]?.id || '',
     );
@@ -204,7 +207,9 @@ export function FloorsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-ocean-text">Quản lý tòa nhà & tầng</h1>
-          <p className="text-sm text-ocean-text/65 mt-1">Danh sách các tòa nhà, tầng và căn hộ trực thuộc</p>
+          <p className="text-sm text-ocean-text/65 mt-1">
+            Danh sách các tòa nhà, tầng và căn hộ trực thuộc
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Select
@@ -217,7 +222,9 @@ export function FloorsPage() {
           >
             <option value="">Tất cả tòa nhà</option>
             {buildings.map((b) => (
-              <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.code})
+              </option>
             ))}
           </Select>
           <Button
@@ -242,8 +249,12 @@ export function FloorsPage() {
             <Card key={b.id} className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="font-semibold text-ocean-text">{b.name} ({b.code})</div>
-                  <div className="text-xs text-ocean-text/60 mt-0.5">{b.floorCount} tầng · {b.apartmentCount} căn hộ cư dân</div>
+                  <div className="font-semibold text-ocean-text">
+                    {b.name} ({b.code})
+                  </div>
+                  <div className="text-xs text-ocean-text/60 mt-0.5">
+                    {b.floorCount} tầng · {b.apartmentCount} căn hộ cư dân
+                  </div>
                 </div>
                 <div className="flex items-center gap-1">
                   <Button
@@ -251,7 +262,12 @@ export function FloorsPage() {
                     variant="ghost"
                     onClick={() => {
                       setEditingBuilding(b);
-                      setBuildingForm({ code: b.code, name: b.name, address: b.address || '', description: b.description || '' });
+                      setBuildingForm({
+                        code: b.code,
+                        name: b.name,
+                        address: b.address || '',
+                        description: b.description || '',
+                      });
                       setBuildingModalOpen(true);
                     }}
                   >
@@ -272,7 +288,9 @@ export function FloorsPage() {
         <Card className="p-4 border-l-4 border-l-amber-500">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="text-sm font-semibold text-ocean-text">Tầng 1 – 4: Khu thương mại và giải trí</div>
+              <div className="text-sm font-semibold text-ocean-text">
+                Tầng 1 – 4: Khu thương mại và giải trí
+              </div>
               <div className="text-xs text-ocean-text/65 mt-0.5">
                 Không tạo căn hộ cư dân · Tầng 3 triển khai mô phỏng Smart HVAC AI
               </div>
@@ -283,7 +301,9 @@ export function FloorsPage() {
         <Card className="p-4 border-l-4 border-l-emerald-500">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="text-sm font-semibold text-ocean-text">Từ tầng 5 trở lên: Khu căn hộ cư dân</div>
+              <div className="text-sm font-semibold text-ocean-text">
+                Từ tầng 5 trở lên: Khu căn hộ cư dân
+              </div>
               <div className="text-xs text-ocean-text/65 mt-0.5">
                 Quản lý căn hộ, cư dân, đăng ký mã căn hộ, phí dịch vụ & phản ánh
               </div>
@@ -301,8 +321,20 @@ export function FloorsPage() {
           error={error}
           onRetry={load}
           columns={[
-            { key: 'buildingName', title: 'Tòa nhà', render: (f) => <span className="font-medium">{f.buildingName || '—'} ({f.buildingCode || '—'})</span> },
-            { key: 'floorNumber', title: 'Số tầng', render: (f) => <span className="font-semibold">Tầng {f.floorNumber}</span> },
+            {
+              key: 'buildingName',
+              title: 'Tòa nhà',
+              render: (f) => (
+                <span className="font-medium">
+                  {f.buildingName || '—'} ({f.buildingCode || '—'})
+                </span>
+              ),
+            },
+            {
+              key: 'floorNumber',
+              title: 'Số tầng',
+              render: (f) => <span className="font-semibold">Tầng {f.floorNumber}</span>,
+            },
             { key: 'name', title: 'Tên tầng' },
             {
               key: 'zoneType',
@@ -314,7 +346,8 @@ export function FloorsPage() {
                 return (
                   <div className="flex flex-wrap items-center gap-1">
                     <Badge variant={isCommercial ? 'warning' : 'success'}>
-                      {f.zoneLabel || (isCommercial ? 'Khu thương mại và giải trí' : 'Khu căn hộ cư dân')}
+                      {f.zoneLabel ||
+                        (isCommercial ? 'Khu thương mại và giải trí' : 'Khu căn hộ cư dân')}
                     </Badge>
                     {f.floorNumber === 3 && <Badge variant="info">Smart HVAC AI</Badge>}
                   </div>
@@ -324,7 +357,10 @@ export function FloorsPage() {
             {
               key: 'apartmentCount',
               title: 'Số căn hộ',
-              render: (f) => (f.zoneType === 'COMMERCIAL' || f.floorNumber < 5 ? 'Không có căn hộ dân cư' : f.apartmentCount),
+              render: (f) =>
+                f.zoneType === 'COMMERCIAL' || f.floorNumber < 5
+                  ? 'Không có căn hộ dân cư'
+                  : f.apartmentCount,
             },
             { key: 'description', title: 'Mô tả', render: (f) => f.description || '—' },
             {
@@ -354,7 +390,12 @@ export function FloorsPage() {
                     <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
                       <Edit2 className="h-4 w-4" />
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => handleDeleteFloor(f)} title="Xóa tầng">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleDeleteFloor(f)}
+                      title="Xóa tầng"
+                    >
                       <Trash2 className="h-4 w-4 text-semantic-danger" />
                     </Button>
                   </div>
@@ -371,7 +412,11 @@ export function FloorsPage() {
         />
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Cập nhật tầng' : 'Thêm tầng mới'}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? 'Cập nhật tầng' : 'Thêm tầng mới'}
+      >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Select
             label="Tòa nhà"
@@ -381,7 +426,9 @@ export function FloorsPage() {
           >
             <option value="">-- Chọn tòa nhà --</option>
             {buildings.map((b) => (
-              <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.code})
+              </option>
             ))}
           </Select>
           <Input
@@ -399,20 +446,30 @@ export function FloorsPage() {
           </Select>
           <Textarea label="Mô tả" {...register('description')} />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={isSubmitting}>Lưu</Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={isSubmitting}>
+              Lưu
+            </Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={buildingModalOpen} onClose={() => setBuildingModalOpen(false)} title={editingBuilding ? 'Cập nhật tòa nhà' : 'Thêm tòa nhà mới'}>
+      <Modal
+        open={buildingModalOpen}
+        onClose={() => setBuildingModalOpen(false)}
+        title={editingBuilding ? 'Cập nhật tòa nhà' : 'Thêm tòa nhà mới'}
+      >
         <form onSubmit={handleSaveBuilding} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Mã tòa nhà (VD: A, B, C)"
               required
               value={buildingForm.code}
-              onChange={(e) => setBuildingForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
+              onChange={(e) =>
+                setBuildingForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))
+              }
             />
             <Input
               label="Tên tòa nhà"
@@ -433,8 +490,12 @@ export function FloorsPage() {
             onChange={(e) => setBuildingForm((p) => ({ ...p, description: e.target.value }))}
           />
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-            <Button type="button" variant="secondary" onClick={() => setBuildingModalOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={savingBuilding}>Lưu tòa nhà</Button>
+            <Button type="button" variant="secondary" onClick={() => setBuildingModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={savingBuilding}>
+              Lưu tòa nhà
+            </Button>
           </div>
         </form>
       </Modal>
@@ -449,14 +510,21 @@ export function FloorsPage() {
           data={selectedFloorApts?.apts || []}
           emptyTitle="Tầng này chưa có căn hộ"
           columns={[
-            { key: 'apartmentCode', title: 'Mã căn hộ', render: (a) => <span className="font-semibold">{a.apartmentCode}</span> },
+            {
+              key: 'apartmentCode',
+              title: 'Mã căn hộ',
+              render: (a) => <span className="font-semibold">{a.apartmentCode}</span>,
+            },
             { key: 'area', title: 'Diện tích', render: (a) => `${a.area} m²` },
             { key: 'roomCount', title: 'Số phòng' },
             {
               key: 'status',
               title: 'Trạng thái',
               render: (a) => {
-                const m = APARTMENT_STATUS_META[a.status] || { label: a.status, variant: 'neutral' };
+                const m = APARTMENT_STATUS_META[a.status] || {
+                  label: a.status,
+                  variant: 'neutral',
+                };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
               },
             },

@@ -3,7 +3,7 @@ import { RefreshCw, WifiOff } from 'lucide-react';
 
 export function NetworkStatusBanner() {
   const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
 
   useEffect(() => {
@@ -30,9 +30,7 @@ export function NetworkStatusBanner() {
     >
       <div className="flex items-center gap-2 font-medium">
         <WifiOff className="h-4 w-4 shrink-0 text-amber-700" />
-        <span>
-          Mất kết nối Internet. Vui lòng kiểm tra Wi-Fi hoặc dữ liệu di động (4G/5G).
-        </span>
+        <span>Mất kết nối Internet. Vui lòng kiểm tra Wi-Fi hoặc dữ liệu di động (4G/5G).</span>
       </div>
       <button
         type="button"

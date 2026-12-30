@@ -10,7 +10,16 @@ export function HomeHubLogo({ size = 36, showText = false, subtitle = 'BuildingC
         aria-label="HomeHub logo"
         className="shrink-0"
       >
-        <rect x="2" y="2" width="60" height="60" rx="14" fill="#007d9c" stroke="#164e63" strokeWidth="2" />
+        <rect
+          x="2"
+          y="2"
+          width="60"
+          height="60"
+          rx="14"
+          fill="#007d9c"
+          stroke="#164e63"
+          strokeWidth="2"
+        />
         <path
           d="M15 29L32 15L49 29"
           stroke="#ffffff"

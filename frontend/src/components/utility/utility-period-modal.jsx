@@ -41,7 +41,9 @@ export function UtilityPeriodModal({
     setForm({
       startDate: existingPeriod?.startDate || `${billingYear}-${mm}-01`,
       endDate: existingPeriod?.endDate || `${billingYear}-${mm}-${ddEnd}`,
-      reminderAt: toLocalDateTimeInput(existingPeriod?.reminderAt) || `${billingYear}-${mm}-${String(Math.max(1, lastDay - 3)).padStart(2, '0')}T08:00`,
+      reminderAt:
+        toLocalDateTimeInput(existingPeriod?.reminderAt) ||
+        `${billingYear}-${mm}-${String(Math.max(1, lastDay - 3)).padStart(2, '0')}T08:00`,
       lockAt: toLocalDateTimeInput(existingPeriod?.lockAt) || `${billingYear}-${mm}-${ddEnd}T23:59`,
       assignedUserId: existingPeriod?.assignedUserId ? String(existingPeriod.assignedUserId) : '',
       note: existingPeriod?.note || '',
@@ -63,7 +65,9 @@ export function UtilityPeriodModal({
         assignedUserId: form.assignedUserId ? Number(form.assignedUserId) : null,
         note: form.note || null,
       });
-      toast.success(`Đã cấu hình kỳ ${billingMonth}/${billingYear} và đồng bộ ${res.totalApartments} căn hộ`);
+      toast.success(
+        `Đã cấu hình kỳ ${billingMonth}/${billingYear} và đồng bộ ${res.totalApartments} căn hộ`,
+      );
       onSaved?.(res);
       onClose();
     } catch (err) {
@@ -89,7 +93,12 @@ export function UtilityPeriodModal({
     }
   };
 
-  const pMeta = existingPeriod ? (PERIOD_STATUS_META[existingPeriod.status] || { label: existingPeriod.status, variant: 'neutral' }) : null;
+  const pMeta = existingPeriod
+    ? PERIOD_STATUS_META[existingPeriod.status] || {
+        label: existingPeriod.status,
+        variant: 'neutral',
+      }
+    : null;
 
   return (
     <Modal
@@ -102,10 +111,17 @@ export function UtilityPeriodModal({
           <div className="flex items-center justify-between bg-ocean-surface p-3 rounded-lg">
             <div>
               Trạng thái kỳ: <Badge variant={pMeta.variant}>{pMeta.label}</Badge> · Tiến độ:{' '}
-              <strong>{existingPeriod.recordedCount}/{existingPeriod.totalApartments}</strong> căn hộ
+              <strong>
+                {existingPeriod.recordedCount}/{existingPeriod.totalApartments}
+              </strong>{' '}
+              căn hộ
             </div>
             <Button size="sm" variant="secondary" onClick={handleToggleLock} loading={saving}>
-              {existingPeriod.status === 'OPEN' ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+              {existingPeriod.status === 'OPEN' ? (
+                <Lock className="h-3.5 w-3.5" />
+              ) : (
+                <Unlock className="h-3.5 w-3.5" />
+              )}
               {existingPeriod.status === 'OPEN' ? 'Khóa kỳ' : 'Mở khóa'}
             </Button>
           </div>
@@ -150,7 +166,9 @@ export function UtilityPeriodModal({
         >
           <option value="">-- Chưa phân công cụ thể --</option>
           {staffOptions.map((u) => (
-            <option key={u.id} value={u.id}>{u.fullName} ({u.username})</option>
+            <option key={u.id} value={u.id}>
+              {u.fullName} ({u.username})
+            </option>
           ))}
         </Select>
 
@@ -162,7 +180,9 @@ export function UtilityPeriodModal({
         />
 
         <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-          <Button variant="secondary" onClick={onClose}>Hủy</Button>
+          <Button variant="secondary" onClick={onClose}>
+            Hủy
+          </Button>
           <Button type="submit" loading={saving}>
             <CalendarClock className="h-4 w-4" /> Lưu kỳ & Tạo danh sách căn hộ
           </Button>

@@ -45,7 +45,8 @@ export function Pagination({ page, totalPages, totalElements, onPageChange }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ocean-border/10 pt-4 mt-4 text-sm text-ocean-text/75">
       <span>
-        Trang <strong className="text-ocean-text">{page + 1}</strong> / {totalPages} ({totalElements} bản ghi)
+        Trang <strong className="text-ocean-text">{page + 1}</strong> / {totalPages} (
+        {totalElements} bản ghi)
       </span>
       <div className="flex items-center gap-2">
         <Button
@@ -109,10 +110,16 @@ export function DataTable({
         </thead>
         <tbody className="divide-y divide-ocean-border/10 bg-white">
           {data.map((row, idx) => (
-            <tr key={row[rowKey] ?? idx} className="hover:bg-ocean-surface/60 transition-colors duration-fast">
+            <tr
+              key={row[rowKey] ?? idx}
+              className="hover:bg-ocean-surface/60 transition-colors duration-fast"
+            >
               {columns.map((col) => (
-                <td key={col.key} className={`${cellPadding} text-ocean-text align-middle ${col.tdClassName || ''}`}>
-                  {col.render ? col.render(row) : row[col.key] ?? '—'}
+                <td
+                  key={col.key}
+                  className={`${cellPadding} text-ocean-text align-middle ${col.tdClassName || ''}`}
+                >
+                  {col.render ? col.render(row) : (row[col.key] ?? '—')}
                 </td>
               ))}
             </tr>

@@ -29,9 +29,7 @@ export function ProtectedRoute({ allowedRoles }) {
             <WifiOff className="h-6 w-6" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-base font-semibold text-ocean-text">
-              Không thể kết nối máy chủ
-            </h2>
+            <h2 className="text-base font-semibold text-ocean-text">Không thể kết nối máy chủ</h2>
             <p className="text-sm text-ocean-text/70">{sessionBootstrapError}</p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">

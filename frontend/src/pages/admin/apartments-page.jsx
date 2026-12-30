@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Edit2, Eye, Lock, Plus, Trash2 } from 'lucide-react';
@@ -35,7 +35,6 @@ function computePreviewCode(buildingCode, floorNumber, apartmentNumber) {
 export function ApartmentsPage() {
   const [apartments, setApartments] = useState([]);
   const [buildings, setBuildings] = useState([]);
-  const [floors, setFloors] = useState([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
@@ -69,38 +68,39 @@ export function ApartmentsPage() {
     ? editing.apartmentCode
     : computePreviewCode(selectedBuildingObj?.code, watchedFloorNumber, watchedApartmentNumber);
 
-  const load = async (targetPage = page) => {
-    setLoading(true);
-    setError('');
-    try {
-      const [aptRes, bList, floorList] = await Promise.all([
-        buildingApi.apartments({
-          keyword: debouncedKeyword || undefined,
-          buildingId: buildingIdFilter || undefined,
-          floorNumber: floorNumberFilter || undefined,
-          status: statusFilter || undefined,
-          page: targetPage,
-          size: 10,
-        }),
-        buildingApi.buildings(),
-        buildingApi.floors(buildingIdFilter ? { buildingId: buildingIdFilter } : undefined),
-      ]);
-      setApartments(aptRes.content || []);
-      setPage(aptRes.page);
-      setTotalPages(aptRes.totalPages);
-      setTotalElements(aptRes.totalElements);
-      setBuildings(bList || []);
-      setFloors(floorList || []);
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(
+    async (targetPage = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        const [aptRes, bList] = await Promise.all([
+          buildingApi.apartments({
+            keyword: debouncedKeyword || undefined,
+            buildingId: buildingIdFilter || undefined,
+            floorNumber: floorNumberFilter || undefined,
+            status: statusFilter || undefined,
+            page: targetPage,
+            size: 10,
+          }),
+          buildingApi.buildings(),
+        ]);
+        setApartments(aptRes.content || []);
+        setPage(aptRes.page);
+        setTotalPages(aptRes.totalPages);
+        setTotalElements(aptRes.totalElements);
+        setBuildings(bList || []);
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [debouncedKeyword, buildingIdFilter, floorNumberFilter, statusFilter],
+  );
 
   useEffect(() => {
     load(0);
-  }, [debouncedKeyword, buildingIdFilter, floorNumberFilter, statusFilter]);
+  }, [load]);
 
   const openCreate = () => {
     setEditing(null);
@@ -211,10 +211,16 @@ export function ApartmentsPage() {
           onSearchChange={setKeyword}
           searchPlaceholder="Tìm theo mã căn hộ (A1205), số căn (05), tòa nhà..."
         >
-          <Select value={buildingIdFilter} onChange={(e) => setBuildingIdFilter(e.target.value)} className="w-40">
+          <Select
+            value={buildingIdFilter}
+            onChange={(e) => setBuildingIdFilter(e.target.value)}
+            className="w-40"
+          >
             <option value="">Tất cả tòa nhà</option>
             {buildings.map((b) => (
-              <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.code})
+              </option>
             ))}
           </Select>
           <Input
@@ -225,7 +231,11 @@ export function ApartmentsPage() {
             onChange={(e) => setFloorNumberFilter(e.target.value)}
             className="w-28"
           />
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-40">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-40"
+          >
             <option value="">Mọi trạng thái</option>
             <option value="EMPTY">Trống</option>
             <option value="OCCUPIED">Đang sử dụng</option>
@@ -245,7 +255,12 @@ export function ApartmentsPage() {
               render: (a) => (
                 <span className="inline-flex items-center gap-1 rounded bg-ocean-surface px-2 py-0.5 font-semibold text-ocean-primary-strong border border-ocean-primary/20">
                   {a.apartmentCode}
-                  {a.codeLocked && <Lock className="h-3 w-3 text-ocean-text/50" title="Đã khóa đổi mã do có dữ liệu liên kết" />}
+                  {a.codeLocked && (
+                    <Lock
+                      className="h-3 w-3 text-ocean-text/50"
+                      title="Đã khóa đổi mã do có dữ liệu liên kết"
+                    />
+                  )}
                 </span>
               ),
             },
@@ -257,7 +272,10 @@ export function ApartmentsPage() {
               key: 'status',
               title: 'Trạng thái',
               render: (a) => {
-                const m = APARTMENT_STATUS_META[a.status] || { label: a.status, variant: 'neutral' };
+                const m = APARTMENT_STATUS_META[a.status] || {
+                  label: a.status,
+                  variant: 'neutral',
+                };
                 return (
                   <div className="space-y-0.5">
                     <Badge variant={m.variant}>{m.label}</Badge>
@@ -273,7 +291,12 @@ export function ApartmentsPage() {
               title: 'Thao tác',
               render: (a) => (
                 <div className="flex items-center gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => openDetail(a.id)} title="Chi tiết">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => openDetail(a.id)}
+                    title="Chi tiết"
+                  >
                     <Eye className="h-4 w-4" />
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => openEdit(a)} title="Sửa">
@@ -287,15 +310,27 @@ export function ApartmentsPage() {
             },
           ]}
         />
-        <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          onPageChange={(p) => load(p)}
+        />
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? `Cập nhật căn hộ ${editing.apartmentCode}` : 'Thêm căn hộ mới'}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? `Cập nhật căn hộ ${editing.apartmentCode}` : 'Thêm căn hộ mới'}
+      >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {editing?.codeLocked && (
             <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-center gap-2">
               <Lock className="h-4 w-4 shrink-0" />
-              <span>Căn hộ đã phát sinh dữ liệu liên kết (cư dân, sở hữu, hóa đơn hoặc phản ánh) nên Tòa nhà, Tầng, Số căn và Mã căn hộ được cố định.</span>
+              <span>
+                Căn hộ đã phát sinh dữ liệu liên kết (cư dân, sở hữu, hóa đơn hoặc phản ánh) nên Tòa
+                nhà, Tầng, Số căn và Mã căn hộ được cố định.
+              </span>
             </div>
           )}
 
@@ -308,7 +343,9 @@ export function ApartmentsPage() {
             >
               <option value="">-- Chọn tòa --</option>
               {buildings.map((b) => (
-                <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.code})
+                </option>
               ))}
             </Select>
             <Input
@@ -339,8 +376,19 @@ export function ApartmentsPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Diện tích (m²)" type="number" step="0.01" error={errors.area?.message} {...register('area')} />
-            <Input label="Số phòng" type="number" error={errors.roomCount?.message} {...register('roomCount')} />
+            <Input
+              label="Diện tích (m²)"
+              type="number"
+              step="0.01"
+              error={errors.area?.message}
+              {...register('area')}
+            />
+            <Input
+              label="Số phòng"
+              type="number"
+              error={errors.roomCount?.message}
+              {...register('roomCount')}
+            />
           </div>
           <Select label="Trạng thái" error={errors.status?.message} {...register('status')}>
             <option value="EMPTY">Trống</option>
@@ -349,22 +397,51 @@ export function ApartmentsPage() {
           </Select>
           <Textarea label="Ghi chú" {...register('note')} />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={isSubmitting}>Lưu</Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={isSubmitting}>
+              Lưu
+            </Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={Boolean(detailApt)} onClose={() => setDetailApt(null)} title={`Chi tiết căn hộ ${detailApt?.apartmentCode || ''}`} maxWidth="max-w-4xl">
+      <Modal
+        open={Boolean(detailApt)}
+        onClose={() => setDetailApt(null)}
+        title={`Chi tiết căn hộ ${detailApt?.apartmentCode || ''}`}
+        maxWidth="max-w-4xl"
+      >
         {detailApt && (
           <div className="space-y-5 text-sm">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-ocean-surface p-3.5 rounded-lg border border-ocean-border/15">
-              <div><span className="text-ocean-text/65">Mã căn hộ:</span> <strong>{detailApt.apartmentCode}</strong></div>
-              <div><span className="text-ocean-text/65">Tòa nhà:</span> <strong>{detailApt.buildingName || '—'}</strong></div>
-              <div><span className="text-ocean-text/65">Tầng:</span> <strong>{detailApt.floorName} ({detailApt.floorNumber})</strong></div>
-              <div><span className="text-ocean-text/65">Số căn hộ:</span> <strong>{detailApt.apartmentNumber}</strong></div>
-              <div><span className="text-ocean-text/65">Diện tích:</span> <strong>{detailApt.area} m²</strong></div>
-              <div><span className="text-ocean-text/65">Số phòng:</span> <strong>{detailApt.roomCount}</strong></div>
+              <div>
+                <span className="text-ocean-text/65">Mã căn hộ:</span>{' '}
+                <strong>{detailApt.apartmentCode}</strong>
+              </div>
+              <div>
+                <span className="text-ocean-text/65">Tòa nhà:</span>{' '}
+                <strong>{detailApt.buildingName || '—'}</strong>
+              </div>
+              <div>
+                <span className="text-ocean-text/65">Tầng:</span>{' '}
+                <strong>
+                  {detailApt.floorName} ({detailApt.floorNumber})
+                </strong>
+              </div>
+              <div>
+                <span className="text-ocean-text/65">Số căn hộ:</span>{' '}
+                <strong>{detailApt.apartmentNumber}</strong>
+              </div>
+              <div>
+                <span className="text-ocean-text/65">Diện tích:</span>{' '}
+                <strong>{detailApt.area} m²</strong>
+              </div>
+              <div>
+                <span className="text-ocean-text/65">Số phòng:</span>{' '}
+                <strong>{detailApt.roomCount}</strong>
+              </div>
               <div>
                 <span className="text-ocean-text/65">Trạng thái:</span>{' '}
                 <Badge variant={detailStatusMeta.variant}>{detailStatusMeta.label}</Badge>
@@ -387,13 +464,18 @@ export function ApartmentsPage() {
                   {
                     key: 'ownershipType',
                     title: 'Hình thức',
-                    render: (o) => `${OWNERSHIP_TYPE_LABELS[o.ownershipType] || o.ownershipType} (${o.ownershipPercentage ?? 100}%)`,
+                    render: (o) =>
+                      `${OWNERSHIP_TYPE_LABELS[o.ownershipType] || o.ownershipType} (${o.ownershipPercentage ?? 100}%)`,
                   },
                   { key: 'startDate', title: 'Từ ngày', render: (o) => formatDate(o.startDate) },
                   {
                     key: 'active',
                     title: 'Tình trạng',
-                    render: (o) => <Badge variant={o.active ? 'success' : 'neutral'}>{o.active ? 'Đang sở hữu' : 'Đã kết thúc'}</Badge>,
+                    render: (o) => (
+                      <Badge variant={o.active ? 'success' : 'neutral'}>
+                        {o.active ? 'Đang sở hữu' : 'Đã kết thúc'}
+                      </Badge>
+                    ),
                   },
                 ]}
               />
@@ -407,13 +489,21 @@ export function ApartmentsPage() {
                 columns={[
                   { key: 'residentName', title: 'Họ tên' },
                   { key: 'residentPhone', title: 'SĐT' },
-                  { key: 'relationshipType', title: 'Vai trò', render: (r) => RELATIONSHIP_LABELS[r.relationshipType] || r.relationshipType },
+                  {
+                    key: 'relationshipType',
+                    title: 'Vai trò',
+                    render: (r) => RELATIONSHIP_LABELS[r.relationshipType] || r.relationshipType,
+                  },
                   { key: 'startDate', title: 'Từ ngày', render: (r) => formatDate(r.startDate) },
                   { key: 'endDate', title: 'Đến ngày', render: (r) => formatDate(r.endDate) },
                   {
                     key: 'active',
                     title: 'Tình trạng',
-                    render: (r) => <Badge variant={r.active ? 'success' : 'neutral'}>{r.active ? 'Đang ở' : 'Đã kết thúc'}</Badge>,
+                    render: (r) => (
+                      <Badge variant={r.active ? 'success' : 'neutral'}>
+                        {r.active ? 'Đang ở' : 'Đã kết thúc'}
+                      </Badge>
+                    ),
                   },
                 ]}
               />
@@ -421,22 +511,35 @@ export function ApartmentsPage() {
 
             {detailApt.pendingRequests?.length > 0 && (
               <div>
-                <h4 className="font-semibold text-ocean-text mb-2">Yêu cầu liên kết đang chờ xử lý ({detailApt.pendingRequests.length})</h4>
+                <h4 className="font-semibold text-ocean-text mb-2">
+                  Yêu cầu liên kết đang chờ xử lý ({detailApt.pendingRequests.length})
+                </h4>
                 <DataTable
                   data={detailApt.pendingRequests}
                   columns={[
                     { key: 'residentName', title: 'Người đăng ký' },
                     { key: 'residentPhone', title: 'SĐT' },
-                    { key: 'requestType', title: 'Loại', render: (r) => RESIDENCY_REQUEST_TYPE_LABELS[r.requestType] || r.requestType },
+                    {
+                      key: 'requestType',
+                      title: 'Loại',
+                      render: (r) => RESIDENCY_REQUEST_TYPE_LABELS[r.requestType] || r.requestType,
+                    },
                     {
                       key: 'status',
                       title: 'Trạng thái',
                       render: (r) => {
-                        const meta = RESIDENCY_REQUEST_STATUS_META[r.status] || { label: r.status, variant: 'neutral' };
+                        const meta = RESIDENCY_REQUEST_STATUS_META[r.status] || {
+                          label: r.status,
+                          variant: 'neutral',
+                        };
                         return <Badge variant={meta.variant}>{meta.label}</Badge>;
                       },
                     },
-                    { key: 'submittedAt', title: 'Ngày gửi', render: (r) => formatDateTime(r.submittedAt) },
+                    {
+                      key: 'submittedAt',
+                      title: 'Ngày gửi',
+                      render: (r) => formatDateTime(r.submittedAt),
+                    },
                   ]}
                 />
               </div>
@@ -444,15 +547,25 @@ export function ApartmentsPage() {
 
             {detailApt.relationshipLogs?.length > 0 && (
               <div>
-                <h4 className="font-semibold text-ocean-text mb-2">Nhật ký biến động quan hệ căn hộ</h4>
+                <h4 className="font-semibold text-ocean-text mb-2">
+                  Nhật ký biến động quan hệ căn hộ
+                </h4>
                 <div className="space-y-1.5 max-h-48 overflow-y-auto rounded-lg border border-ocean-border/15 p-3 bg-ocean-surface/30">
                   {detailApt.relationshipLogs.map((l) => (
-                    <div key={l.id} className="text-xs border-l-2 border-ocean-primary/40 pl-2.5 py-0.5">
+                    <div
+                      key={l.id}
+                      className="text-xs border-l-2 border-ocean-primary/40 pl-2.5 py-0.5"
+                    >
                       <span className="font-medium text-ocean-text">{l.details}</span>
                       {l.fromStatus && l.toStatus && (
-                        <span className="text-ocean-primary ml-1">({l.fromStatus} → {l.toStatus})</span>
+                        <span className="text-ocean-primary ml-1">
+                          ({l.fromStatus} → {l.toStatus})
+                        </span>
                       )}
-                      <span className="text-ocean-text/55"> · {l.actorName} ({formatDateTime(l.createdAt)})</span>
+                      <span className="text-ocean-text/55">
+                        {' '}
+                        · {l.actorName} ({formatDateTime(l.createdAt)})
+                      </span>
                     </div>
                   ))}
                 </div>

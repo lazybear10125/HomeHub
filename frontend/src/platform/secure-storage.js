@@ -15,9 +15,7 @@ async function getNativeSecureStorage() {
       .then(async ({ SecureStorage, KeychainAccess }) => {
         await SecureStorage.setKeyPrefix(SECURE_KEY_PREFIX);
         await SecureStorage.setSynchronize(false);
-        await SecureStorage.setDefaultKeychainAccess(
-          KeychainAccess.afterFirstUnlockThisDeviceOnly
-        );
+        await SecureStorage.setDefaultKeychainAccess(KeychainAccess.afterFirstUnlockThisDeviceOnly);
         // Wrap Capacitor Proxy in a plain object so Promise resolution never probes Proxy.then()
         return { plugin: SecureStorage };
       })

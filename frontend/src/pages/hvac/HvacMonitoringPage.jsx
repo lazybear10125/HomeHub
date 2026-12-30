@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { FastForward, Play, RefreshCw, RotateCcw, Square } from 'lucide-react';
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { hvacApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
@@ -12,7 +21,15 @@ import {
   HVAC_OPERATING_STATUS_META,
   HVAC_SCENARIO_LABELS,
 } from '../../utils/hvac-helpers';
-import { Badge, Button, Card, ErrorState, LoadingState, Select, StatCard } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  LoadingState,
+  Select,
+  StatCard,
+} from '../../components/ui';
 import { HvacAnomalyTable } from '../../components/hvac/HvacAnomalyTable';
 
 export function HvacMonitoringPage() {
@@ -89,7 +106,10 @@ export function HvacMonitoringPage() {
 
   const sensor = state.latestSensor || {};
   const cfg = state.configuration || {};
-  const opMeta = HVAC_OPERATING_STATUS_META[sensor.operatingStatus] || { label: sensor.operatingStatus, variant: 'neutral' };
+  const opMeta = HVAC_OPERATING_STATUS_META[sensor.operatingStatus] || {
+    label: sensor.operatingStatus,
+    variant: 'neutral',
+  };
 
   const chartData = history.map((h) => ({
     ...h,
@@ -107,12 +127,17 @@ export function HvacMonitoringPage() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold text-ocean-text">Giám sát HVAC & Simulator</h1>
             <Badge variant={state.simulationStatus === 'RUNNING' ? 'success' : 'neutral'}>
-              {state.simulationStatus === 'RUNNING' ? 'Simulation đang chạy' : 'Simulation đang dừng'}
+              {state.simulationStatus === 'RUNNING'
+                ? 'Simulation đang chạy'
+                : 'Simulation đang dừng'}
             </Badge>
             <Badge variant={opMeta.variant}>HVAC: {opMeta.label}</Badge>
           </div>
           <p className="text-sm text-ocean-text/65 mt-1">
-            Tầng 3 – Khu thương mại và giải trí · Tick #{state.tickCount} · Chế độ: {HVAC_OPERATING_MODE_LABELS[cfg.operatingMode] || cfg.operatingMode} · Quạt: {HVAC_LEVEL_LABELS[cfg.fanLevel] || cfg.fanLevel} · Thông gió: {HVAC_LEVEL_LABELS[cfg.ventilationLevel] || cfg.ventilationLevel}
+            Tầng 3 – Khu thương mại và giải trí · Tick #{state.tickCount} · Chế độ:{' '}
+            {HVAC_OPERATING_MODE_LABELS[cfg.operatingMode] || cfg.operatingMode} · Quạt:{' '}
+            {HVAC_LEVEL_LABELS[cfg.fanLevel] || cfg.fanLevel} · Thông gió:{' '}
+            {HVAC_LEVEL_LABELS[cfg.ventilationLevel] || cfg.ventilationLevel}
           </p>
         </div>
 
@@ -125,25 +150,43 @@ export function HvacMonitoringPage() {
         <Card title="Điều khiển Simulation (Mô phỏng phần mềm)">
           <div className="flex flex-wrap items-center gap-3">
             {state.simulationStatus === 'RUNNING' ? (
-              <Button variant="danger" loading={busy} onClick={() => runAction(hvacApi.stopSimulation, 'Đã tạm dừng simulation')}>
+              <Button
+                variant="danger"
+                loading={busy}
+                onClick={() => runAction(hvacApi.stopSimulation, 'Đã tạm dừng simulation')}
+              >
                 <Square className="h-4 w-4" /> Dừng Simulation
               </Button>
             ) : (
-              <Button variant="success" loading={busy} onClick={() => runAction(hvacApi.startSimulation, 'Đã bật simulation')}>
+              <Button
+                variant="success"
+                loading={busy}
+                onClick={() => runAction(hvacApi.startSimulation, 'Đã bật simulation')}
+              >
                 <Play className="h-4 w-4" /> Bật Simulation
               </Button>
             )}
-            <Button variant="secondary" loading={busy} onClick={() => runAction(hvacApi.stepSimulation, 'Đã tiến thêm 1 bước mô phỏng')}>
+            <Button
+              variant="secondary"
+              loading={busy}
+              onClick={() => runAction(hvacApi.stepSimulation, 'Đã tiến thêm 1 bước mô phỏng')}
+            >
               <FastForward className="h-4 w-4" /> Chạy 1 bước (+tick)
             </Button>
-            <Button variant="secondary" loading={busy} onClick={() => runAction(hvacApi.resetSimulation, 'Đã đặt lại dữ liệu mô phỏng')}>
+            <Button
+              variant="secondary"
+              loading={busy}
+              onClick={() => runAction(hvacApi.resetSimulation, 'Đã đặt lại dữ liệu mô phỏng')}
+            >
               <RotateCcw className="h-4 w-4" /> Reset mô phỏng
             </Button>
 
             <div className="flex items-center gap-2 ml-auto flex-wrap">
               <Select
                 value={state.simulationSpeed}
-                onChange={(e) => runAction(() => hvacApi.updateSpeed(Number(e.target.value)), 'Đã cập nhật tốc độ')}
+                onChange={(e) =>
+                  runAction(() => hvacApi.updateSpeed(Number(e.target.value)), 'Đã cập nhật tốc độ')
+                }
                 className="w-32"
               >
                 <option value={1}>Tốc độ 1x</option>
@@ -153,11 +196,18 @@ export function HvacMonitoringPage() {
               </Select>
               <Select
                 value={state.scenario}
-                onChange={(e) => runAction(() => hvacApi.updateScenario(e.target.value), 'Đã đổi kịch bản mô phỏng')}
+                onChange={(e) =>
+                  runAction(
+                    () => hvacApi.updateScenario(e.target.value),
+                    'Đã đổi kịch bản mô phỏng',
+                  )
+                }
                 className="w-64"
               >
                 {Object.entries(HVAC_SCENARIO_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>{v}</option>
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
                 ))}
               </Select>
             </div>
@@ -166,10 +216,29 @@ export function HvacMonitoringPage() {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Nhiệt độ / Mục tiêu" value={`${sensor.temperature ?? '—'} / ${cfg.targetTemperature ?? '—'} °C`} subtext={`Ngoài trời: ${sensor.outdoorTemperature ?? '—'} °C`} tone="blue" />
-        <StatCard label="Độ ẩm / Ngoài trời" value={`${sensor.humidity ?? '—'} / ${sensor.outdoorHumidity ?? '—'} %`} tone="blue" />
-        <StatCard label="CO2 / AQI" value={`${sensor.co2 ?? '—'} ppm`} subtext={`AQI: ${sensor.airQualityIndex ?? '—'} · ${sensor.occupancy ?? 0} người`} tone="amber" />
-        <StatCard label="Điện năng / Tải lạnh" value={`${sensor.energyConsumption ?? '—'} kWh`} subtext={`Cooling Load: ${sensor.coolingLoad ?? '—'} kW`} tone="rose" />
+        <StatCard
+          label="Nhiệt độ / Mục tiêu"
+          value={`${sensor.temperature ?? '—'} / ${cfg.targetTemperature ?? '—'} °C`}
+          subtext={`Ngoài trời: ${sensor.outdoorTemperature ?? '—'} °C`}
+          tone="blue"
+        />
+        <StatCard
+          label="Độ ẩm / Ngoài trời"
+          value={`${sensor.humidity ?? '—'} / ${sensor.outdoorHumidity ?? '—'} %`}
+          tone="blue"
+        />
+        <StatCard
+          label="CO2 / AQI"
+          value={`${sensor.co2 ?? '—'} ppm`}
+          subtext={`AQI: ${sensor.airQualityIndex ?? '—'} · ${sensor.occupancy ?? 0} người`}
+          tone="amber"
+        />
+        <StatCard
+          label="Điện năng / Tải lạnh"
+          value={`${sensor.energyConsumption ?? '—'} kWh`}
+          subtext={`Cooling Load: ${sensor.coolingLoad ?? '—'} kW`}
+          tone="rose"
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -182,9 +251,33 @@ export function HvacMonitoringPage() {
                 <YAxis tick={{ fontSize: 11 }} width={44} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="tempNum" name="Nhiệt độ (°C)" stroke="#007d9c" strokeWidth={2} dot={false} isAnimationActive={false} />
-                <Line type="monotone" dataKey="targetNum" name="Mục tiêu (°C)" stroke="#16A34A" strokeDasharray="5 5" dot={false} isAnimationActive={false} />
-                <Line type="monotone" dataKey="humNum" name="Độ ẩm (%)" stroke="#0891b2" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                <Line
+                  type="monotone"
+                  dataKey="tempNum"
+                  name="Nhiệt độ (°C)"
+                  stroke="#007d9c"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="targetNum"
+                  name="Mục tiêu (°C)"
+                  stroke="#16A34A"
+                  strokeDasharray="5 5"
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="humNum"
+                  name="Độ ẩm (%)"
+                  stroke="#0891b2"
+                  strokeWidth={1.5}
+                  dot={false}
+                  isAnimationActive={false}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -200,15 +293,36 @@ export function HvacMonitoringPage() {
                 <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} width={48} />
                 <Tooltip />
                 <Legend />
-                <Line yAxisId="left" type="monotone" dataKey="co2" name="CO2 (ppm)" stroke="#DC2626" strokeWidth={2} dot={false} isAnimationActive={false} />
-                <Line yAxisId="right" type="monotone" dataKey="energyNum" name="Điện năng (kWh)" stroke="#D97706" strokeWidth={2} dot={false} isAnimationActive={false} />
+                <Line
+                  yAxisId="left"
+                  type="monotone"
+                  dataKey="co2"
+                  name="CO2 (ppm)"
+                  stroke="#DC2626"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Line
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="energyNum"
+                  name="Điện năng (kWh)"
+                  stroke="#D97706"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </Card>
       </div>
 
-      <Card title="Cảnh báo bất thường do AI phát hiện" subtitle="Theo dõi và cập nhật trạng thái xử lý sự cố kỹ thuật">
+      <Card
+        title="Cảnh báo bất thường do AI phát hiện"
+        subtitle="Theo dõi và cập nhật trạng thái xử lý sự cố kỹ thuật"
+      >
         <HvacAnomalyTable
           anomalies={anomalies}
           busyId={busyAnomalyId}

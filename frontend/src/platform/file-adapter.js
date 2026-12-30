@@ -153,7 +153,7 @@ export const fileAdapter = {
           } catch (shareErr) {
             if (isShareCancellation(shareErr)) return { mode: 'cancelled', fileName: safeName };
             throw new Error(
-              'Thiết bị chưa cài ứng dụng đọc PDF/tài liệu. Vui lòng lưu tệp hoặc cài trình xem PDF.'
+              'Thiết bị chưa cài ứng dụng đọc PDF/tài liệu. Vui lòng lưu tệp hoặc cài trình xem PDF.',
             );
           }
         }

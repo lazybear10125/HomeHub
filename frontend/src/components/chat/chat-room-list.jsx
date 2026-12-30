@@ -1,12 +1,4 @@
-import {
-  BellOff,
-  Building2,
-  Layers,
-  Lock,
-  MailWarning,
-  Shield,
-  Wrench,
-} from 'lucide-react';
+import { BellOff, Building2, Layers, Lock, MailWarning, Shield, Wrench } from 'lucide-react';
 import { formatChatTime, getInitials } from '../../utils/chat-helpers';
 
 export function RoomIcon({ room }) {
@@ -45,8 +37,7 @@ export function RoomIcon({ room }) {
     );
   }
 
-  const baseClass =
-    'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border';
+  const baseClass = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border';
   switch (room.roomType) {
     case 'COMMUNITY':
       return (
@@ -58,17 +49,13 @@ export function RoomIcon({ room }) {
       );
     case 'INTERNAL_MANAGEMENT':
       return (
-        <div
-          className={`${baseClass} border-amber-200 bg-amber-50 text-amber-700`}
-        >
+        <div className={`${baseClass} border-amber-200 bg-amber-50 text-amber-700`}>
           <Shield className="h-4 w-4" />
         </div>
       );
     case 'INTERNAL_TECHNICIAN':
       return (
-        <div
-          className={`${baseClass} border-emerald-200 bg-emerald-50 text-emerald-700`}
-        >
+        <div className={`${baseClass} border-emerald-200 bg-emerald-50 text-emerald-700`}>
           <Wrench className="h-4 w-4" />
         </div>
       );
@@ -80,22 +67,14 @@ export function RoomIcon({ room }) {
       );
     default:
       return (
-        <div
-          className={`${baseClass} border-slate-200 bg-slate-100 text-slate-700`}
-        >
+        <div className={`${baseClass} border-slate-200 bg-slate-100 text-slate-700`}>
           <Lock className="h-4 w-4" />
         </div>
       );
   }
 }
 
-export function RoomGroupSection({
-  title,
-  rooms,
-  activeRoomId,
-  onSelect,
-  onMarkUnread,
-}) {
+export function RoomGroupSection({ title, rooms, activeRoomId, onSelect, onMarkUnread }) {
   return (
     <div>
       <div className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-ocean-text/55">
@@ -135,14 +114,9 @@ export function RoomListItem({ room, active, onClick, onMarkUnread }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
             <div className="flex min-w-0 items-center gap-1">
-              <span className="truncate text-xs font-semibold">
-                {room.name}
-              </span>
+              <span className="truncate text-xs font-semibold">{room.name}</span>
               {room.muted && (
-                <BellOff
-                  className="h-3 w-3 shrink-0 text-ocean-text/40"
-                  title="Đã tắt thông báo"
-                />
+                <BellOff className="h-3 w-3 shrink-0 text-ocean-text/40" title="Đã tắt thông báo" />
               )}
             </div>
             {room.lastMessageAt && (
@@ -153,9 +127,7 @@ export function RoomListItem({ room, active, onClick, onMarkUnread }) {
           </div>
           <div className="mt-0.5 flex items-center justify-between gap-1.5">
             <span className="truncate text-[11px] text-ocean-text/60">
-              {room.lastMessagePreview ||
-                room.description ||
-                `${room.memberCount} thành viên`}
+              {room.lastMessagePreview || room.description || `${room.memberCount} thành viên`}
             </span>
             {unread > 0 && (
               <span className="flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full bg-semantic-danger px-1 text-[10px] font-bold text-white">

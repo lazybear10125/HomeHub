@@ -39,7 +39,13 @@ export function UtilityAiScanModal({
       setScanResult(null);
       setReadingId(row.readingId || null);
       setPreviousIndex(String(row.previousIndex ?? 0));
-      setConfirmedIndex(row.currentIndex != null ? String(row.currentIndex) : (row.aiDetectedIndex != null ? String(row.aiDetectedIndex) : ''));
+      setConfirmedIndex(
+        row.currentIndex != null
+          ? String(row.currentIndex)
+          : row.aiDetectedIndex != null
+            ? String(row.aiDetectedIndex)
+            : '',
+      );
       setNote(row.note || '');
       setResolveDecreaseAnomaly(false);
       setAnomalyResolutionNote('');
@@ -88,7 +94,11 @@ export function UtilityAiScanModal({
 
   const handleConfirmOrSubmit = async (e) => {
     e.preventDefault();
-    if (confirmedIndex === '' || Number.isNaN(Number(confirmedIndex)) || Number(confirmedIndex) < 0) {
+    if (
+      confirmedIndex === '' ||
+      Number.isNaN(Number(confirmedIndex)) ||
+      Number(confirmedIndex) < 0
+    ) {
       toast.error('Vui lòng nhập chỉ số hợp lệ (>= 0)');
       return;
     }
@@ -112,12 +122,14 @@ export function UtilityAiScanModal({
             utilityType,
             billingYear,
             billingMonth,
-            readings: [{
-              apartmentId: row.apartmentId,
-              previousIndex: prevNum,
-              currentIndex: Number(confirmedIndex),
-              note: note || null,
-            }],
+            readings: [
+              {
+                apartmentId: row.apartmentId,
+                previousIndex: prevNum,
+                currentIndex: Number(confirmedIndex),
+                note: note || null,
+              },
+            ],
           });
           targetId = savedRows?.[0]?.readingId;
         }
@@ -141,7 +153,10 @@ export function UtilityAiScanModal({
     }
   };
 
-  const statusMeta = READING_STATUS_META[scanResult?.status || row.status] || { label: row.status, variant: 'neutral' };
+  const statusMeta = READING_STATUS_META[scanResult?.status || row.status] || {
+    label: row.status,
+    variant: 'neutral',
+  };
 
   return (
     <Modal
@@ -153,12 +168,16 @@ export function UtilityAiScanModal({
       <div className="space-y-4 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-ocean-surface p-3 rounded-lg">
           <div>
-            Kỳ: <strong>{billingMonth}/{billingYear}</strong> · Trạng thái:{' '}
-            <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+            Kỳ:{' '}
+            <strong>
+              {billingMonth}/{billingYear}
+            </strong>{' '}
+            · Trạng thái: <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
           </div>
           {row.aiConfidence != null && (
             <div className="text-xs text-ocean-text/75">
-              Độ tin cậy AI: <strong>{Math.round(Number(row.aiConfidence) * 100)}%</strong> ({row.aiModel || 'Vision'})
+              Độ tin cậy AI: <strong>{Math.round(Number(row.aiConfidence) * 100)}%</strong> (
+              {row.aiModel || 'Vision'})
             </div>
           )}
         </div>
@@ -174,7 +193,9 @@ export function UtilityAiScanModal({
                 type="button"
                 onClick={async () => {
                   try {
-                    const picked = await mediaAdapter.captureOrPickSingleImage({ preferCamera: false });
+                    const picked = await mediaAdapter.captureOrPickSingleImage({
+                      preferCamera: false,
+                    });
                     if (picked) setFile(picked);
                   } catch (err) {
                     toast.error(extractApiError(err, 'Không thể truy cập Camera'));
@@ -204,11 +225,13 @@ export function UtilityAiScanModal({
           </div>
 
           {scanResult && (
-            <div className={`rounded-lg p-3 text-xs border ${
-              scanResult.anomalyFlag || !scanResult.readable
-                ? 'bg-amber-50 border-amber-200 text-amber-900'
-                : 'bg-emerald-50 border-emerald-200 text-emerald-900'
-            }`}>
+            <div
+              className={`rounded-lg p-3 text-xs border ${
+                scanResult.anomalyFlag || !scanResult.readable
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              }`}
+            >
               <div className="font-semibold flex items-center gap-1.5">
                 {scanResult.anomalyFlag || !scanResult.readable ? (
                   <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -219,12 +242,22 @@ export function UtilityAiScanModal({
               </div>
               {scanResult.aiAvailable && (
                 <div className="mt-1 space-x-3">
-                  <span>Chất lượng: <strong>{scanResult.imageQuality}</strong></span>
+                  <span>
+                    Chất lượng: <strong>{scanResult.imageQuality}</strong>
+                  </span>
                   {scanResult.confidence != null && (
-                    <span>Độ tin cậy: <strong>{Math.round(Number(scanResult.confidence) * 100)}%</strong></span>
+                    <span>
+                      Độ tin cậy:{' '}
+                      <strong>{Math.round(Number(scanResult.confidence) * 100)}%</strong>
+                    </span>
                   )}
                   {scanResult.aiDetectedIndex != null && (
-                    <span>AI đề xuất: <strong>{scanResult.aiDetectedIndex} {unitLabel}</strong></span>
+                    <span>
+                      AI đề xuất:{' '}
+                      <strong>
+                        {scanResult.aiDetectedIndex} {unitLabel}
+                      </strong>
+                    </span>
                   )}
                 </div>
               )}
@@ -243,7 +276,7 @@ export function UtilityAiScanModal({
           )}
         </div>
 
-        {(row.anomalyFlag && row.anomalyReason && !scanResult) && (
+        {row.anomalyFlag && row.anomalyReason && !scanResult && (
           <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800 flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <div>
@@ -288,7 +321,8 @@ export function UtilityAiScanModal({
           {isDecrease && !technicianMode && (
             <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2">
               <div className="text-xs font-semibold text-amber-900">
-                Chỉ số mới nhỏ hơn chỉ số cũ! Hệ thống không tự động tính tiền. Vui lòng kiểm tra đồng hồ trước khi xác nhận xử lý.
+                Chỉ số mới nhỏ hơn chỉ số cũ! Hệ thống không tự động tính tiền. Vui lòng kiểm tra
+                đồng hồ trước khi xác nhận xử lý.
               </div>
               <Checkbox
                 label="Tôi đã kiểm tra thực tế và xác nhận xử lý trường hợp chỉ số giảm / quay vòng"
@@ -318,14 +352,18 @@ export function UtilityAiScanModal({
           {breakdown && (
             <div className="rounded-lg border border-ocean-border/20 bg-ocean-surface/60 p-3 space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-ocean-primary-strong">
-                <span>Chi tiết tính tiền ({breakdown.tariffCode} — {breakdown.pricingMethod})</span>
+                <span>
+                  Chi tiết tính tiền ({breakdown.tariffCode} — {breakdown.pricingMethod})
+                </span>
                 <span>Tổng: {formatCurrency(breakdown.totalAmount)}</span>
               </div>
               {Array.isArray(breakdown.tiers) && breakdown.tiers.length > 0 && (
                 <div className="space-y-1 text-xs">
                   {breakdown.tiers.map((t, idx) => (
                     <div key={idx} className="flex justify-between text-ocean-text/80">
-                      <span>{t.label} ({t.unitsUsed} {unitLabel} × {formatCurrency(t.unitPrice)})</span>
+                      <span>
+                        {t.label} ({t.unitsUsed} {unitLabel} × {formatCurrency(t.unitPrice)})
+                      </span>
                       <strong>{formatCurrency(t.amount)}</strong>
                     </div>
                   ))}
@@ -333,14 +371,18 @@ export function UtilityAiScanModal({
               )}
               <div className="border-t border-ocean-border/15 pt-1.5 flex flex-wrap justify-between text-xs text-ocean-text/75">
                 <span>Tiền hàng: {formatCurrency(breakdown.subtotal)}</span>
-                <span>VAT ({breakdown.vatPercent}%): {formatCurrency(breakdown.vatAmount)}</span>
+                <span>
+                  VAT ({breakdown.vatPercent}%): {formatCurrency(breakdown.vatAmount)}
+                </span>
                 <span>Phụ phí: {formatCurrency(breakdown.surchargeAmount)}</span>
               </div>
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={onClose}>Đóng</Button>
+            <Button variant="secondary" onClick={onClose}>
+              Đóng
+            </Button>
             {row.status !== 'BILLED' && (canConfirm || technicianMode) && (
               <Button type="submit" loading={confirming}>
                 <CheckCircle2 className="h-4 w-4" />

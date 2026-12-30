@@ -1,12 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  AlertTriangle,
-  Edit2,
-  Eye,
-  Sparkles,
-  UserCheck,
-  Users,
-} from 'lucide-react';
+import { AlertTriangle, Edit2, Eye, Sparkles, UserCheck, Users } from 'lucide-react';
 import { complaintsApi, workforceApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError, formatDateTime, PRIORITY_META } from '../../utils/formatters';
@@ -65,7 +58,12 @@ export function TechniciansPage() {
     note: '',
   });
 
-  const [workloadModal, setWorkloadModal] = useState({ open: false, tech: null, kanban: null, loading: false });
+  const [workloadModal, setWorkloadModal] = useState({
+    open: false,
+    tech: null,
+    kanban: null,
+    loading: false,
+  });
 
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [assignForm, setAssignForm] = useState({
@@ -91,7 +89,11 @@ export function TechniciansPage() {
         complaintsApi.list({ page: 0, size: 50 }).catch(() => ({ content: [] })),
       ]);
       setOverview(ov);
-      setComplaints((compRes?.content || []).filter((c) => !['CLOSED', 'REJECTED', 'RESOLVED'].includes(c.status)));
+      setComplaints(
+        (compRes?.content || []).filter(
+          (c) => !['CLOSED', 'REJECTED', 'RESOLVED'].includes(c.status),
+        ),
+      );
     } catch (err) {
       setError(extractApiError(err));
     } finally {
@@ -122,7 +124,10 @@ export function TechniciansPage() {
       await workforceApi.updateProfile(profileModal.tech.userId, {
         primarySpecialty: profileForm.primarySpecialty,
         teamId: profileForm.teamId ? Number(profileForm.teamId) : null,
-        skills: profileForm.skillsText.split(',').map((s) => s.trim()).filter(Boolean),
+        skills: profileForm.skillsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
         workStatus: profileForm.workStatus,
         shift: profileForm.shift,
         maxConcurrentTasks: Number(profileForm.maxConcurrentTasks) || 5,
@@ -151,9 +156,13 @@ export function TechniciansPage() {
     setRecommending(true);
     try {
       const res = await workforceApi.recommend({
-        requiredSpecialty: (override.requiredSpecialty ?? assignForm.requiredSpecialty) || undefined,
+        requiredSpecialty:
+          (override.requiredSpecialty ?? assignForm.requiredSpecialty) || undefined,
         priority: override.priority ?? assignForm.priority,
-        teamId: (override.teamId ?? assignForm.teamId) ? Number(override.teamId ?? assignForm.teamId) : undefined,
+        teamId:
+          (override.teamId ?? assignForm.teamId)
+            ? Number(override.teamId ?? assignForm.teamId)
+            : undefined,
       });
       setRecommendations(res);
       if (res?.candidates?.length && !assignForm.primaryTechnicianId) {
@@ -246,7 +255,9 @@ export function TechniciansPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           <Card className="p-3">
             <div className="text-xs text-ocean-text/60">Tổng KTV</div>
-            <div className="text-xl font-bold text-ocean-text mt-1">{overview.totalTechnicians}</div>
+            <div className="text-xl font-bold text-ocean-text mt-1">
+              {overview.totalTechnicians}
+            </div>
           </Card>
           <Card className="p-3">
             <div className="text-xs text-ocean-text/60">Đang làm việc</div>
@@ -262,7 +273,9 @@ export function TechniciansPage() {
           </Card>
           <Card className="p-3">
             <div className="text-xs text-ocean-text/60">Chưa phân công</div>
-            <div className="text-xl font-bold text-amber-600 mt-1">{overview.unassignedComplaintsCount}</div>
+            <div className="text-xl font-bold text-amber-600 mt-1">
+              {overview.unassignedComplaintsCount}
+            </div>
           </Card>
           <Card className="p-3">
             <div className="text-xs text-ocean-text/60">Việc quá hạn</div>
@@ -270,7 +283,9 @@ export function TechniciansPage() {
           </Card>
           <Card className="p-3">
             <div className="text-xs text-ocean-text/60">Chờ nghiệm thu</div>
-            <div className="text-xl font-bold text-ocean-primary mt-1">{overview.pendingInspectionCount}</div>
+            <div className="text-xl font-bold text-ocean-primary mt-1">
+              {overview.pendingInspectionCount}
+            </div>
           </Card>
         </div>
       )}
@@ -281,7 +296,11 @@ export function TechniciansPage() {
           onSearchChange={setKeyword}
           searchPlaceholder="Tìm mã NV, họ tên, kỹ năng..."
         >
-          <Select value={specialtyFilter} onChange={(e) => setSpecialtyFilter(e.target.value)} className="w-48">
+          <Select
+            value={specialtyFilter}
+            onChange={(e) => setSpecialtyFilter(e.target.value)}
+            className="w-48"
+          >
             <option value="">Tất cả chuyên môn</option>
             {Object.entries(SPECIALTY_LABELS).map(([k, label]) => (
               <option key={k} value={k}>
@@ -289,7 +308,11 @@ export function TechniciansPage() {
               </option>
             ))}
           </Select>
-          <Select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} className="w-48">
+          <Select
+            value={teamFilter}
+            onChange={(e) => setTeamFilter(e.target.value)}
+            className="w-48"
+          >
             <option value="">Tất cả nhóm kỹ thuật</option>
             {(overview?.teams || []).map((tm) => (
               <option key={tm.id} value={tm.id}>
@@ -325,7 +348,9 @@ export function TechniciansPage() {
                 <div className="space-y-1">
                   <div className="text-xs font-semibold text-ocean-primary-strong">
                     {SPECIALTY_LABELS[t.primarySpecialty] || t.primarySpecialty}
-                    {t.teamName && <span className="text-ocean-text/60 font-normal"> · {t.teamName}</span>}
+                    {t.teamName && (
+                      <span className="text-ocean-text/60 font-normal"> · {t.teamName}</span>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {(t.skills || []).slice(0, 3).map((sk, idx) => (
@@ -367,7 +392,10 @@ export function TechniciansPage() {
               key: 'status',
               title: 'Trạng thái & Cảnh báo',
               render: (t) => {
-                const m = WORK_STATUS_META[t.workStatus] || { label: t.workStatus, variant: 'neutral' };
+                const m = WORK_STATUS_META[t.workStatus] || {
+                  label: t.workStatus,
+                  variant: 'neutral',
+                };
                 return (
                   <div className="space-y-1">
                     <Badge variant={m.variant}>{m.label}</Badge>
@@ -467,12 +495,18 @@ export function TechniciansPage() {
               min={1}
               max={20}
               value={profileForm.maxConcurrentTasks}
-              onChange={(e) => setProfileForm({ ...profileForm, maxConcurrentTasks: e.target.value })}
+              onChange={(e) =>
+                setProfileForm({ ...profileForm, maxConcurrentTasks: e.target.value })
+              }
             />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setProfileModal({ open: false, tech: null })}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setProfileModal({ open: false, tech: null })}
+            >
               Hủy
             </Button>
             <Button type="submit">Lưu thay đổi</Button>
@@ -488,13 +522,19 @@ export function TechniciansPage() {
         maxWidth="max-w-2xl"
       >
         {workloadModal.loading ? (
-          <div className="text-sm text-ocean-text/60 py-6 text-center">Đang tải danh sách công việc...</div>
+          <div className="text-sm text-ocean-text/60 py-6 text-center">
+            Đang tải danh sách công việc...
+          </div>
         ) : workloadModal.kanban ? (
           <div className="space-y-3 text-sm">
             <div className="flex flex-wrap gap-2 text-xs">
-              <Badge variant="info">Chờ tiếp nhận: {workloadModal.kanban.pendingAcceptanceCount}</Badge>
+              <Badge variant="info">
+                Chờ tiếp nhận: {workloadModal.kanban.pendingAcceptanceCount}
+              </Badge>
               <Badge variant="warning">Đang xử lý: {workloadModal.kanban.inProgressCount}</Badge>
-              <Badge variant="primary">Chờ nghiệm thu: {workloadModal.kanban.pendingInspectionCount}</Badge>
+              <Badge variant="primary">
+                Chờ nghiệm thu: {workloadModal.kanban.pendingInspectionCount}
+              </Badge>
               <Badge variant="success">Hoàn thành: {workloadModal.kanban.completedCount}</Badge>
               <Badge variant="danger">Quá hạn: {workloadModal.kanban.overdueCount}</Badge>
             </div>
@@ -503,11 +543,17 @@ export function TechniciansPage() {
             ) : (
               <div className="space-y-2 max-h-80 overflow-y-auto">
                 {workloadModal.kanban.items.map((it) => (
-                  <div key={`${it.sourceType}-${it.sourceId}`} className="rounded-lg border border-ocean-border/15 p-2.5 flex items-center justify-between gap-3">
+                  <div
+                    key={`${it.sourceType}-${it.sourceId}`}
+                    className="rounded-lg border border-ocean-border/15 p-2.5 flex items-center justify-between gap-3"
+                  >
                     <div>
-                      <div className="font-semibold text-ocean-text">{it.code} · {it.title}</div>
+                      <div className="font-semibold text-ocean-text">
+                        {it.code} · {it.title}
+                      </div>
                       <div className="text-xs text-ocean-text/65">
-                        {it.areaFloorLabel} · {it.dueDate ? `Hạn: ${formatDateTime(it.dueDate)}` : 'Không có hạn'}
+                        {it.areaFloorLabel} ·{' '}
+                        {it.dueDate ? `Hạn: ${formatDateTime(it.dueDate)}` : 'Không có hạn'}
                       </div>
                     </div>
                     <Badge variant={it.overdue ? 'danger' : 'neutral'}>
@@ -609,9 +655,12 @@ export function TechniciansPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-ocean-text flex items-center gap-1">
-                <UserCheck className="h-4 w-4 text-ocean-primary" /> Đề xuất kỹ thuật viên (chọn 1 phụ trách chính)
+                <UserCheck className="h-4 w-4 text-ocean-primary" /> Đề xuất kỹ thuật viên (chọn 1
+                phụ trách chính)
               </span>
-              {recommending && <span className="text-xs text-ocean-text/60">Đang tính điểm phù hợp...</span>}
+              {recommending && (
+                <span className="text-xs text-ocean-text/60">Đang tính điểm phù hợp...</span>
+              )}
             </div>
             <div className="max-h-56 overflow-y-auto space-y-2 border border-ocean-border/15 rounded-lg p-2">
               {(recommendations?.candidates || []).map((cand) => {
@@ -621,7 +670,9 @@ export function TechniciansPage() {
                   <div
                     key={cand.userId}
                     className={`rounded-lg border p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
-                      isPrimary ? 'border-ocean-primary bg-ocean-primary/5' : 'border-ocean-border/15 bg-white'
+                      isPrimary
+                        ? 'border-ocean-primary bg-ocean-primary/5'
+                        : 'border-ocean-border/15 bg-white'
                     }`}
                   >
                     <div className="space-y-0.5">
@@ -631,7 +682,9 @@ export function TechniciansPage() {
                           {cand.totalScore}/100 điểm
                         </Badge>
                         <Badge variant="info">{SPECIALTY_LABELS[cand.primarySpecialty]}</Badge>
-                        <span>({cand.activeTaskCount} việc · {cand.overdueCount} quá hạn)</span>
+                        <span>
+                          ({cand.activeTaskCount} việc · {cand.overdueCount} quá hạn)
+                        </span>
                       </div>
                       {cand.warnings?.length > 0 && (
                         <div className="text-amber-700">{cand.warnings.join(' · ')}</div>
@@ -642,7 +695,9 @@ export function TechniciansPage() {
                         type="button"
                         size="sm"
                         variant={isPrimary ? 'primary' : 'secondary'}
-                        onClick={() => setAssignForm({ ...assignForm, primaryTechnicianId: String(cand.userId) })}
+                        onClick={() =>
+                          setAssignForm({ ...assignForm, primaryTechnicianId: String(cand.userId) })
+                        }
                       >
                         {isPrimary ? 'Phụ trách chính' : 'Chọn chính'}
                       </Button>

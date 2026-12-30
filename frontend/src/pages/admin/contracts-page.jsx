@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CalendarPlus,
@@ -18,8 +18,22 @@ import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { confirmDanger, confirmAction } from '../../utils/swal';
 import { fileAdapter } from '../../platform';
-import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
-import { Badge, Button, Card, Checkbox, Input, Select, StatCard, Textarea } from '../../components/ui';
+import {
+  extractApiError,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+} from '../../utils/formatters';
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Input,
+  Select,
+  StatCard,
+  Textarea,
+} from '../../components/ui';
 import { DataTable, Pagination } from '../../components/data-table';
 import { Modal } from '../../components/modal';
 
@@ -52,11 +66,7 @@ function renderWarningBadge(contract) {
     return <Badge variant="danger">Hết hạn</Badge>;
   }
   if (contract.warningLevel.startsWith('EXPIRING_')) {
-    return (
-      <Badge variant="warning">
-        Sắp hết hạn ({contract.daysRemaining} ngày)
-      </Badge>
-    );
+    return <Badge variant="warning">Sắp hết hạn ({contract.daysRemaining} ngày)</Badge>;
   }
   if (contract.warningLevel === 'PENDING_VERIFY') {
     return <Badge variant="info">Chưa xác minh</Badge>;
@@ -122,44 +132,60 @@ export function ContractsPage({ residentMode = false }) {
   const [previewMime, setPreviewMime] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
 
-  const [reasonModal, setReasonModal] = useState({ open: false, mode: '', contractId: null, reason: '' });
-  const [extendModal, setExtendModal] = useState({ open: false, contractId: null, newEndDate: '', note: '' });
+  const [reasonModal, setReasonModal] = useState({
+    open: false,
+    mode: '',
+    contractId: null,
+    reason: '',
+  });
+  const [extendModal, setExtendModal] = useState({
+    open: false,
+    contractId: null,
+    newEndDate: '',
+    note: '',
+  });
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
 
-  const loadData = async (p = page) => {
-    setLoading(true);
-    setError('');
-    try {
-      if (residentMode) {
-        const list = await contractsApi.myContracts();
-        setContracts(list || []);
-        setTotalElements((list || []).length);
-        setTotalPages(1);
-      } else {
-        const [res, alertRes] = await Promise.all([
-          contractsApi.list({
-            keyword: filters.keyword || undefined,
-            apartmentId: filters.apartmentId || undefined,
-            contractType: filters.contractType || undefined,
-            status: filters.status || undefined,
-            startFrom: filters.startFrom || undefined,
-            startTo: filters.startTo || undefined,
-            page: p,
-            size: 10,
-          }),
-          contractsApi.alertsSummary(),
-        ]);
-        setContracts(res.content || []);
-        setPage(res.page ?? p);
-        setTotalPages(res.totalPages || 0);
-        setTotalElements(res.totalElements || 0);
-        setAlerts(alertRes);
+  const loadData = useCallback(
+    async (p = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        if (residentMode) {
+          const list = await contractsApi.myContracts();
+          setContracts(list || []);
+          setTotalElements((list || []).length);
+          setTotalPages(1);
+        } else {
+          const activeFilters = filtersRef.current;
+          const [res, alertRes] = await Promise.all([
+            contractsApi.list({
+              keyword: activeFilters.keyword || undefined,
+              apartmentId: activeFilters.apartmentId || undefined,
+              contractType: activeFilters.contractType || undefined,
+              status: activeFilters.status || undefined,
+              startFrom: activeFilters.startFrom || undefined,
+              startTo: activeFilters.startTo || undefined,
+              page: p,
+              size: 10,
+            }),
+            contractsApi.alertsSummary(),
+          ]);
+          setContracts(res.content || []);
+          setPage(res.page ?? p);
+          setTotalPages(res.totalPages || 0);
+          setTotalElements(res.totalElements || 0);
+          setAlerts(alertRes);
+        }
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [residentMode],
+  );
 
   useEffect(() => {
     loadData(0);
@@ -172,7 +198,7 @@ export function ContractsPage({ residentMode = false }) {
         setResidents(resPage?.content || []);
       });
     }
-  }, [residentMode]);
+  }, [residentMode, loadData]);
 
   useEffect(() => {
     return () => {
@@ -236,8 +262,8 @@ export function ContractsPage({ residentMode = false }) {
       ...prev,
       signerResidentId: resId,
       signerName: picked ? picked.fullName : prev.signerName,
-      signerPhone: picked ? (picked.phone || '') : prev.signerPhone,
-      signerEmail: picked ? (picked.email || '') : prev.signerEmail,
+      signerPhone: picked ? picked.phone || '' : prev.signerPhone,
+      signerEmail: picked ? picked.email || '' : prev.signerEmail,
     }));
   };
 
@@ -260,7 +286,10 @@ export function ContractsPage({ residentMode = false }) {
         endDate: form.endDate || null,
         contractValue: form.contractValue ? Number(form.contractValue) : null,
         alsoResiding: Boolean(form.alsoResiding),
-        ownershipPercentage: form.contractType === 'SALE' && form.ownershipPercentage ? Number(form.ownershipPercentage) : null,
+        ownershipPercentage:
+          form.contractType === 'SALE' && form.ownershipPercentage
+            ? Number(form.ownershipPercentage)
+            : null,
         note: form.note || null,
         submitForVerification: Boolean(form.submitForVerification),
       };
@@ -299,7 +328,8 @@ export function ContractsPage({ residentMode = false }) {
         setPreviewLoading(true);
         try {
           const resp = await contractsApi.downloadDocumentBlob(data.id, false);
-          const mime = data.documentContentType || resp.headers?.['content-type'] || 'application/pdf';
+          const mime =
+            data.documentContentType || resp.headers?.['content-type'] || 'application/pdf';
           setPreviewBlob(new Blob([resp.data], { type: mime }));
           const url = window.URL.createObjectURL(resp.data);
           setPreviewUrl(url);
@@ -447,7 +477,11 @@ export function ContractsPage({ residentMode = false }) {
 
       {!residentMode && alerts && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard label="Sắp hết hạn (30/15/7 ngày)" value={alerts.expiringWithin30Count} tone="amber" />
+          <StatCard
+            label="Sắp hết hạn (30/15/7 ngày)"
+            value={alerts.expiringWithin30Count}
+            tone="amber"
+          />
           <StatCard label="Đã hết hạn" value={alerts.expiredCount} tone="rose" />
           <StatCard label="Chưa xác minh" value={alerts.pendingVerifyCount} tone="blue" />
           <StatCard label="Bị từ chối" value={alerts.rejectedCount} tone="rose" />
@@ -493,7 +527,9 @@ export function ContractsPage({ residentMode = false }) {
               >
                 <option value="">Tất cả loại</option>
                 {Object.entries(CONTRACT_TYPE_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>{v}</option>
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
                 ))}
               </Select>
             </div>
@@ -505,7 +541,9 @@ export function ContractsPage({ residentMode = false }) {
               >
                 <option value="">Mọi trạng thái</option>
                 {Object.entries(CONTRACT_STATUS_META).map(([k, m]) => (
-                  <option key={k} value={k}>{m.label}</option>
+                  <option key={k} value={k}>
+                    {m.label}
+                  </option>
                 ))}
               </Select>
             </div>
@@ -541,7 +579,9 @@ export function ContractsPage({ residentMode = false }) {
               render: (c) => (
                 <div className="min-w-0 max-w-[185px]">
                   <div className="flex items-center gap-1">
-                    <strong className="whitespace-nowrap text-xs text-ocean-text">{c.contractCode}</strong>
+                    <strong className="whitespace-nowrap text-xs text-ocean-text">
+                      {c.contractCode}
+                    </strong>
                     <Badge variant="info">{c.apartmentCode}</Badge>
                   </div>
                   <div className="text-xs text-ocean-text/60 truncate mt-0.5">
@@ -555,8 +595,12 @@ export function ContractsPage({ residentMode = false }) {
               title: 'Người ký',
               render: (c) => (
                 <div className="min-w-0 max-w-[120px]">
-                  <div className="font-medium text-ocean-text truncate" title={c.signerName}>{c.signerName}</div>
-                  <div className="text-xs text-ocean-text/60 truncate">{SIGNER_ROLE_LABELS[c.signerRole] || c.signerRole}</div>
+                  <div className="font-medium text-ocean-text truncate" title={c.signerName}>
+                    {c.signerName}
+                  </div>
+                  <div className="text-xs text-ocean-text/60 truncate">
+                    {SIGNER_ROLE_LABELS[c.signerRole] || c.signerRole}
+                  </div>
                 </div>
               ),
             },
@@ -575,7 +619,10 @@ export function ContractsPage({ residentMode = false }) {
               key: 'status',
               title: 'Trạng thái & Cảnh báo',
               render: (c) => {
-                const meta = CONTRACT_STATUS_META[c.status] || { label: c.status, variant: 'neutral' };
+                const meta = CONTRACT_STATUS_META[c.status] || {
+                  label: c.status,
+                  variant: 'neutral',
+                };
                 return (
                   <div className="flex flex-wrap gap-1 items-center max-w-[150px]">
                     <Badge variant={meta.variant}>{meta.label}</Badge>
@@ -588,7 +635,10 @@ export function ContractsPage({ residentMode = false }) {
               key: 'verifiedByName',
               title: 'Người xác minh',
               render: (c) => (
-                <span className="block max-w-[100px] truncate text-xs" title={c.verifiedByName || ''}>
+                <span
+                  className="block max-w-[100px] truncate text-xs"
+                  title={c.verifiedByName || ''}
+                >
                   {c.verifiedByName || '—'}
                 </span>
               ),
@@ -600,28 +650,48 @@ export function ContractsPage({ residentMode = false }) {
               tdClassName: 'whitespace-nowrap',
               render: (c) => (
                 <div className="flex items-center gap-1">
-                  <Button size="sm" variant="secondary" className="!px-2 !gap-1" onClick={() => openDetail(c.id)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="!px-2 !gap-1"
+                    onClick={() => openDetail(c.id)}
+                  >
                     <Eye className="h-3.5 w-3.5 shrink-0" /> Chi tiết
                   </Button>
-                  {canManage && ['DRAFT', 'PENDING', 'NEED_MORE_INFO', 'REJECTED'].includes(c.status) && (
-                    <Button size="sm" variant="secondary" className="!px-2 !gap-1" onClick={() => openEditModal(c)}>
-                      <Edit2 className="h-3.5 w-3.5 shrink-0" /> Sửa
-                    </Button>
-                  )}
+                  {canManage &&
+                    ['DRAFT', 'PENDING', 'NEED_MORE_INFO', 'REJECTED'].includes(c.status) && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="!px-2 !gap-1"
+                        onClick={() => openEditModal(c)}
+                      >
+                        <Edit2 className="h-3.5 w-3.5 shrink-0" /> Sửa
+                      </Button>
+                    )}
                 </div>
               ),
             },
           ]}
         />
         {!residentMode && (
-          <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => loadData(p)} />
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={totalElements}
+            onPageChange={(p) => loadData(p)}
+          />
         )}
       </Card>
 
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editingContract ? `Cập nhật hợp đồng ${editingContract.contractCode}` : 'Tạo hợp đồng căn hộ mới'}
+        title={
+          editingContract
+            ? `Cập nhật hợp đồng ${editingContract.contractCode}`
+            : 'Tạo hợp đồng căn hộ mới'
+        }
         maxWidth="max-w-3xl"
       >
         <form onSubmit={handleSaveContract} className="space-y-4">
@@ -639,12 +709,19 @@ export function ContractsPage({ residentMode = false }) {
                 setForm({
                   ...form,
                   contractType: e.target.value,
-                  signerRole: e.target.value === 'SALE' ? 'BUYER' : e.target.value === 'RENT' ? 'TENANT' : 'OTHER',
+                  signerRole:
+                    e.target.value === 'SALE'
+                      ? 'BUYER'
+                      : e.target.value === 'RENT'
+                        ? 'TENANT'
+                        : 'OTHER',
                 })
               }
             >
               {Object.entries(CONTRACT_TYPE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
+                <option key={k} value={k}>
+                  {v}
+                </option>
               ))}
             </Select>
             <Select
@@ -681,7 +758,9 @@ export function ContractsPage({ residentMode = false }) {
               onChange={(e) => setForm({ ...form, signerRole: e.target.value })}
             >
               {Object.entries(SIGNER_ROLE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
+                <option key={k} value={k}>
+                  {v}
+                </option>
               ))}
             </Select>
           </div>
@@ -781,8 +860,12 @@ export function ContractsPage({ residentMode = false }) {
           />
 
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setFormOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={submitting}>Lưu hợp đồng</Button>
+            <Button variant="secondary" onClick={() => setFormOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Lưu hợp đồng
+            </Button>
           </div>
         </form>
       </Modal>
@@ -809,36 +892,51 @@ export function ContractsPage({ residentMode = false }) {
                     <Download className="h-3.5 w-3.5" /> Tải file hợp đồng
                   </Button>
                 )}
-                {canManage && ['DRAFT', 'PENDING', 'NEED_MORE_INFO', 'REJECTED'].includes(detail.status) && (
-                  <>
-                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded border border-ocean-border/25 bg-white hover:bg-ocean-surface cursor-pointer font-medium">
-                      <Upload className="h-3.5 w-3.5" /> Tải file scan
-                      <input
-                        type="file"
-                        className="hidden"
-                        accept="application/pdf,image/jpeg,image/png"
-                        onChange={(e) => handleUploadInDetail(e.target.files?.[0])}
-                      />
-                    </label>
-                    <Button size="sm" variant="success" onClick={() => handleVerify(detail)}>
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Xác minh
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setReasonModal({ open: true, mode: 'MORE_INFO', contractId: detail.id, reason: '' })}
-                    >
-                      <FileWarning className="h-3.5 w-3.5" /> Yêu cầu bổ sung
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => setReasonModal({ open: true, mode: 'REJECT', contractId: detail.id, reason: '' })}
-                    >
-                      <XCircle className="h-3.5 w-3.5" /> Từ chối
-                    </Button>
-                  </>
-                )}
+                {canManage &&
+                  ['DRAFT', 'PENDING', 'NEED_MORE_INFO', 'REJECTED'].includes(detail.status) && (
+                    <>
+                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded border border-ocean-border/25 bg-white hover:bg-ocean-surface cursor-pointer font-medium">
+                        <Upload className="h-3.5 w-3.5" /> Tải file scan
+                        <input
+                          type="file"
+                          className="hidden"
+                          accept="application/pdf,image/jpeg,image/png"
+                          onChange={(e) => handleUploadInDetail(e.target.files?.[0])}
+                        />
+                      </label>
+                      <Button size="sm" variant="success" onClick={() => handleVerify(detail)}>
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Xác minh
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          setReasonModal({
+                            open: true,
+                            mode: 'MORE_INFO',
+                            contractId: detail.id,
+                            reason: '',
+                          })
+                        }
+                      >
+                        <FileWarning className="h-3.5 w-3.5" /> Yêu cầu bổ sung
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() =>
+                          setReasonModal({
+                            open: true,
+                            mode: 'REJECT',
+                            contractId: detail.id,
+                            reason: '',
+                          })
+                        }
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Từ chối
+                      </Button>
+                    </>
+                  )}
                 {canManage && ['ACTIVE', 'EXPIRED'].includes(detail.status) && (
                   <>
                     <Button
@@ -858,7 +956,14 @@ export function ContractsPage({ residentMode = false }) {
                     <Button
                       size="sm"
                       variant="danger"
-                      onClick={() => setReasonModal({ open: true, mode: 'TERMINATE', contractId: detail.id, reason: '' })}
+                      onClick={() =>
+                        setReasonModal({
+                          open: true,
+                          mode: 'TERMINATE',
+                          contractId: detail.id,
+                          reason: '',
+                        })
+                      }
                     >
                       <AlertTriangle className="h-3.5 w-3.5" /> Chấm dứt
                     </Button>
@@ -868,15 +973,37 @@ export function ContractsPage({ residentMode = false }) {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>Loại hợp đồng: <strong>{CONTRACT_TYPE_LABELS[detail.contractType]}</strong></div>
-              <div>Người ký: <strong>{detail.signerName}</strong></div>
-              <div>Vai trò: <strong>{SIGNER_ROLE_LABELS[detail.signerRole]}</strong></div>
-              <div>Ngày ký: <strong>{detail.signedDate ? formatDate(detail.signedDate) : '—'}</strong></div>
-              <div>Ngày bắt đầu: <strong>{formatDate(detail.startDate)}</strong></div>
-              <div>Ngày kết thúc: <strong>{detail.endDate ? formatDate(detail.endDate) : 'Không thời hạn'}</strong></div>
-              <div>Giá trị: <strong>{detail.contractValue != null ? formatCurrency(detail.contractValue) : '—'}</strong></div>
-              <div>Người tạo: <strong>{detail.createdByName || '—'}</strong></div>
-              <div>Người xác minh: <strong>{detail.verifiedByName || 'Chưa xác minh'}</strong></div>
+              <div>
+                Loại hợp đồng: <strong>{CONTRACT_TYPE_LABELS[detail.contractType]}</strong>
+              </div>
+              <div>
+                Người ký: <strong>{detail.signerName}</strong>
+              </div>
+              <div>
+                Vai trò: <strong>{SIGNER_ROLE_LABELS[detail.signerRole]}</strong>
+              </div>
+              <div>
+                Ngày ký: <strong>{detail.signedDate ? formatDate(detail.signedDate) : '—'}</strong>
+              </div>
+              <div>
+                Ngày bắt đầu: <strong>{formatDate(detail.startDate)}</strong>
+              </div>
+              <div>
+                Ngày kết thúc:{' '}
+                <strong>{detail.endDate ? formatDate(detail.endDate) : 'Không thời hạn'}</strong>
+              </div>
+              <div>
+                Giá trị:{' '}
+                <strong>
+                  {detail.contractValue != null ? formatCurrency(detail.contractValue) : '—'}
+                </strong>
+              </div>
+              <div>
+                Người tạo: <strong>{detail.createdByName || '—'}</strong>
+              </div>
+              <div>
+                Người xác minh: <strong>{detail.verifiedByName || 'Chưa xác minh'}</strong>
+              </div>
             </div>
 
             {detail.rejectionReason && (
@@ -892,7 +1019,8 @@ export function ContractsPage({ residentMode = false }) {
 
             <div className="space-y-2">
               <div className="font-semibold text-ocean-text flex items-center gap-2">
-                <FileCheck2 className="h-4 w-4 text-ocean-primary" /> Xem trước tài liệu hợp đồng (bảo mật)
+                <FileCheck2 className="h-4 w-4 text-ocean-primary" /> Xem trước tài liệu hợp đồng
+                (bảo mật)
               </div>
               {!detail.hasDocument ? (
                 <div className="rounded-lg border border-dashed border-ocean-border/25 p-4 text-xs text-ocean-text/60">
@@ -944,7 +1072,9 @@ export function ContractsPage({ residentMode = false }) {
                   />
                 )
               ) : (
-                <div className="text-xs text-ocean-text/60">Không thể hiển thị trực tiếp, vui lòng dùng nút Tải file hợp đồng.</div>
+                <div className="text-xs text-ocean-text/60">
+                  Không thể hiển thị trực tiếp, vui lòng dùng nút Tải file hợp đồng.
+                </div>
               )}
             </div>
 
@@ -957,7 +1087,11 @@ export function ContractsPage({ residentMode = false }) {
                   { key: 'toStatus', title: 'Trạng thái mới', render: (h) => h.toStatus || '—' },
                   { key: 'detail', title: 'Chi tiết' },
                   { key: 'actorName', title: 'Người thực hiện' },
-                  { key: 'createdAt', title: 'Thời gian', render: (h) => formatDateTime(h.createdAt) },
+                  {
+                    key: 'createdAt',
+                    title: 'Thời gian',
+                    render: (h) => formatDateTime(h.createdAt),
+                  },
                 ]}
               />
             </div>
@@ -985,10 +1119,19 @@ export function ContractsPage({ residentMode = false }) {
             onChange={(e) => setReasonModal({ ...reasonModal, reason: e.target.value })}
           />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setReasonModal({ open: false, mode: '', contractId: null, reason: '' })}>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setReasonModal({ open: false, mode: '', contractId: null, reason: '' })
+              }
+            >
               Hủy
             </Button>
-            <Button type="submit" variant={reasonModal.mode === 'MORE_INFO' ? 'primary' : 'danger'} loading={submitting}>
+            <Button
+              type="submit"
+              variant={reasonModal.mode === 'MORE_INFO' ? 'primary' : 'danger'}
+              loading={submitting}
+            >
               Xác nhận
             </Button>
           </div>
@@ -1015,10 +1158,17 @@ export function ContractsPage({ residentMode = false }) {
             onChange={(e) => setExtendModal({ ...extendModal, note: e.target.value })}
           />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setExtendModal({ open: false, contractId: null, newEndDate: '', note: '' })}>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setExtendModal({ open: false, contractId: null, newEndDate: '', note: '' })
+              }
+            >
               Hủy
             </Button>
-            <Button type="submit" loading={submitting}>Lưu gia hạn</Button>
+            <Button type="submit" loading={submitting}>
+              Lưu gia hạn
+            </Button>
           </div>
         </form>
       </Modal>

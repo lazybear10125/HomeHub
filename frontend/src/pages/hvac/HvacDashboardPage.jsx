@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -42,7 +42,15 @@ import {
   HVAC_RECOMMENDATION_STATUS_META,
   HVAC_SCENARIO_LABELS,
 } from '../../utils/hvac-helpers';
-import { Badge, Button, Card, ErrorState, LoadingState, Select, StatCard } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  LoadingState,
+  Select,
+  StatCard,
+} from '../../components/ui';
 import { DataTable } from '../../components/data-table';
 import { HvacAnomalyTable } from '../../components/hvac/HvacAnomalyTable';
 
@@ -59,21 +67,24 @@ export function HvacDashboardPage() {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
 
-  const load = async (targetLimit = limit, targetPeriod = period) => {
-    setLoading(true);
-    setError('');
-    try {
-      setData(await hvacApi.dashboard(targetLimit, targetPeriod));
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(
+    async (targetLimit = limit, targetPeriod = period) => {
+      setLoading(true);
+      setError('');
+      try {
+        setData(await hvacApi.dashboard(targetLimit, targetPeriod));
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [limit, period],
+  );
 
   useEffect(() => {
     load(limit, period);
-  }, [limit, period]);
+  }, [limit, period, load]);
 
   const handleAnomalyStatus = async (id, status) => {
     setBusyId(id);
@@ -95,7 +106,10 @@ export function HvacDashboardPage() {
   const sim = data.simulationState || {};
   const sensor = sim.latestSensor || {};
   const cfg = sim.configuration || {};
-  const controlMeta = HVAC_CONTROL_MODE_META[cfg.controlMode] || { label: cfg.controlMode, variant: 'neutral' };
+  const controlMeta = HVAC_CONTROL_MODE_META[cfg.controlMode] || {
+    label: cfg.controlMode,
+    variant: 'neutral',
+  };
 
   const chartData = (data.sensorHistory || []).map((item) => ({
     ...item,
@@ -113,9 +127,10 @@ export function HvacDashboardPage() {
     savedNum: Number(p.estimatedSavedKwh || 0),
   }));
 
-  const anomaliesList = data.recentAnomalies && data.recentAnomalies.length > 0
-    ? data.recentAnomalies
-    : data.openAnomalies || [];
+  const anomaliesList =
+    data.recentAnomalies && data.recentAnomalies.length > 0
+      ? data.recentAnomalies
+      : data.openAnomalies || [];
 
   return (
     <div className="space-y-6">
@@ -127,8 +142,9 @@ export function HvacDashboardPage() {
             <Badge variant={controlMeta.variant}>{controlMeta.label}</Badge>
           </div>
           <p className="text-sm text-ocean-text/65 mt-1">
-            Tầng 3 – Khu thương mại và giải trí (Tách biệt khu căn hộ cư dân tầng 5+) · Kịch bản: <strong>{HVAC_SCENARIO_LABELS[sim.scenario] || sim.scenario}</strong> ·
-            Chế độ: <strong>{HVAC_OPERATING_MODE_LABELS[cfg.operatingMode] || cfg.operatingMode}</strong>
+            Tầng 3 – Khu thương mại và giải trí (Tách biệt khu căn hộ cư dân tầng 5+) · Kịch bản:{' '}
+            <strong>{HVAC_SCENARIO_LABELS[sim.scenario] || sim.scenario}</strong> · Chế độ:{' '}
+            <strong>{HVAC_OPERATING_MODE_LABELS[cfg.operatingMode] || cfg.operatingMode}</strong>
           </p>
         </div>
 
@@ -235,7 +251,9 @@ export function HvacDashboardPage() {
         <StatCard
           label="Tiết kiệm ước tính (mô phỏng)"
           value={`${data.estimatedEnergySavedKwh ?? 0} kWh`}
-          subtext={data.energySavingsNote || 'Giá trị ước tính từ mô phỏng, không phải số liệu thực tế'}
+          subtext={
+            data.energySavingsNote || 'Giá trị ước tính từ mô phỏng, không phải số liệu thực tế'
+          }
           icon={TrendingDown}
           tone="emerald"
         />
@@ -252,7 +270,9 @@ export function HvacDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card
           title={`Điện năng tiêu thụ (${period === 'DAY' ? 'Theo ngày' : period === 'WEEK' ? 'Theo tuần' : 'Theo tháng'})`}
-          subtitle={data.energySavingsNote || 'Giá trị ước tính từ mô phỏng, không phải số liệu thực tế'}
+          subtitle={
+            data.energySavingsNote || 'Giá trị ước tính từ mô phỏng, không phải số liệu thực tế'
+          }
         >
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -262,14 +282,29 @@ export function HvacDashboardPage() {
                 <YAxis unit=" kWh" tick={{ fontSize: 11 }} width={64} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="energyNum" name="Tiêu thụ mô phỏng (kWh)" fill="#007d9c" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Bar dataKey="baselineNum" name="Mức nền ước tính không AI (kWh)" fill="#cbd5e1" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar
+                  dataKey="energyNum"
+                  name="Tiêu thụ mô phỏng (kWh)"
+                  fill="#007d9c"
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
+                />
+                <Bar
+                  dataKey="baselineNum"
+                  name="Mức nền ước tính không AI (kWh)"
+                  fill="#cbd5e1"
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        <Card title="Nhiệt độ thực tế vs Nhiệt độ mục tiêu (°C)" subtitle="Dữ liệu mô phỏng theo thời gian">
+        <Card
+          title="Nhiệt độ thực tế vs Nhiệt độ mục tiêu (°C)"
+          subtitle="Dữ liệu mô phỏng theo thời gian"
+        >
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
@@ -278,14 +313,34 @@ export function HvacDashboardPage() {
                 <YAxis domain={[16, 36]} unit="°C" tick={{ fontSize: 11 }} width={52} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="tempNum" name="Thực tế (°C)" stroke="#007d9c" strokeWidth={2} dot={false} isAnimationActive={false} />
-                <Line type="monotone" dataKey="targetNum" name="Mục tiêu (°C)" stroke="#16A34A" strokeDasharray="5 5" strokeWidth={2} dot={false} isAnimationActive={false} />
+                <Line
+                  type="monotone"
+                  dataKey="tempNum"
+                  name="Thực tế (°C)"
+                  stroke="#007d9c"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="targetNum"
+                  name="Mục tiêu (°C)"
+                  stroke="#16A34A"
+                  strokeDasharray="5 5"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        <Card title="Lịch sử Độ ẩm (%) & Điện năng tức thời (kWh)" subtitle="Theo dõi tải vận hành hệ thống HVAC">
+        <Card
+          title="Lịch sử Độ ẩm (%) & Điện năng tức thời (kWh)"
+          subtitle="Theo dõi tải vận hành hệ thống HVAC"
+        >
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData}>
@@ -294,14 +349,31 @@ export function HvacDashboardPage() {
                 <YAxis tick={{ fontSize: 11 }} width={48} />
                 <Tooltip />
                 <Legend />
-                <Area type="monotone" dataKey="humNum" name="Độ ẩm (%)" stroke="#0891b2" fill="#d4f3f8" isAnimationActive={false} />
-                <Area type="monotone" dataKey="energyNum" name="Điện năng (kWh)" stroke="#D97706" fill="#fef3c7" isAnimationActive={false} />
+                <Area
+                  type="monotone"
+                  dataKey="humNum"
+                  name="Độ ẩm (%)"
+                  stroke="#0891b2"
+                  fill="#d4f3f8"
+                  isAnimationActive={false}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="energyNum"
+                  name="Điện năng (kWh)"
+                  stroke="#D97706"
+                  fill="#fef3c7"
+                  isAnimationActive={false}
+                />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        <Card title="Nồng độ CO2 (ppm) & Occupancy (người)" subtitle="Ảnh hưởng của mật độ khách và thông gió">
+        <Card
+          title="Nồng độ CO2 (ppm) & Occupancy (người)"
+          subtitle="Ảnh hưởng của mật độ khách và thông gió"
+        >
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
@@ -311,8 +383,26 @@ export function HvacDashboardPage() {
                 <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} width={44} />
                 <Tooltip />
                 <Legend />
-                <Line yAxisId="left" type="monotone" dataKey="co2" name="CO2 (ppm)" stroke="#DC2626" strokeWidth={2} dot={false} isAnimationActive={false} />
-                <Line yAxisId="right" type="monotone" dataKey="occupancy" name="Occupancy (người)" stroke="#164e63" strokeWidth={2} dot={false} isAnimationActive={false} />
+                <Line
+                  yAxisId="left"
+                  type="monotone"
+                  dataKey="co2"
+                  name="CO2 (ppm)"
+                  stroke="#DC2626"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Line
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="occupancy"
+                  name="Occupancy (người)"
+                  stroke="#164e63"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -326,7 +416,9 @@ export function HvacDashboardPage() {
           action={
             !isTechnicianOnly && (
               <Link to={`${basePrefix}/ai`}>
-                <Button size="sm" variant="secondary">Mở trang AI</Button>
+                <Button size="sm" variant="secondary">
+                  Mở trang AI
+                </Button>
               </Link>
             )
           }
@@ -349,9 +441,13 @@ export function HvacDashboardPage() {
                 render: (r) => (
                   <div>
                     <div className="font-semibold text-ocean-text">
-                      {HVAC_OPERATING_MODE_LABELS[r.recommendedMode] || r.recommendedMode} · {r.targetTemperature}°C
+                      {HVAC_OPERATING_MODE_LABELS[r.recommendedMode] || r.recommendedMode} ·{' '}
+                      {r.targetTemperature}°C
                     </div>
-                    <div className="text-xs text-ocean-text/60 truncate max-w-[200px]" title={r.explanation}>
+                    <div
+                      className="text-xs text-ocean-text/60 truncate max-w-[200px]"
+                      title={r.explanation}
+                    >
                       {r.explanation}
                     </div>
                   </div>
@@ -363,7 +459,10 @@ export function HvacDashboardPage() {
                 className: 'whitespace-nowrap',
                 tdClassName: 'whitespace-nowrap',
                 render: (r) => {
-                  const m = HVAC_RECOMMENDATION_STATUS_META[r.status] || { label: r.status, variant: 'neutral' };
+                  const m = HVAC_RECOMMENDATION_STATUS_META[r.status] || {
+                    label: r.status,
+                    variant: 'neutral',
+                  };
                   return <Badge variant={m.variant}>{m.label}</Badge>;
                 },
               },
@@ -398,7 +497,10 @@ export function HvacDashboardPage() {
       </div>
 
       {/* Anomalies & Resolution Status */}
-      <Card title="Danh sách Cảnh báo & Tình trạng xử lý" subtitle="Cập nhật trực tiếp từ hệ thống phát hiện bất thường">
+      <Card
+        title="Danh sách Cảnh báo & Tình trạng xử lý"
+        subtitle="Cập nhật trực tiếp từ hệ thống phát hiện bất thường"
+      >
         <HvacAnomalyTable
           anomalies={anomaliesList}
           busyId={busyId}

@@ -1,19 +1,19 @@
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Link } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, KeyRound, Mail, Send } from "lucide-react";
-import { forgotPasswordSchema } from "../../schemas/forms";
-import { authApi } from "../../services/endpoints";
-import { authAlert, mapAuthApiError } from "../../utils/swal";
-import { Button } from "../../components/ui";
-import { AuthLayout } from "../../components/auth/auth-layout";
-import { AuthInput } from "../../components/auth/auth-input";
-import { AuthButton } from "../../components/auth/auth-button";
-import { LoginShowcase } from "../../components/auth/login-showcase";
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, KeyRound, Mail, Send } from 'lucide-react';
+import { forgotPasswordSchema } from '../../schemas/forms';
+import { authApi } from '../../services/endpoints';
+import { authAlert, mapAuthApiError } from '../../utils/swal';
+import { Button } from '../../components/ui';
+import { AuthLayout } from '../../components/auth/auth-layout';
+import { AuthInput } from '../../components/auth/auth-input';
+import { AuthButton } from '../../components/auth/auth-button';
+import { LoginShowcase } from '../../components/auth/login-showcase';
 
 export function ForgotPasswordPage() {
-  const [submittedEmail, setSubmittedEmail] = useState("");
+  const [submittedEmail, setSubmittedEmail] = useState('');
 
   const {
     register,
@@ -22,7 +22,7 @@ export function ForgotPasswordPage() {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(forgotPasswordSchema),
-    defaultValues: { email: "" },
+    defaultValues: { email: '' },
   });
 
   const onSubmit = async (values) => {
@@ -31,24 +31,24 @@ export function ForgotPasswordPage() {
       await authApi.forgotPassword({ email });
       setSubmittedEmail(email);
       await authAlert.success({
-        title: "Đã gửi yêu cầu",
-        text: "Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi tới hộp thư của bạn.",
-        confirmButtonText: "Đã hiểu",
+        title: 'Đã gửi yêu cầu',
+        text: 'Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi tới hộp thư của bạn.',
+        confirmButtonText: 'Đã hiểu',
       });
     } catch (err) {
       await authAlert.error({
-        title: "Không thể gửi yêu cầu",
+        title: 'Không thể gửi yêu cầu',
         text: mapAuthApiError(
           err,
-          "Không thể gửi yêu cầu đặt lại mật khẩu lúc này. Vui lòng thử lại sau.",
+          'Không thể gửi yêu cầu đặt lại mật khẩu lúc này. Vui lòng thử lại sau.',
         ),
       });
     }
   };
 
   const handleTryAnother = () => {
-    setSubmittedEmail("");
-    reset({ email: "" });
+    setSubmittedEmail('');
+    reset({ email: '' });
   };
 
   return (
@@ -80,13 +80,10 @@ export function ForgotPasswordPage() {
               <span>Kiểm tra hộp thư của bạn</span>
             </div>
             <p className="text-xs text-ocean-text/80 leading-relaxed">
-              Nếu địa chỉ email{" "}
-              <span className="font-medium text-ocean-text">
-                {submittedEmail}
-              </span>{" "}
-              được liên kết với tài khoản BuildingCare đang hoạt động, chúng tôi
-              đã gửi liên kết đặt lại mật khẩu tới hộp thư của bạn. Vui lòng
-              kiểm tra cả thư mục Spam/Thư rác.
+              Nếu địa chỉ email{' '}
+              <span className="font-medium text-ocean-text">{submittedEmail}</span> được liên kết
+              với tài khoản BuildingCare đang hoạt động, chúng tôi đã gửi liên kết đặt lại mật khẩu
+              tới hộp thư của bạn. Vui lòng kiểm tra cả thư mục Spam/Thư rác.
             </p>
           </div>
 
@@ -96,22 +93,13 @@ export function ForgotPasswordPage() {
                 Quay lại đăng nhập
               </Button>
             </Link>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={handleTryAnother}
-              className="h-11"
-            >
+            <Button variant="secondary" size="md" onClick={handleTryAnother} className="h-11">
               Thử email khác
             </Button>
           </div>
         </div>
       ) : (
-        <form
-          onSubmit={handleSubmit(onSubmit)}
-          className="space-y-4"
-          noValidate
-        >
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <AuthInput
             id="forgot-email"
             label="Email đã đăng ký"
@@ -121,14 +109,10 @@ export function ForgotPasswordPage() {
             autoComplete="email"
             placeholder="name@example.com"
             error={errors.email?.message}
-            {...register("email")}
+            {...register('email')}
           />
 
-          <AuthButton
-            icon={Send}
-            loading={isSubmitting}
-            loadingText="Đang gửi yêu cầu..."
-          >
+          <AuthButton icon={Send} loading={isSubmitting} loadingText="Đang gửi yêu cầu...">
             Gửi yêu cầu đặt lại mật khẩu
           </AuthButton>
         </form>

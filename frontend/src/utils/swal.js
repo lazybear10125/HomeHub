@@ -1,7 +1,7 @@
-import Swal from "sweetalert2";
-import { extractApiError } from "./formatters";
+import Swal from 'sweetalert2';
+import { extractApiError } from './formatters';
 
-let lastNotificationKey = "";
+let lastNotificationKey = '';
 let lastNotificationAt = 0;
 const DEDUPE_WINDOW_MS = 800;
 
@@ -16,24 +16,24 @@ function isDuplicateNotification(key) {
 }
 
 const BASE_POPUP_CLASSES = {
-  popup: "bc-swal-popup",
-  title: "bc-swal-title",
-  htmlContainer: "bc-swal-html",
-  confirmButton: "bc-swal-confirm",
-  cancelButton: "bc-swal-cancel",
+  popup: 'bc-swal-popup',
+  title: 'bc-swal-title',
+  htmlContainer: 'bc-swal-html',
+  confirmButton: 'bc-swal-confirm',
+  cancelButton: 'bc-swal-cancel',
 };
 
 const toastMixin = Swal.mixin({
   toast: true,
-  position: "top-end",
+  position: 'top-end',
   showConfirmButton: false,
   timer: 3200,
   timerProgressBar: true,
   buttonsStyling: false,
   customClass: {
-    popup: "bc-swal-toast",
-    title: "bc-swal-toast-title",
-    timerProgressBar: "bc-swal-progress",
+    popup: 'bc-swal-toast',
+    title: 'bc-swal-toast-title',
+    timerProgressBar: 'bc-swal-progress',
   },
   didOpen: (toastEl) => {
     toastEl.onmouseenter = Swal.stopTimer;
@@ -41,23 +41,20 @@ const toastMixin = Swal.mixin({
   },
 });
 
-export function mapAuthApiError(
-  error,
-  fallback = "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.",
-) {
+export function mapAuthApiError(error, fallback = 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.') {
   if (!error?.response) {
-    return "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.";
+    return 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.';
   }
   return extractApiError(error, fallback);
 }
 
 export const authAlert = {
-  success({ title, text, confirmButtonText = "Tiếp tục" }) {
-    const key = `alert:success:${title}:${text || ""}`;
+  success({ title, text, confirmButtonText = 'Tiếp tục' }) {
+    const key = `alert:success:${title}:${text || ''}`;
     if (isDuplicateNotification(key)) return Promise.resolve();
     return Swal.fire({
-      icon: "success",
-      iconColor: "#16A34A",
+      icon: 'success',
+      iconColor: '#16A34A',
       title,
       text,
       confirmButtonText,
@@ -66,12 +63,12 @@ export const authAlert = {
     });
   },
 
-  error({ title = "Thông báo lỗi", text, confirmButtonText = "Đã hiểu" }) {
-    const key = `alert:error:${title}:${text || ""}`;
+  error({ title = 'Thông báo lỗi', text, confirmButtonText = 'Đã hiểu' }) {
+    const key = `alert:error:${title}:${text || ''}`;
     if (isDuplicateNotification(key)) return Promise.resolve();
     return Swal.fire({
-      icon: "error",
-      iconColor: "#DC2626",
+      icon: 'error',
+      iconColor: '#DC2626',
       title,
       text,
       confirmButtonText,
@@ -80,15 +77,10 @@ export const authAlert = {
     });
   },
 
-  async confirm({
-    title,
-    text,
-    confirmButtonText = "Xác nhận",
-    cancelButtonText = "Hủy",
-  }) {
+  async confirm({ title, text, confirmButtonText = 'Xác nhận', cancelButtonText = 'Hủy' }) {
     const result = await Swal.fire({
-      icon: "question",
-      iconColor: "#007d9c",
+      icon: 'question',
+      iconColor: '#007d9c',
       title,
       text,
       showCancelButton: true,
@@ -107,8 +99,8 @@ export const authToast = {
     const key = `toast:success:${title}`;
     if (isDuplicateNotification(key)) return Promise.resolve();
     return toastMixin.fire({
-      icon: "success",
-      iconColor: "#16A34A",
+      icon: 'success',
+      iconColor: '#16A34A',
       title,
     });
   },
@@ -117,8 +109,8 @@ export const authToast = {
     const key = `toast:error:${title}`;
     if (isDuplicateNotification(key)) return Promise.resolve();
     return toastMixin.fire({
-      icon: "error",
-      iconColor: "#DC2626",
+      icon: 'error',
+      iconColor: '#DC2626',
       title,
     });
   },
@@ -127,19 +119,14 @@ export const authToast = {
     const key = `toast:info:${title}`;
     if (isDuplicateNotification(key)) return Promise.resolve();
     return toastMixin.fire({
-      icon: "info",
-      iconColor: "#007d9c",
+      icon: 'info',
+      iconColor: '#007d9c',
       title,
     });
   },
 };
 
-export async function confirmAction({
-  title,
-  text,
-  confirmText = "Xác nhận",
-  cancelText = "Hủy",
-}) {
+export async function confirmAction({ title, text, confirmText = 'Xác nhận', cancelText = 'Hủy' }) {
   return authAlert.confirm({
     title,
     text,
@@ -151,12 +138,12 @@ export async function confirmAction({
 export async function confirmDanger({
   title,
   text,
-  confirmText = "Xác nhận xóa",
-  cancelText = "Hủy",
+  confirmText = 'Xác nhận xóa',
+  cancelText = 'Hủy',
 }) {
   const result = await Swal.fire({
-    icon: "warning",
-    iconColor: "#DC2626",
+    icon: 'warning',
+    iconColor: '#DC2626',
     title,
     text,
     showCancelButton: true,

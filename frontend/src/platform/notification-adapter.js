@@ -101,7 +101,7 @@ export const notificationAdapter = {
         'localNotificationActionPerformed',
         (action) => {
           onNotificationTap?.(action?.notification?.extra || {});
-        }
+        },
       );
       cleanups.push(() => tapSub.remove());
     } catch {
@@ -123,18 +123,18 @@ export const notificationAdapter = {
           'pushNotificationReceived',
           (notification) => {
             onPushNotification?.(notification);
-          }
+          },
         );
         const actSub = await PushNotifications.addListener(
           'pushNotificationActionPerformed',
           (action) => {
             onNotificationTap?.(action?.notification?.data || {});
-          }
+          },
         );
         cleanups.push(
           () => regSub.remove(),
           () => recvSub.remove(),
-          () => actSub.remove()
+          () => actSub.remove(),
         );
       }
     } catch {
@@ -144,8 +144,7 @@ export const notificationAdapter = {
 
   async showAlertNotification({ title, body, extra = {}, onlyWhenBackground = true } = {}) {
     if (!title && !body) return;
-    const isHidden =
-      typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     if (onlyWhenBackground && !isHidden && !isNativePlatform()) {
       return;
     }
@@ -188,7 +187,7 @@ export const notificationAdapter = {
           window.focus?.();
           if (extra?.roomId) {
             window.dispatchEvent(
-              new CustomEvent('homehub:open-chat-room', { detail: { roomId: extra.roomId } })
+              new CustomEvent('homehub:open-chat-room', { detail: { roomId: extra.roomId } }),
             );
           }
         };

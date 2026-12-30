@@ -45,6 +45,7 @@ class InspectionIntegrationTest {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
     @Autowired private RoleRepository roleRepository;
+    @Autowired private ResidentRepository residentRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private BuildingRepository buildingRepository;
     @Autowired private FloorRepository floorRepository;
@@ -78,6 +79,7 @@ class InspectionIntegrationTest {
         assetRepository.deleteAll();
         floorRepository.deleteAll();
         buildingRepository.deleteAll();
+        residentRepository.deleteAll();
         userRepository.deleteAll();
 
         User tech1 = createUser("insp_tech1", "0930000001", RoleCode.TECHNICIAN);

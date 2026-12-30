@@ -1,8 +1,8 @@
-import { Building2, MessageSquareWarning } from "lucide-react";
-import { HomeHubLogo } from "../home-hub-logo";
-import { BuildingIllustration } from "./building-illustration";
+import { Building2, MessageSquareWarning } from 'lucide-react';
+import { HomeHubLogo } from '../home-hub-logo';
+import { BuildingIllustration } from './building-illustration';
 
-function PandaIcon({ className = "h-4 w-4" }) {
+function PandaIcon({ className = 'h-4 w-4' }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -28,20 +28,20 @@ function PandaIcon({ className = "h-4 w-4" }) {
 const HIGHLIGHTS = [
   {
     icon: Building2,
-    title: "Căn hộ & Cư dân tập trung",
+    title: 'Căn hộ & Cư dân tập trung',
     // description:
     //   "Quản lý tầng, căn hộ, lịch sử cư trú và phương tiện minh bạch.",
   },
   {
     icon: MessageSquareWarning,
-    title: "Tiếp nhận & Xử lý phản ánh",
+    title: 'Tiếp nhận & Xử lý phản ánh',
     // description:
     //   "Phân công kỹ thuật viên, theo dõi tiến độ và nghiệm thu rõ ràng.",
   },
   {
     icon: PandaIcon,
-    title: "GitHub: lazybear10125",
-    description: "https://github.com/lazybear10125/HomeHub",
+    title: 'GitHub: lazybear10125',
+    description: 'https://github.com/lazybear10125/HomeHub',
   },
 ];
 
@@ -52,12 +52,8 @@ export function RegisterShowcase() {
         <div className="inline-flex items-center gap-3">
           <HomeHubLogo size={38} />
           <div>
-            <div className="text-base font-semibold text-white tracking-tight">
-              HomeHub
-            </div>
-            <div className="text-xs text-ocean-primary-soft">
-              BuildingCare Platform
-            </div>
+            <div className="text-base font-semibold text-white tracking-tight">HomeHub</div>
+            <div className="text-xs text-ocean-primary-soft">BuildingCare Platform</div>
           </div>
         </div>
         {/* <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-ocean-surface">
@@ -88,12 +84,8 @@ export function RegisterShowcase() {
                 <Icon className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-sm font-medium text-white">
-                  {item.title}
-                </div>
-                <div className="text-xs text-ocean-surface-muted/90 mt-0.5">
-                  {item.description}
-                </div>
+                <div className="text-sm font-medium text-white">{item.title}</div>
+                <div className="text-xs text-ocean-surface-muted/90 mt-0.5">{item.description}</div>
               </div>
             </div>
           );

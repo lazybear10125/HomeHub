@@ -1,6 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { utilityApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { fileAdapter } from '../../platform';
@@ -18,7 +27,7 @@ export function UtilityReportPanel({ year, month, utilityType }) {
   const [floorPage, setFloorPage] = useState(0);
   const [apartmentPage, setApartmentPage] = useState(0);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -28,16 +37,22 @@ export function UtilityReportPanel({ year, month, utilityType }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [year, month, utilityType]);
 
   useEffect(() => {
     setFloorPage(0);
     setApartmentPage(0);
     load();
-  }, [year, month, utilityType]);
+  }, [load]);
 
-  const paginatedFloors = useMemo(() => paginateRows(report?.floorSummaries, floorPage), [report?.floorSummaries, floorPage]);
-  const paginatedApartments = useMemo(() => paginateRows(report?.apartmentRows, apartmentPage), [report?.apartmentRows, apartmentPage]);
+  const paginatedFloors = useMemo(
+    () => paginateRows(report?.floorSummaries, floorPage),
+    [report?.floorSummaries, floorPage],
+  );
+  const paginatedApartments = useMemo(
+    () => paginateRows(report?.apartmentRows, apartmentPage),
+    [report?.apartmentRows, apartmentPage],
+  );
 
   const handleExportExcel = async () => {
     setExporting(true);
@@ -52,7 +67,7 @@ export function UtilityReportPanel({ year, month, utilityType }) {
       toast.success(
         res?.mode === 'native' && res?.savedToDocuments
           ? `Đã lưu Excel vào ${res.savedLocation}`
-          : 'Đã xuất báo cáo Excel'
+          : 'Đã xuất báo cáo Excel',
       );
     } catch (err) {
       toast.error(extractApiError(err));
@@ -71,8 +86,12 @@ export function UtilityReportPanel({ year, month, utilityType }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold text-ocean-text">Báo cáo tiêu thụ & Doanh thu Điện / Nước</h3>
-          <p className="text-xs text-ocean-text/65">Kỳ {month}/{year} — tổng hợp theo căn hộ, tầng và so sánh 6 tháng</p>
+          <h3 className="text-lg font-semibold text-ocean-text">
+            Báo cáo tiêu thụ & Doanh thu Điện / Nước
+          </h3>
+          <p className="text-xs text-ocean-text/65">
+            Kỳ {month}/{year} — tổng hợp theo căn hộ, tầng và so sánh 6 tháng
+          </p>
         </div>
         <Button size="sm" onClick={handleExportExcel} loading={exporting}>
           <Download className="h-4 w-4" /> Xuất Excel (.xlsx)
@@ -80,10 +99,26 @@ export function UtilityReportPanel({ year, month, utilityType }) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Tổng Điện tiêu thụ" value={`${Number(report.totalElectricityConsumption || 0).toLocaleString('vi-VN')} kWh`} tone="amber" />
-        <StatCard label="Doanh thu Điện (ước/lập)" value={formatCurrency(report.totalElectricityAmount)} tone="blue" />
-        <StatCard label="Tổng Nước tiêu thụ" value={`${Number(report.totalWaterConsumption || 0).toLocaleString('vi-VN')} m³`} tone="blue" />
-        <StatCard label="Doanh thu Nước (ước/lập)" value={formatCurrency(report.totalWaterAmount)} tone="emerald" />
+        <StatCard
+          label="Tổng Điện tiêu thụ"
+          value={`${Number(report.totalElectricityConsumption || 0).toLocaleString('vi-VN')} kWh`}
+          tone="amber"
+        />
+        <StatCard
+          label="Doanh thu Điện (ước/lập)"
+          value={formatCurrency(report.totalElectricityAmount)}
+          tone="blue"
+        />
+        <StatCard
+          label="Tổng Nước tiêu thụ"
+          value={`${Number(report.totalWaterConsumption || 0).toLocaleString('vi-VN')} m³`}
+          tone="blue"
+        />
+        <StatCard
+          label="Doanh thu Nước (ước/lập)"
+          value={formatCurrency(report.totalWaterAmount)}
+          tone="emerald"
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -97,8 +132,18 @@ export function UtilityReportPanel({ year, month, utilityType }) {
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="electricityConsumption" name="Điện (kWh)" fill="#D97706" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="waterConsumption" name="Nước (m³)" fill="#0891b2" radius={[4, 4, 0, 0]} />
+                  <Bar
+                    dataKey="electricityConsumption"
+                    name="Điện (kWh)"
+                    fill="#D97706"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="waterConsumption"
+                    name="Nước (m³)"
+                    fill="#0891b2"
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -114,8 +159,16 @@ export function UtilityReportPanel({ year, month, utilityType }) {
             columns={[
               { key: 'floorNumber', title: 'Tầng', render: (f) => `Tầng ${f.floorNumber}` },
               { key: 'apartmentCount', title: 'Số căn' },
-              { key: 'totalConsumption', title: `Tiêu thụ (${unitLabel})`, render: (f) => Number(f.totalConsumption || 0).toLocaleString('vi-VN') },
-              { key: 'totalAmount', title: 'Thành tiền', render: (f) => <strong>{formatCurrency(f.totalAmount)}</strong> },
+              {
+                key: 'totalConsumption',
+                title: `Tiêu thụ (${unitLabel})`,
+                render: (f) => Number(f.totalConsumption || 0).toLocaleString('vi-VN'),
+              },
+              {
+                key: 'totalAmount',
+                title: 'Thành tiền',
+                render: (f) => <strong>{formatCurrency(f.totalAmount)}</strong>,
+              },
             ]}
           />
           <Pagination
@@ -127,17 +180,32 @@ export function UtilityReportPanel({ year, month, utilityType }) {
         </Card>
       </div>
 
-      <Card title={`Chi tiết tiêu thụ theo căn hộ (${utilityType === 'ELECTRICITY' ? 'Điện' : 'Nước'} ${month}/${year})`}>
+      <Card
+        title={`Chi tiết tiêu thụ theo căn hộ (${utilityType === 'ELECTRICITY' ? 'Điện' : 'Nước'} ${month}/${year})`}
+      >
         <DataTable
           data={paginatedApartments.items}
           rowKey="apartmentId"
           columns={[
-            { key: 'apartmentCode', title: 'Căn hộ', render: (r) => <span className="font-semibold">{r.apartmentCode}</span> },
+            {
+              key: 'apartmentCode',
+              title: 'Căn hộ',
+              render: (r) => <span className="font-semibold">{r.apartmentCode}</span>,
+            },
             { key: 'floorNumber', title: 'Tầng' },
             { key: 'previousIndex', title: 'Chỉ số cũ', render: (r) => r.previousIndex ?? 0 },
             { key: 'currentIndex', title: 'Chỉ số mới', render: (r) => r.currentIndex ?? '—' },
-            { key: 'consumption', title: `Tiêu thụ (${unitLabel})`, render: (r) => r.consumption ?? 0 },
-            { key: 'calculatedTotalAmount', title: 'Thành tiền', render: (r) => r.calculatedTotalAmount != null ? formatCurrency(r.calculatedTotalAmount) : '—' },
+            {
+              key: 'consumption',
+              title: `Tiêu thụ (${unitLabel})`,
+              render: (r) => r.consumption ?? 0,
+            },
+            {
+              key: 'calculatedTotalAmount',
+              title: 'Thành tiền',
+              render: (r) =>
+                r.calculatedTotalAmount != null ? formatCurrency(r.calculatedTotalAmount) : '—',
+            },
             {
               key: 'status',
               title: 'Trạng thái',

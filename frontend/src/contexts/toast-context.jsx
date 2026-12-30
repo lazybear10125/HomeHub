@@ -16,7 +16,7 @@ export function ToastProvider({ children }) {
       setToasts((prev) => [...prev, { id, message, type }]);
       setTimeout(() => dismiss(id), 4000);
     },
-    [dismiss]
+    [dismiss],
   );
 
   const toast = {
@@ -34,8 +34,8 @@ export function ToastProvider({ children }) {
             t.type === 'success'
               ? 'border-semantic-success/35 bg-green-50 text-green-900'
               : t.type === 'error'
-              ? 'border-semantic-danger/35 bg-red-50 text-red-900'
-              : 'border-ocean-primary/30 bg-white text-ocean-text';
+                ? 'border-semantic-danger/35 bg-red-50 text-red-900'
+                : 'border-ocean-primary/30 bg-white text-ocean-text';
           const Icon =
             t.type === 'success' ? CheckCircle2 : t.type === 'error' ? AlertCircle : Info;
           return (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bot, Eye, Plus } from 'lucide-react';
 import { complaintsApi } from '../../services/endpoints';
@@ -27,35 +27,38 @@ export function ComplaintsListPage({ residentMode = false }) {
   const debouncedKeyword = useDebounce(keyword);
   const basePath = residentMode ? '/resident/complaints' : '/admin/complaints';
 
-  const load = async (targetPage = page) => {
-    setLoading(true);
-    setError('');
-    try {
-      const [res, cats] = await Promise.all([
-        complaintsApi.list({
-          keyword: debouncedKeyword || undefined,
-          status: statusFilter || undefined,
-          categoryId: categoryId || undefined,
-          page: targetPage,
-          size: 10,
-        }),
-        complaintsApi.categories(),
-      ]);
-      setItems(res.content || []);
-      setPage(res.page);
-      setTotalPages(res.totalPages);
-      setTotalElements(res.totalElements);
-      setCategories(cats || []);
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(
+    async (targetPage = 0) => {
+      setLoading(true);
+      setError('');
+      try {
+        const [res, cats] = await Promise.all([
+          complaintsApi.list({
+            keyword: debouncedKeyword || undefined,
+            status: statusFilter || undefined,
+            categoryId: categoryId || undefined,
+            page: targetPage,
+            size: 10,
+          }),
+          complaintsApi.categories(),
+        ]);
+        setItems(res.content || []);
+        setPage(res.page);
+        setTotalPages(res.totalPages);
+        setTotalElements(res.totalElements);
+        setCategories(cats || []);
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [debouncedKeyword, statusFilter, categoryId],
+  );
 
   useEffect(() => {
     load(0);
-  }, [debouncedKeyword, statusFilter, categoryId, residentMode]);
+  }, [load]);
 
   return (
     <div className="space-y-6">
@@ -85,17 +88,33 @@ export function ComplaintsListPage({ residentMode = false }) {
       </div>
 
       <Card>
-        <SearchFilterBar searchValue={keyword} onSearchChange={setKeyword} searchPlaceholder="Tìm mã phản ánh, tiêu đề, căn hộ...">
-          <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="w-44">
+        <SearchFilterBar
+          searchValue={keyword}
+          onSearchChange={setKeyword}
+          searchPlaceholder="Tìm mã phản ánh, tiêu đề, căn hộ..."
+        >
+          <Select
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            className="w-44"
+          >
             <option value="">Tất cả danh mục</option>
             {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
             ))}
           </Select>
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-44">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-44"
+          >
             <option value="">Mọi trạng thái</option>
             {Object.entries(COMPLAINT_STATUS_META).map(([k, v]) => (
-              <option key={k} value={k}>{v.label}</option>
+              <option key={k} value={k}>
+                {v.label}
+              </option>
             ))}
           </Select>
         </SearchFilterBar>
@@ -115,7 +134,9 @@ export function ComplaintsListPage({ residentMode = false }) {
               render: (c) => (
                 <div>
                   <div className="font-semibold text-ocean-primary-strong">{c.code}</div>
-                  <div className="text-[11px] text-ocean-text/55">{formatDateTime(c.createdAt)}</div>
+                  <div className="text-[11px] text-ocean-text/55">
+                    {formatDateTime(c.createdAt)}
+                  </div>
                 </div>
               ),
             },
@@ -125,11 +146,18 @@ export function ComplaintsListPage({ residentMode = false }) {
               render: (c) => (
                 <div className="min-w-[180px]">
                   <div className="font-medium text-ocean-text">{c.title}</div>
-                  {c.categoryName && <div className="text-xs text-ocean-text/60">{c.categoryName}</div>}
+                  {c.categoryName && (
+                    <div className="text-xs text-ocean-text/60">{c.categoryName}</div>
+                  )}
                 </div>
               ),
             },
-            { key: 'apartmentCode', title: 'Căn hộ', className: 'whitespace-nowrap', tdClassName: 'whitespace-nowrap' },
+            {
+              key: 'apartmentCode',
+              title: 'Căn hộ',
+              className: 'whitespace-nowrap',
+              tdClassName: 'whitespace-nowrap',
+            },
             {
               key: 'priority',
               title: 'Ưu tiên',
@@ -146,7 +174,10 @@ export function ComplaintsListPage({ residentMode = false }) {
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
               render: (c) => {
-                const m = COMPLAINT_STATUS_META[c.status] || { label: c.status, variant: 'neutral' };
+                const m = COMPLAINT_STATUS_META[c.status] || {
+                  label: c.status,
+                  variant: 'neutral',
+                };
                 return <Badge variant={m.variant}>{m.label}</Badge>;
               },
             },
@@ -172,7 +203,12 @@ export function ComplaintsListPage({ residentMode = false }) {
             },
           ]}
         />
-        <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          onPageChange={(p) => load(p)}
+        />
       </Card>
     </div>
   );

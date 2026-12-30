@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
+import org.springframework.lang.Nullable;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -97,11 +98,18 @@ public class FileStorageService {
     @Value("${app.cloudinary.api-secret:}")
     private String cloudinaryApiSecret;
 
-    @Autowired(required = false)
-    private Environment environment;
+    private final Environment environment;
+    private final SettingService settingService;
 
-    @Autowired(required = false)
-    private SettingService settingService;
+    public FileStorageService() {
+        this(null, null);
+    }
+
+    @Autowired
+    public FileStorageService(@Nullable Environment environment, @Nullable SettingService settingService) {
+        this.environment = environment;
+        this.settingService = settingService;
+    }
 
     private long resolveMaxUploadBytes() {
         if (settingService != null) {

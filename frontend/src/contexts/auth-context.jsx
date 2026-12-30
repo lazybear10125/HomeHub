@@ -6,11 +6,7 @@ import {
   setAccessToken,
   setLoggingOut,
 } from '../services/api';
-import {
-  isNativePlatform,
-  notificationAdapter,
-  secureAuthStorage,
-} from '../platform';
+import { isNativePlatform, notificationAdapter, secureAuthStorage } from '../platform';
 import { extractApiError, isAuthExpiredError } from '../utils/formatters';
 import { authToast } from '../utils/swal';
 import { clearAiDraftSession, clearHomeHubAiSession } from '../utils/ai-complaint-helpers';
@@ -47,7 +43,7 @@ export function AuthProvider({ children }) {
           window.dispatchEvent(
             new CustomEvent('homehub:open-chat-room', {
               detail: { roomId: Number(data.roomId) },
-            })
+            }),
           );
         }
       },
@@ -86,7 +82,7 @@ export function AuthProvider({ children }) {
         authToast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       }
     },
-    [clearSession]
+    [clearSession],
   );
 
   const bootstrapSession = useCallback(async () => {
@@ -111,7 +107,7 @@ export function AuthProvider({ children }) {
       } else {
         // Network or temporary server outage: keep Secure Storage refresh token intact for retry
         setSessionBootstrapError(
-          extractApiError(err, 'Không thể kết nối máy chủ để khôi phục phiên đăng nhập.')
+          extractApiError(err, 'Không thể kết nối máy chủ để khôi phục phiên đăng nhập.'),
         );
       }
     } finally {
@@ -161,9 +157,7 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     setLoggingOut(true);
     try {
-      const nativeRefresh = isNativePlatform()
-        ? await secureAuthStorage.getRefreshToken()
-        : null;
+      const nativeRefresh = isNativePlatform() ? await secureAuthStorage.getRefreshToken() : null;
       await authApi.logout(nativeRefresh ? { refreshToken: nativeRefresh } : {});
     } catch {
       // Clear local session state even if network/cookie revocation fails
@@ -179,14 +173,11 @@ export function AuthProvider({ children }) {
     return profile;
   };
 
-  const hasRole = useCallback(
-    (role) => Boolean(user?.roles?.includes(role)),
-    [user]
-  );
+  const hasRole = useCallback((role) => Boolean(user?.roles?.includes(role)), [user]);
 
   const hasAnyRole = useCallback(
     (roles = []) => roles.some((r) => user?.roles?.includes(r)),
-    [user]
+    [user],
   );
 
   return (

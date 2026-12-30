@@ -88,10 +88,7 @@ function ChatImageAttachment({ attachment }) {
           className="fixed inset-0 z-[9500] flex items-center justify-center bg-black/75 p-4"
           onClick={() => setLightboxOpen(false)}
         >
-          <div
-            className="relative max-h-[90vh] max-w-[90vw]"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="relative max-h-[90vh] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
             <div className="absolute -right-2 -top-2 flex items-center gap-1.5">
               <button
                 type="button"
@@ -135,7 +132,9 @@ function ChatFileAttachment({ attachment, isMine }) {
   const extBadge = getFileExtensionBadge(attachment.fileName, attachment.contentType);
   const isPdf =
     extBadge === 'PDF' ||
-    String(attachment.contentType || '').toLowerCase().includes('pdf');
+    String(attachment.contentType || '')
+      .toLowerCase()
+      .includes('pdf');
 
   useEffect(() => {
     return () => {
@@ -308,7 +307,7 @@ export function ChatAttachmentList({ attachments = [], isMine = false }) {
           <ChatImageAttachment key={att.id} attachment={att} />
         ) : (
           <ChatFileAttachment key={att.id} attachment={att} isMine={isMine} />
-        )
+        ),
       )}
     </div>
   );

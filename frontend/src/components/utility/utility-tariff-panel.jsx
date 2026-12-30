@@ -1,10 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Edit2, History, Plus, Power, Trash2 } from 'lucide-react';
 import { utilityApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { confirmAction } from '../../utils/swal';
-import { extractApiError, formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
+import {
+  extractApiError,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+} from '../../utils/formatters';
 import { Badge, Button, Card, EmptyState, Input, Select, Textarea } from '../ui';
 import { Modal } from '../modal';
 
@@ -47,7 +52,7 @@ export function UtilityTariffPanel({ onTariffChanged }) {
     tiers: [emptyTier(1, 0)],
   });
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       setTariffs((await utilityApi.tariffs()) || []);
@@ -56,11 +61,11 @@ export function UtilityTariffPanel({ onTariffChanged }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const openCreate = () => {
     setEditing(null);
@@ -81,7 +86,13 @@ export function UtilityTariffPanel({ onTariffChanged }) {
       tiers: [
         { tierOrder: 1, label: 'Bậc 1 (0 - 50)', minUnits: '0', maxUnits: '50', unitPrice: '' },
         { tierOrder: 2, label: 'Bậc 2 (50 - 100)', minUnits: '50', maxUnits: '100', unitPrice: '' },
-        { tierOrder: 3, label: 'Bậc 3 (100 trở lên)', minUnits: '100', maxUnits: '', unitPrice: '' },
+        {
+          tierOrder: 3,
+          label: 'Bậc 3 (100 trở lên)',
+          minUnits: '100',
+          maxUnits: '',
+          unitPrice: '',
+        },
       ],
     });
     setModalOpen(true);
@@ -140,7 +151,9 @@ export function UtilityTariffPanel({ onTariffChanged }) {
   const removeTier = (idx) => {
     setForm((prev) => {
       if (prev.tiers.length <= 1) return prev;
-      const updated = prev.tiers.filter((_, i) => i !== idx).map((t, i) => ({ ...t, tierOrder: i + 1 }));
+      const updated = prev.tiers
+        .filter((_, i) => i !== idx)
+        .map((t, i) => ({ ...t, tierOrder: i + 1 }));
       return { ...prev, tiers: updated };
     });
   };
@@ -221,7 +234,8 @@ export function UtilityTariffPanel({ onTariffChanged }) {
         <div>
           <h3 className="text-lg font-semibold text-ocean-text">Biểu giá Điện – Nước chính thức</h3>
           <p className="text-xs text-ocean-text/65">
-            Thiết lập đơn giá cố định hoặc bậc thang, VAT, phụ phí và hiệu lực áp dụng. Không tự sửa ngược hóa đơn đã phát hành.
+            Thiết lập đơn giá cố định hoặc bậc thang, VAT, phụ phí và hiệu lực áp dụng. Không tự sửa
+            ngược hóa đơn đã phát hành.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -266,20 +280,38 @@ export function UtilityTariffPanel({ onTariffChanged }) {
                     {t.effectiveTo ? ` → ${formatDate(t.effectiveTo)}` : ' → Không thời hạn'}
                     {' · '}VAT: <strong>{t.vatPercent}%</strong>
                     {Number(t.surchargePercent) > 0 && ` · Phụ phí: ${t.surchargePercent}%`}
-                    {Number(t.surchargeFixed) > 0 && ` · Phụ thu cố định: ${formatCurrency(t.surchargeFixed)}`}
+                    {Number(t.surchargeFixed) > 0 &&
+                      ` · Phụ thu cố định: ${formatCurrency(t.surchargeFixed)}`}
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => openHistory(t.id)} title="Lịch sử">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => openHistory(t.id)}
+                    title="Lịch sử"
+                  >
                     <History className="h-3.5 w-3.5" />
                   </Button>
                   {canEditTariff && (
                     <>
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(t)} title="Chỉnh sửa">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openEdit(t)}
+                        title="Chỉnh sửa"
+                      >
                         <Edit2 className="h-3.5 w-3.5" />
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => handleToggle(t)} title={t.active ? 'Ngừng' : 'Kích hoạt'}>
-                        <Power className={`h-3.5 w-3.5 ${t.active ? 'text-semantic-danger' : 'text-semantic-success'}`} />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleToggle(t)}
+                        title={t.active ? 'Ngừng' : 'Kích hoạt'}
+                      >
+                        <Power
+                          className={`h-3.5 w-3.5 ${t.active ? 'text-semantic-danger' : 'text-semantic-success'}`}
+                        />
                       </Button>
                     </>
                   )}
@@ -289,15 +321,19 @@ export function UtilityTariffPanel({ onTariffChanged }) {
               <div className="mt-3 pt-3 border-t border-ocean-border/10 text-xs">
                 {t.pricingMethod === 'FLAT' ? (
                   <div>
-                    Đơn giá cố định: <strong className="text-ocean-primary-strong">{formatCurrency(t.fixedUnitPrice)}</strong> /{' '}
-                    {t.utilityType === 'ELECTRICITY' ? 'kWh' : 'm³'}
+                    Đơn giá cố định:{' '}
+                    <strong className="text-ocean-primary-strong">
+                      {formatCurrency(t.fixedUnitPrice)}
+                    </strong>{' '}
+                    / {t.utilityType === 'ELECTRICITY' ? 'kWh' : 'm³'}
                   </div>
                 ) : (
                   <div className="space-y-1">
                     {(t.tiers || []).map((tier) => (
                       <div key={tier.tierOrder} className="flex justify-between text-ocean-text/80">
                         <span>
-                          {tier.label || `Bậc ${tier.tierOrder}`}: {tier.minUnits} → {tier.maxUnits != null ? tier.maxUnits : 'trở lên'}
+                          {tier.label || `Bậc ${tier.tierOrder}`}: {tier.minUnits} →{' '}
+                          {tier.maxUnits != null ? tier.maxUnits : 'trở lên'}
                         </span>
                         <strong>{formatCurrency(tier.unitPrice)}</strong>
                       </div>
@@ -310,30 +346,89 @@ export function UtilityTariffPanel({ onTariffChanged }) {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} maxWidth="max-w-2xl" title={editing ? `Cập nhật biểu giá ${editing.code}` : 'Thêm biểu giá điện/nước'}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        maxWidth="max-w-2xl"
+        title={editing ? `Cập nhật biểu giá ${editing.code}` : 'Thêm biểu giá điện/nước'}
+      >
         <form onSubmit={handleSubmit} className="space-y-4 text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input label="Mã biểu giá *" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="VD: ELEC-2026" />
-            <Input label="Tên biểu giá *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="VD: Biểu giá điện sinh hoạt" />
+            <Input
+              label="Mã biểu giá *"
+              required
+              value={form.code}
+              onChange={(e) => setForm({ ...form, code: e.target.value })}
+              placeholder="VD: ELEC-2026"
+            />
+            <Input
+              label="Tên biểu giá *"
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="VD: Biểu giá điện sinh hoạt"
+            />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Select label="Loại dịch vụ" value={form.utilityType} onChange={(e) => setForm({ ...form, utilityType: e.target.value })}>
+            <Select
+              label="Loại dịch vụ"
+              value={form.utilityType}
+              onChange={(e) => setForm({ ...form, utilityType: e.target.value })}
+            >
               <option value="ELECTRICITY">Điện sinh hoạt (kWh)</option>
               <option value="WATER">Nước sinh hoạt (m³)</option>
             </Select>
-            <Select label="Phương pháp tính" value={form.pricingMethod} onChange={(e) => setForm({ ...form, pricingMethod: e.target.value })}>
+            <Select
+              label="Phương pháp tính"
+              value={form.pricingMethod}
+              onChange={(e) => setForm({ ...form, pricingMethod: e.target.value })}
+            >
               <option value="TIERED">Theo bậc thang</option>
               <option value="FLAT">Đơn giá cố định</option>
             </Select>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Input label="VAT (%)" type="number" step="0.01" min="0" max="100" value={form.vatPercent} onChange={(e) => setForm({ ...form, vatPercent: e.target.value })} />
-            <Input label="Phụ phí (%)" type="number" step="0.01" min="0" max="100" value={form.surchargePercent} onChange={(e) => setForm({ ...form, surchargePercent: e.target.value })} />
-            <Input label="Phụ thu cố định (đ)" type="number" step="100" min="0" value={form.surchargeFixed} onChange={(e) => setForm({ ...form, surchargeFixed: e.target.value })} />
+            <Input
+              label="VAT (%)"
+              type="number"
+              step="0.01"
+              min="0"
+              max="100"
+              value={form.vatPercent}
+              onChange={(e) => setForm({ ...form, vatPercent: e.target.value })}
+            />
+            <Input
+              label="Phụ phí (%)"
+              type="number"
+              step="0.01"
+              min="0"
+              max="100"
+              value={form.surchargePercent}
+              onChange={(e) => setForm({ ...form, surchargePercent: e.target.value })}
+            />
+            <Input
+              label="Phụ thu cố định (đ)"
+              type="number"
+              step="100"
+              min="0"
+              value={form.surchargeFixed}
+              onChange={(e) => setForm({ ...form, surchargeFixed: e.target.value })}
+            />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input label="Hiệu lực từ ngày *" type="date" required value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} />
-            <Input label="Đến ngày (bỏ trống nếu vô thời hạn)" type="date" value={form.effectiveTo} onChange={(e) => setForm({ ...form, effectiveTo: e.target.value })} />
+            <Input
+              label="Hiệu lực từ ngày *"
+              type="date"
+              required
+              value={form.effectiveFrom}
+              onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })}
+            />
+            <Input
+              label="Đến ngày (bỏ trống nếu vô thời hạn)"
+              type="date"
+              value={form.effectiveTo}
+              onChange={(e) => setForm({ ...form, effectiveTo: e.target.value })}
+            />
           </div>
 
           {form.pricingMethod === 'FLAT' ? (
@@ -357,19 +452,53 @@ export function UtilityTariffPanel({ onTariffChanged }) {
               {form.tiers.map((tier, idx) => (
                 <div key={idx} className="grid grid-cols-12 gap-2 items-end">
                   <div className="col-span-4">
-                    <Input label={idx === 0 ? 'Tên bậc' : ''} value={tier.label} onChange={(e) => updateTier(idx, 'label', e.target.value)} required />
+                    <Input
+                      label={idx === 0 ? 'Tên bậc' : ''}
+                      value={tier.label}
+                      onChange={(e) => updateTier(idx, 'label', e.target.value)}
+                      required
+                    />
                   </div>
                   <div className="col-span-2">
-                    <Input label={idx === 0 ? 'Từ' : ''} type="number" step="0.01" min="0" value={tier.minUnits} onChange={(e) => updateTier(idx, 'minUnits', e.target.value)} required />
+                    <Input
+                      label={idx === 0 ? 'Từ' : ''}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={tier.minUnits}
+                      onChange={(e) => updateTier(idx, 'minUnits', e.target.value)}
+                      required
+                    />
                   </div>
                   <div className="col-span-2">
-                    <Input label={idx === 0 ? 'Đến (trống=∞)' : ''} type="number" step="0.01" min="0" value={tier.maxUnits} onChange={(e) => updateTier(idx, 'maxUnits', e.target.value)} />
+                    <Input
+                      label={idx === 0 ? 'Đến (trống=∞)' : ''}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={tier.maxUnits}
+                      onChange={(e) => updateTier(idx, 'maxUnits', e.target.value)}
+                    />
                   </div>
                   <div className="col-span-3">
-                    <Input label={idx === 0 ? 'Đơn giá (đ)' : ''} type="number" step="1" min="0" value={tier.unitPrice} onChange={(e) => updateTier(idx, 'unitPrice', e.target.value)} required />
+                    <Input
+                      label={idx === 0 ? 'Đơn giá (đ)' : ''}
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={tier.unitPrice}
+                      onChange={(e) => updateTier(idx, 'unitPrice', e.target.value)}
+                      required
+                    />
                   </div>
                   <div className="col-span-1">
-                    <Button type="button" size="sm" variant="ghost" onClick={() => removeTier(idx)} disabled={form.tiers.length <= 1}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => removeTier(idx)}
+                      disabled={form.tiers.length <= 1}
+                    >
                       <Trash2 className="h-3.5 w-3.5 text-semantic-danger" />
                     </Button>
                   </div>
@@ -378,22 +507,41 @@ export function UtilityTariffPanel({ onTariffChanged }) {
             </div>
           )}
 
-          <Textarea label="Mô tả / Ghi chú thay đổi" rows={2} value={editing ? form.changeNote : form.description} onChange={(e) => setForm({ ...form, [editing ? 'changeNote' : 'description']: e.target.value })} />
+          <Textarea
+            label="Mô tả / Ghi chú thay đổi"
+            rows={2}
+            value={editing ? form.changeNote : form.description}
+            onChange={(e) =>
+              setForm({ ...form, [editing ? 'changeNote' : 'description']: e.target.value })
+            }
+          />
 
           <div className="flex justify-end gap-2 pt-3 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={saving}>Lưu biểu giá</Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={saving}>
+              Lưu biểu giá
+            </Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={historyOpen} onClose={() => setHistoryOpen(false)} maxWidth="max-w-2xl" title="Lịch sử thay đổi biểu giá">
+      <Modal
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        maxWidth="max-w-2xl"
+        title="Lịch sử thay đổi biểu giá"
+      >
         {histories.length === 0 ? (
           <EmptyState title="Chưa có lịch sử thay đổi" />
         ) : (
           <div className="space-y-2.5 max-h-96 overflow-y-auto text-xs">
             {histories.map((h) => (
-              <div key={h.id} className="rounded-lg border border-ocean-border/15 p-3 bg-ocean-surface/40">
+              <div
+                key={h.id}
+                className="rounded-lg border border-ocean-border/15 p-3 bg-ocean-surface/40"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Badge variant="info">{h.action}</Badge>

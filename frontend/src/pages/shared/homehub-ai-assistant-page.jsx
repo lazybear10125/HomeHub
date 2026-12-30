@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bot,
@@ -54,7 +54,6 @@ export function HomeHubAiAssistantPage() {
   const { user, hasAnyRole } = useAuth();
   const toast = useToast();
   const userId = user?.id ?? null;
-  const roles = user?.roles || [];
 
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -69,9 +68,9 @@ export function HomeHubAiAssistantPage() {
   const listEndRef = useRef(null);
   const hydratedRef = useRef(false);
   const sendLockRef = useRef(false);
-  const quickQuestions = useMemo(() => buildQuickQuestions(roles), [roles]);
+  const quickQuestions = useMemo(() => buildQuickQuestions(user?.roles || []), [user?.roles]);
 
-  const loadStatus = async () => {
+  const loadStatus = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
@@ -99,11 +98,11 @@ export function HomeHubAiAssistantPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     loadStatus();
-  }, [userId]);
+  }, [loadStatus]);
 
   useEffect(() => {
     if (!hydratedRef.current) return;
@@ -202,7 +201,9 @@ export function HomeHubAiAssistantPage() {
             <h1 className="text-2xl font-semibold text-ocean-text">Hỏi đáp HomeHub AI</h1>
             {status?.roleScopeLabel && <Badge variant="info">{status.roleScopeLabel}</Badge>}
             <Badge variant={status?.available ? 'success' : 'warning'}>
-              {status?.available ? `Gemini sẵn sàng${status?.model ? ` (${status.model})` : ''}` : 'Chưa cấu hình GEMINI_API_KEY'}
+              {status?.available
+                ? `Gemini sẵn sàng${status?.model ? ` (${status.model})` : ''}`
+                : 'Chưa cấu hình GEMINI_API_KEY'}
             </Badge>
           </div>
           <p className="text-sm text-ocean-text/65 mt-1">
@@ -225,7 +226,10 @@ export function HomeHubAiAssistantPage() {
           <div>
             <div className="font-semibold">Google Gemini API chưa sẵn sàng</div>
             <p className="mt-0.5 text-xs sm:text-sm">
-              Hệ thống chưa được cấu hình biến môi trường <code className="font-mono">GEMINI_API_KEY</code> ở Backend hoặc dịch vụ AI đang tắt. Khi quản trị viên thêm API Key hợp lệ, tính năng hỏi đáp thông minh sẽ tự động kích hoạt.
+              Hệ thống chưa được cấu hình biến môi trường{' '}
+              <code className="font-mono">GEMINI_API_KEY</code> ở Backend hoặc dịch vụ AI đang tắt.
+              Khi quản trị viên thêm API Key hợp lệ, tính năng hỏi đáp thông minh sẽ tự động kích
+              hoạt.
             </p>
           </div>
         </div>
@@ -258,14 +262,20 @@ export function HomeHubAiAssistantPage() {
             {messages.length === 0 ? (
               <div className="h-60 flex flex-col items-center justify-center text-center text-ocean-text/60 space-y-2">
                 <Bot className="h-10 w-10 text-ocean-primary/70" />
-                <p className="text-sm font-medium text-ocean-text">Xin chào {user?.fullName || ''}! Tôi là HomeHub AI.</p>
+                <p className="text-sm font-medium text-ocean-text">
+                  Xin chào {user?.fullName || ''}! Tôi là HomeHub AI.
+                </p>
                 <p className="text-xs max-w-md">
-                  Hãy đặt câu hỏi bằng tiếng Việt hoặc chọn gợi ý phía trên. Mọi câu trả lời đều tuân thủ phân quyền chỉ đọc và không tự thay đổi dữ liệu hệ thống.
+                  Hãy đặt câu hỏi bằng tiếng Việt hoặc chọn gợi ý phía trên. Mọi câu trả lời đều
+                  tuân thủ phân quyền chỉ đọc và không tự thay đổi dữ liệu hệ thống.
                 </p>
               </div>
             ) : (
               messages.map((m) => (
-                <div key={m.id} className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div
+                  key={m.id}
+                  className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
                   {m.role === 'assistant' && (
                     <div className="h-8 w-8 rounded-full bg-ocean-primary text-white flex items-center justify-center shrink-0">
                       <Bot className="h-4 w-4" />
@@ -293,7 +303,9 @@ export function HomeHubAiAssistantPage() {
                     )}
                     {m.role === 'assistant' && m.suggestedNextSteps?.length > 0 && (
                       <div className="pt-2 border-t border-ocean-border/10 space-y-1">
-                        <div className="text-[11px] font-semibold text-ocean-text/65">Gợi ý bước tiếp theo:</div>
+                        <div className="text-[11px] font-semibold text-ocean-text/65">
+                          Gợi ý bước tiếp theo:
+                        </div>
                         <ul className="list-disc pl-4 text-xs text-ocean-text/80 space-y-0.5">
                           {m.suggestedNextSteps.map((s, idx) => (
                             <li key={idx}>{s}</li>
@@ -312,7 +324,11 @@ export function HomeHubAiAssistantPage() {
                           onClick={() => handleCopy(m.id, m.content)}
                           className="inline-flex items-center gap-1 text-ocean-primary-strong hover:underline"
                         >
-                          {copiedId === m.id ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                          {copiedId === m.id ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
                           {copiedId === m.id ? 'Đã sao chép' : 'Sao chép'}
                         </button>
                       </div>
@@ -342,7 +358,12 @@ export function HomeHubAiAssistantPage() {
             <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800 flex flex-wrap items-center justify-between gap-2">
               <span>{sendError}</span>
               {lastFailedQuestion && (
-                <Button size="sm" variant="secondary" onClick={() => sendQuestion(lastFailedQuestion)} loading={sending}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => sendQuestion(lastFailedQuestion)}
+                  loading={sending}
+                >
                   <RefreshCw className="h-3.5 w-3.5" /> Thử lại
                 </Button>
               )}
@@ -377,13 +398,21 @@ export function HomeHubAiAssistantPage() {
                 }
                 className="flex-1 rounded-xl border border-ocean-border/25 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ocean-primary/30 disabled:bg-slate-100 resize-y"
               />
-              <Button type="submit" loading={sending} disabled={!status?.available || !input.trim() || input.trim().length > maxLen}>
+              <Button
+                type="submit"
+                loading={sending}
+                disabled={!status?.available || !input.trim() || input.trim().length > maxLen}
+              >
                 <Send className="h-4 w-4" /> Gửi
               </Button>
             </div>
             <div className="flex justify-between text-[11px] text-ocean-text/55">
-              <span>Không gửi mật khẩu, token hoặc thông tin thanh toán nhạy cảm vào khung chat.</span>
-              <span>{input.trim().length}/{maxLen}</span>
+              <span>
+                Không gửi mật khẩu, token hoặc thông tin thanh toán nhạy cảm vào khung chat.
+              </span>
+              <span>
+                {input.trim().length}/{maxLen}
+              </span>
             </div>
           </form>
         </div>

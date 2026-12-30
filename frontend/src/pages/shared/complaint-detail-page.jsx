@@ -1,6 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, MessageSquare, Send, Star, UserCheck, XCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  MessageSquare,
+  Send,
+  Star,
+  UserCheck,
+  XCircle,
+} from 'lucide-react';
 import { complaintsApi, usersApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
@@ -12,7 +20,16 @@ import {
   resolveMediaUrl,
   ROLE_LABELS,
 } from '../../utils/formatters';
-import { Badge, Button, Card, ErrorState, Input, LoadingState, Select, Textarea } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Input,
+  LoadingState,
+  Select,
+  Textarea,
+} from '../../components/ui';
 import { ImagePreviewModal, Modal } from '../../components/modal';
 import { FileUpload } from '../../components/file-upload';
 import { ComplaintAiAssistantPanel } from '../../components/ai/complaint-ai-assistant-panel';
@@ -47,12 +64,17 @@ export function ComplaintDetailPage() {
   const [reopenNote, setReopenNote] = useState('');
 
   const [techStatusOpen, setTechStatusOpen] = useState(false);
-  const [techForm, setTechForm] = useState({ status: 'IN_PROGRESS', note: '', resolutionSummary: '', attachments: [] });
+  const [techForm, setTechForm] = useState({
+    status: 'IN_PROGRESS',
+    note: '',
+    resolutionSummary: '',
+    attachments: [],
+  });
 
   const [ratingVal, setRatingVal] = useState(5);
   const [ratingFeedback, setRatingFeedback] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -61,8 +83,8 @@ export function ComplaintDetailPage() {
       if (isManager) {
         const techs = await usersApi.technicians();
         setTechnicians(techs || []);
-        if (techs?.length && !assignForm.technicianId) {
-          setAssignForm((f) => ({ ...f, technicianId: String(techs[0].id) }));
+        if (techs?.length) {
+          setAssignForm((f) => (f.technicianId ? f : { ...f, technicianId: String(techs[0].id) }));
         }
       }
     } catch (err) {
@@ -70,11 +92,11 @@ export function ComplaintDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, isManager]);
 
   useEffect(() => {
     load();
-  }, [id]);
+  }, [load]);
 
   const handleConfirm = async () => {
     setSubmitting(true);
@@ -211,8 +233,14 @@ export function ComplaintDetailPage() {
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!complaint) return null;
 
-  const statusMeta = COMPLAINT_STATUS_META[complaint.status] || { label: complaint.status, variant: 'neutral' };
-  const priorityMeta = PRIORITY_META[complaint.priority] || { label: complaint.priority, variant: 'neutral' };
+  const statusMeta = COMPLAINT_STATUS_META[complaint.status] || {
+    label: complaint.status,
+    variant: 'neutral',
+  };
+  const priorityMeta = PRIORITY_META[complaint.priority] || {
+    label: complaint.priority,
+    variant: 'neutral',
+  };
 
   return (
     <div className="space-y-6">
@@ -223,12 +251,15 @@ export function ComplaintDetailPage() {
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-semibold text-ocean-text">{complaint.code}: {complaint.title}</h1>
+              <h1 className="text-xl font-semibold text-ocean-text">
+                {complaint.code}: {complaint.title}
+              </h1>
               <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
               <Badge variant={priorityMeta.variant}>{priorityMeta.label}</Badge>
             </div>
             <p className="text-xs text-ocean-text/65 mt-1">
-              Căn hộ {complaint.apartmentCode} · Người gửi: {complaint.residentName} ({complaint.residentPhone}) · {formatDateTime(complaint.createdAt)}
+              Căn hộ {complaint.apartmentCode} · Người gửi: {complaint.residentName} (
+              {complaint.residentPhone}) · {formatDateTime(complaint.createdAt)}
             </p>
           </div>
         </div>
@@ -246,7 +277,8 @@ export function ComplaintDetailPage() {
           )}
           {isManager && (complaint.status === 'CONFIRMED' || complaint.status === 'ASSIGNED') && (
             <Button onClick={() => setAssignOpen(true)}>
-              <UserCheck className="h-4 w-4" /> {complaint.status === 'ASSIGNED' ? 'Phân công lại' : 'Phân công kỹ thuật'}
+              <UserCheck className="h-4 w-4" />{' '}
+              {complaint.status === 'ASSIGNED' ? 'Phân công lại' : 'Phân công kỹ thuật'}
             </Button>
           )}
           {isManager && complaint.status === 'RESOLVED' && (
@@ -262,23 +294,27 @@ export function ComplaintDetailPage() {
           {isTech && complaint.status === 'ASSIGNED' && (
             <Button onClick={() => openTechUpdateModal('IN_PROGRESS')}>Bắt đầu xử lý</Button>
           )}
-          {isTech && (complaint.status === 'IN_PROGRESS' || complaint.status === 'WAITING_RESIDENT') && (
-            <>
-              {complaint.status === 'IN_PROGRESS' && (
-                <Button variant="secondary" onClick={() => openTechUpdateModal('WAITING_RESIDENT')}>
-                  Chờ cư dân bổ sung
+          {isTech &&
+            (complaint.status === 'IN_PROGRESS' || complaint.status === 'WAITING_RESIDENT') && (
+              <>
+                {complaint.status === 'IN_PROGRESS' && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => openTechUpdateModal('WAITING_RESIDENT')}
+                  >
+                    Chờ cư dân bổ sung
+                  </Button>
+                )}
+                {complaint.status === 'WAITING_RESIDENT' && (
+                  <Button variant="secondary" onClick={() => openTechUpdateModal('IN_PROGRESS')}>
+                    Tiếp tục xử lý
+                  </Button>
+                )}
+                <Button variant="success" onClick={() => openTechUpdateModal('RESOLVED')}>
+                  Báo cáo hoàn thành
                 </Button>
-              )}
-              {complaint.status === 'WAITING_RESIDENT' && (
-                <Button variant="secondary" onClick={() => openTechUpdateModal('IN_PROGRESS')}>
-                  Tiếp tục xử lý
-                </Button>
-              )}
-              <Button variant="success" onClick={() => openTechUpdateModal('RESOLVED')}>
-                Báo cáo hoàn thành
-              </Button>
-            </>
-          )}
+              </>
+            )}
         </div>
       </div>
 
@@ -296,7 +332,9 @@ export function ComplaintDetailPage() {
               </div>
               <div>
                 <dt className="text-ocean-text/65">Kỹ thuật viên phụ trách</dt>
-                <dd className="font-medium text-ocean-text">{complaint.currentTechnicianName || 'Chưa phân công'}</dd>
+                <dd className="font-medium text-ocean-text">
+                  {complaint.currentTechnicianName || 'Chưa phân công'}
+                </dd>
               </div>
               <div>
                 <dt className="text-ocean-text/65">Hạn xử lý</dt>
@@ -330,7 +368,9 @@ export function ComplaintDetailPage() {
                 ]
                   .map((group) => ({
                     ...group,
-                    items: complaint.attachments.filter((att) => (att.attachmentStage || 'REPORT') === group.key),
+                    items: complaint.attachments.filter(
+                      (att) => (att.attachmentStage || 'REPORT') === group.key,
+                    ),
                   }))
                   .filter((group) => group.items.length > 0)
                   .map((group) => (
@@ -344,7 +384,11 @@ export function ComplaintDetailPage() {
                             onClick={() => setPreviewUrl(resolveMediaUrl(att.fileUrl))}
                             className="group relative rounded-lg border border-ocean-border/15 overflow-hidden text-left"
                           >
-                            <img src={resolveMediaUrl(att.fileUrl)} alt={att.fileName} className="h-24 w-full object-cover" />
+                            <img
+                              src={resolveMediaUrl(att.fileUrl)}
+                              alt={att.fileName}
+                              className="h-24 w-full object-cover"
+                            />
                             <span className="block px-2 py-1 text-[11px] bg-white text-ocean-text/75 truncate">
                               {group.label}
                             </span>
@@ -364,11 +408,17 @@ export function ComplaintDetailPage() {
             />
           )}
 
-          <Card title="Trao đổi & Bình luận" subtitle="Lịch sử trao đổi giữa cư dân, ban quản lý và kỹ thuật viên">
+          <Card
+            title="Trao đổi & Bình luận"
+            subtitle="Lịch sử trao đổi giữa cư dân, ban quản lý và kỹ thuật viên"
+          >
             <div className="space-y-3 mb-4">
               {complaint.comments?.length ? (
                 complaint.comments.map((cm) => (
-                  <div key={cm.id} className="rounded-lg border border-ocean-border/10 bg-ocean-surface p-3 text-sm">
+                  <div
+                    key={cm.id}
+                    className="rounded-lg border border-ocean-border/10 bg-ocean-surface p-3 text-sm"
+                  >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="font-semibold text-ocean-text">
                         {cm.userName}{' '}
@@ -376,7 +426,9 @@ export function ComplaintDetailPage() {
                           ({(cm.userRoles || []).map((r) => ROLE_LABELS[r] || r).join(', ')})
                         </span>
                       </span>
-                      <span className="text-xs text-ocean-text/55">{formatDateTime(cm.createdAt)}</span>
+                      <span className="text-xs text-ocean-text/55">
+                        {formatDateTime(cm.createdAt)}
+                      </span>
                     </div>
                     <p className="text-ocean-text/85 whitespace-pre-line">{cm.content}</p>
                   </div>
@@ -402,7 +454,8 @@ export function ComplaintDetailPage() {
             </form>
           </Card>
 
-          {(complaint.rating || (isResident && ['RESOLVED', 'CLOSED'].includes(complaint.status))) && (
+          {(complaint.rating ||
+            (isResident && ['RESOLVED', 'CLOSED'].includes(complaint.status))) && (
             <Card title="Đánh giá chất lượng xử lý">
               {complaint.rating ? (
                 <div className="space-y-2 text-sm">
@@ -410,13 +463,21 @@ export function ComplaintDetailPage() {
                     {Array.from({ length: complaint.rating.rating }).map((_, idx) => (
                       <Star key={idx} className="h-5 w-5 fill-semantic-warning" />
                     ))}
-                    <span className="ml-2 font-semibold text-ocean-text">{complaint.rating.rating}/5 sao</span>
+                    <span className="ml-2 font-semibold text-ocean-text">
+                      {complaint.rating.rating}/5 sao
+                    </span>
                   </div>
-                  {complaint.rating.feedback && <p className="text-ocean-text/85">{complaint.rating.feedback}</p>}
+                  {complaint.rating.feedback && (
+                    <p className="text-ocean-text/85">{complaint.rating.feedback}</p>
+                  )}
                 </div>
               ) : (
                 <form onSubmit={handleSubmitRating} className="space-y-3">
-                  <Select label="Mức độ hài lòng" value={ratingVal} onChange={(e) => setRatingVal(e.target.value)}>
+                  <Select
+                    label="Mức độ hài lòng"
+                    value={ratingVal}
+                    onChange={(e) => setRatingVal(e.target.value)}
+                  >
                     <option value="5">5 sao — Rất hài lòng</option>
                     <option value="4">4 sao — Hài lòng</option>
                     <option value="3">3 sao — Bình thường</option>
@@ -429,7 +490,9 @@ export function ComplaintDetailPage() {
                     onChange={(e) => setRatingFeedback(e.target.value)}
                     placeholder="Chia sẻ đánh giá của bạn về quá trình xử lý..."
                   />
-                  <Button type="submit" loading={submitting}>Gửi đánh giá</Button>
+                  <Button type="submit" loading={submitting}>
+                    Gửi đánh giá
+                  </Button>
                 </form>
               )}
             </Card>
@@ -457,7 +520,10 @@ export function ComplaintDetailPage() {
             {complaint.assignments?.length ? (
               <div className="space-y-3 text-sm">
                 {complaint.assignments.map((a) => (
-                  <div key={a.id} className="rounded-lg border border-ocean-border/10 bg-ocean-surface p-3">
+                  <div
+                    key={a.id}
+                    className="rounded-lg border border-ocean-border/10 bg-ocean-surface p-3"
+                  >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-ocean-text">{a.technicianName}</span>
                       {a.current && <Badge variant="primary">Hiện tại</Badge>}
@@ -486,13 +552,21 @@ export function ComplaintDetailPage() {
             placeholder="Nhập lý do từ chối phản ánh..."
           />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setRejectOpen(false)}>Hủy</Button>
-            <Button type="submit" variant="danger" loading={submitting}>Từ chối</Button>
+            <Button variant="secondary" onClick={() => setRejectOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" variant="danger" loading={submitting}>
+              Từ chối
+            </Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={assignOpen} onClose={() => setAssignOpen(false)} title="Phân công nhân viên kỹ thuật">
+      <Modal
+        open={assignOpen}
+        onClose={() => setAssignOpen(false)}
+        title="Phân công nhân viên kỹ thuật"
+      >
         <form onSubmit={handleAssign} className="space-y-4">
           <Select
             label="Kỹ thuật viên"
@@ -501,7 +575,9 @@ export function ComplaintDetailPage() {
             onChange={(e) => setAssignForm({ ...assignForm, technicianId: e.target.value })}
           >
             {technicians.map((t) => (
-              <option key={t.id} value={t.id}>{t.fullName} ({t.username})</option>
+              <option key={t.id} value={t.id}>
+                {t.fullName} ({t.username})
+              </option>
             ))}
           </Select>
           <Input
@@ -516,8 +592,12 @@ export function ComplaintDetailPage() {
             onChange={(e) => setAssignForm({ ...assignForm, note: e.target.value })}
           />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setAssignOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={submitting}>Phân công</Button>
+            <Button variant="secondary" onClick={() => setAssignOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Phân công
+            </Button>
           </div>
         </form>
       </Modal>
@@ -531,15 +611,27 @@ export function ComplaintDetailPage() {
             onChange={(e) => setReopenNote(e.target.value)}
           />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setReopenOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={submitting}>Gửi yêu cầu</Button>
+            <Button variant="secondary" onClick={() => setReopenOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Gửi yêu cầu
+            </Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={techStatusOpen} onClose={() => setTechStatusOpen(false)} title="Cập nhật tiến độ xử lý">
+      <Modal
+        open={techStatusOpen}
+        onClose={() => setTechStatusOpen(false)}
+        title="Cập nhật tiến độ xử lý"
+      >
         <form onSubmit={handleTechUpdateStatus} className="space-y-4">
-          <Input label="Trạng thái mới" disabled value={COMPLAINT_STATUS_META[techForm.status]?.label || techForm.status} />
+          <Input
+            label="Trạng thái mới"
+            disabled
+            value={COMPLAINT_STATUS_META[techForm.status]?.label || techForm.status}
+          />
           <Textarea
             label="Ghi chú quá trình xử lý"
             value={techForm.note}
@@ -560,8 +652,12 @@ export function ComplaintDetailPage() {
             onChange={(attachments) => setTechForm({ ...techForm, attachments })}
           />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setTechStatusOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={submitting}>Lưu cập nhật</Button>
+            <Button variant="secondary" onClick={() => setTechStatusOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Lưu cập nhật
+            </Button>
           </div>
         </form>
       </Modal>

@@ -1,19 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  AlertCircle,
-  ArrowLeft,
-  Bot,
-  Building2,
-  FileEdit,
-  RotateCcw,
-  Send,
-} from 'lucide-react';
-import {
-  aiComplaintsApi,
-  buildingApi,
-  complaintsApi,
-} from '../../services/endpoints';
+import { AlertCircle, ArrowLeft, Bot, Building2, FileEdit, RotateCcw, Send } from 'lucide-react';
+import { aiComplaintsApi, buildingApi, complaintsApi } from '../../services/endpoints';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError } from '../../utils/formatters';
@@ -67,7 +55,7 @@ export function AiComplaintAssistantPage() {
   const sendLockRef = useRef(false);
   const submitLockRef = useRef(false);
 
-  const loadInitialData = async () => {
+  const loadInitialData = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
@@ -95,7 +83,9 @@ export function AiComplaintAssistantPage() {
         setAttachments(Array.isArray(saved.attachments) ? saved.attachments : []);
         setSafetyWarning(saved.safetyWarning || null);
         setReadyForReview(Boolean(saved.readyForReview));
-        setEditedFields(saved.editedFields && typeof saved.editedFields === 'object' ? saved.editedFields : {});
+        setEditedFields(
+          saved.editedFields && typeof saved.editedFields === 'object' ? saved.editedFields : {},
+        );
         const restoredDraft = {
           ...createEmptyDraft(aptList.length === 1 ? aptList[0].id : ''),
           ...(saved.draft || {}),
@@ -113,11 +103,11 @@ export function AiComplaintAssistantPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     loadInitialData();
-  }, [userId]);
+  }, [loadInitialData]);
 
   useEffect(() => {
     if (!hydratedRef.current || !userId) return;
@@ -131,7 +121,17 @@ export function AiComplaintAssistantPage() {
       safetyWarning,
       readyForReview,
     });
-  }, [userId, conversationId, clientRequestId, messages, draft, editedFields, attachments, safetyWarning, readyForReview]);
+  }, [
+    userId,
+    conversationId,
+    clientRequestId,
+    messages,
+    draft,
+    editedFields,
+    attachments,
+    safetyWarning,
+    readyForReview,
+  ]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -147,11 +147,11 @@ export function AiComplaintAssistantPage() {
   const hasVerifiedApartments = apartments.length > 0;
   const hasSessionContent = Boolean(
     messages.length > 0 ||
-      attachments.length > 0 ||
-      draft.title?.trim() ||
-      draft.description?.trim() ||
-      draft.locationDetail?.trim() ||
-      inputText.trim()
+    attachments.length > 0 ||
+    draft.title?.trim() ||
+    draft.description?.trim() ||
+    draft.locationDetail?.trim() ||
+    inputText.trim(),
   );
 
   const handleFieldChange = (field, value) => {
@@ -194,11 +194,7 @@ export function AiComplaintAssistantPage() {
   };
 
   const handleFallbackToForm = (extraText = '') => {
-    const fallbackDescription = extractFallbackDescription(
-      draft,
-      messages,
-      extraText || inputText
-    );
+    const fallbackDescription = extractFallbackDescription(draft, messages, extraText || inputText);
     navigate('/resident/complaints/create', {
       state: {
         prefill: {
@@ -219,7 +215,9 @@ export function AiComplaintAssistantPage() {
     const text = candidate.trim();
     if (!text || sendLockRef.current || sending || !isAiAvailable || !hasVerifiedApartments) return;
     if (candidate.length > maxLength || text.length > maxLength) {
-      setAiError(`Tin nhắn vượt quá giới hạn tối đa ${maxLength} ký tự. Vui lòng rút gọn nội dung.`);
+      setAiError(
+        `Tin nhắn vượt quá giới hạn tối đa ${maxLength} ký tự. Vui lòng rút gọn nội dung.`,
+      );
       return;
     }
 
@@ -338,7 +336,8 @@ export function AiComplaintAssistantPage() {
               <span>HomeHub AI – Hỗ trợ gửi phản ánh</span>
             </h1>
             <p className="text-sm text-ocean-text/65 mt-0.5 break-words">
-              Mô tả sự cố bằng tiếng Việt tự nhiên, xem trước bản nháp và xác nhận gửi tới Ban quản lý
+              Mô tả sự cố bằng tiếng Việt tự nhiên, xem trước bản nháp và xác nhận gửi tới Ban quản
+              lý
             </p>
           </div>
         </div>
@@ -371,7 +370,8 @@ export function AiComplaintAssistantPage() {
               <div className="min-w-0">
                 <div className="font-semibold">Tài khoản chưa có căn hộ được xác minh</div>
                 <p className="text-ocean-text/70 mt-0.5">
-                  Bạn cần hoàn tất khai báo và được Ban quản lý xác minh căn hộ trước khi gửi phản ánh.
+                  Bạn cần hoàn tất khai báo và được Ban quản lý xác minh căn hộ trước khi gửi phản
+                  ánh.
                 </p>
               </div>
             </div>
@@ -390,7 +390,8 @@ export function AiComplaintAssistantPage() {
               <div className="min-w-0">
                 <div className="font-semibold">Trợ lý AI hiện chưa sẵn sàng</div>
                 <p className="text-ocean-text/70 mt-0.5">
-                  Hệ thống AI chưa được kích hoạt hoặc đang tạm ngưng. Bạn vẫn có thể gửi phản ánh ngay bằng biểu mẫu truyền thống.
+                  Hệ thống AI chưa được kích hoạt hoặc đang tạm ngưng. Bạn vẫn có thể gửi phản ánh
+                  ngay bằng biểu mẫu truyền thống.
                 </p>
               </div>
             </div>
@@ -509,7 +510,8 @@ export function AiComplaintAssistantPage() {
 
                 {isOverLimit && (
                   <p role="alert" className="text-xs font-medium text-semantic-danger">
-                    Nội dung đang vượt quá giới hạn tối đa {maxLength} ký tự ({inputText.length}/{maxLength}). Vui lòng rút gọn trước khi gửi.
+                    Nội dung đang vượt quá giới hạn tối đa {maxLength} ký tự ({inputText.length}/
+                    {maxLength}). Vui lòng rút gọn trước khi gửi.
                   </p>
                 )}
 

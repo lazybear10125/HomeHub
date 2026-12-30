@@ -1,11 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Droplets, Eye, Image as ImageIcon, Zap } from 'lucide-react';
 import { utilityApi } from '../../services/endpoints';
-import { extractApiError, formatCurrency, formatDateTime, resolveMediaUrl } from '../../utils/formatters';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingState, Select } from '../../components/ui';
+import {
+  extractApiError,
+  formatCurrency,
+  formatDateTime,
+  resolveMediaUrl,
+} from '../../utils/formatters';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Select,
+} from '../../components/ui';
 import { Pagination } from '../../components/data-table';
 import { Modal } from '../../components/modal';
-import { parseBreakdownJson, READING_STATUS_META, paginateRows } from '../../components/utility/utility-constants';
+import {
+  parseBreakdownJson,
+  READING_STATUS_META,
+  paginateRows,
+} from '../../components/utility/utility-constants';
 
 export function ResidentUtilityPage() {
   const [rows, setRows] = useState([]);
@@ -55,7 +72,8 @@ export function ResidentUtilityPage() {
               Cảnh báo tiêu thụ điện / nước bất thường ({anomalyRows.length} kỳ ghi)
             </div>
             <div className="text-xs mt-0.5 text-red-800">
-              {anomalyRows[0].anomalyReason || 'Hệ thống phát hiện sản lượng tăng đột biến. Vui lòng kiểm tra đồng hồ hoặc liên hệ Ban quản lý.'}
+              {anomalyRows[0].anomalyReason ||
+                'Hệ thống phát hiện sản lượng tăng đột biến. Vui lòng kiểm tra đồng hồ hoặc liên hệ Ban quản lý.'}
             </div>
           </div>
         </div>
@@ -64,7 +82,8 @@ export function ResidentUtilityPage() {
         <div>
           <h1 className="text-2xl font-semibold text-ocean-text">Chỉ số Điện / Nước căn hộ</h1>
           <p className="text-sm text-ocean-text/65 mt-1">
-            Theo dõi lịch sử tiêu thụ, ảnh đồng hồ đối chứng và chi tiết cách tính phí theo từng kỳ (chỉ xem)
+            Theo dõi lịch sử tiêu thụ, ảnh đồng hồ đối chứng và chi tiết cách tính phí theo từng kỳ
+            (chỉ xem)
           </p>
         </div>
         <div className="w-52">
@@ -104,13 +123,21 @@ export function ResidentUtilityPage() {
               <tbody className="divide-y divide-ocean-border/10">
                 {paginatedRows.items.map((row) => {
                   const unit = row.utilityType === 'ELECTRICITY' ? 'kWh' : 'm³';
-                  const statusMeta = READING_STATUS_META[row.status] || { label: row.status, variant: 'neutral' };
+                  const statusMeta = READING_STATUS_META[row.status] || {
+                    label: row.status,
+                    variant: 'neutral',
+                  };
                   return (
-                    <tr key={`${row.readingId || row.apartmentId}-${row.utilityType}-${row.billingYear}-${row.billingMonth}`} className="hover:bg-ocean-surface/50">
+                    <tr
+                      key={`${row.readingId || row.apartmentId}-${row.utilityType}-${row.billingYear}-${row.billingMonth}`}
+                      className="hover:bg-ocean-surface/50"
+                    >
                       <td className="py-2.5 px-3 font-medium">
                         {String(row.billingMonth).padStart(2, '0')}/{row.billingYear}
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-ocean-text">{row.apartmentCode}</td>
+                      <td className="py-2.5 px-3 font-semibold text-ocean-text">
+                        {row.apartmentCode}
+                      </td>
                       <td className="py-2.5 px-3">
                         <span className="inline-flex items-center gap-1.5">
                           {row.utilityType === 'ELECTRICITY' ? (
@@ -126,11 +153,17 @@ export function ResidentUtilityPage() {
                       </td>
                       <td className="py-2.5 px-3">
                         {row.consumption != null ? (
-                          <Badge variant="info">{row.consumption} {unit}</Badge>
-                        ) : '—'}
+                          <Badge variant="info">
+                            {row.consumption} {unit}
+                          </Badge>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-ocean-primary-strong">
-                        {row.calculatedTotalAmount != null ? formatCurrency(row.calculatedTotalAmount) : '—'}
+                        {row.calculatedTotalAmount != null
+                          ? formatCurrency(row.calculatedTotalAmount)
+                          : '—'}
                       </td>
                       <td className="py-2.5 px-3 space-y-1">
                         <div className="flex flex-wrap items-center gap-1">
@@ -142,7 +175,10 @@ export function ResidentUtilityPage() {
                           )}
                         </div>
                         {row.anomalyReason && (
-                          <div className="text-[11px] text-red-700 max-w-[180px] truncate" title={row.anomalyReason}>
+                          <div
+                            className="text-[11px] text-red-700 max-w-[180px] truncate"
+                            title={row.anomalyReason}
+                          >
                             {row.anomalyReason}
                           </div>
                         )}
@@ -192,7 +228,8 @@ export function ResidentUtilityPage() {
               <div>
                 <div className="text-xs text-ocean-text/65">Tổng tiêu thụ</div>
                 <div className="font-semibold text-ocean-primary-strong">
-                  {selectedRow.consumption ?? 0} {selectedRow.utilityType === 'ELECTRICITY' ? 'kWh' : 'm³'}
+                  {selectedRow.consumption ?? 0}{' '}
+                  {selectedRow.utilityType === 'ELECTRICITY' ? 'kWh' : 'm³'}
                 </div>
               </div>
               <div>
@@ -238,7 +275,9 @@ export function ResidentUtilityPage() {
                 )}
                 <div className="border-t border-ocean-border/15 pt-2 flex flex-wrap justify-between text-xs text-ocean-text/75">
                   <span>Tạm tính: {formatCurrency(breakdown.subtotal)}</span>
-                  <span>VAT ({breakdown.vatPercent}%): {formatCurrency(breakdown.vatAmount)}</span>
+                  <span>
+                    VAT ({breakdown.vatPercent}%): {formatCurrency(breakdown.vatAmount)}
+                  </span>
                   <span>Phụ phí: {formatCurrency(breakdown.surchargeAmount)}</span>
                 </div>
               </div>

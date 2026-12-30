@@ -131,9 +131,13 @@ export function InspectionsPage({ technicianMode = false }) {
         assetId: form.assetId ? Number(form.assetId) : undefined,
         floorId: form.floorId ? Number(form.floorId) : undefined,
         locationDetail: form.locationDetail.trim() || undefined,
-        assignedTechnicianId: form.assignedTechnicianId ? Number(form.assignedTechnicianId) : undefined,
+        assignedTechnicianId: form.assignedTechnicianId
+          ? Number(form.assignedTechnicianId)
+          : undefined,
         executionSummary: form.executionSummary.trim(),
-        evidenceImages: (form.evidenceImages || []).map((f) => (typeof f === 'string' ? f : f.url)).filter(Boolean),
+        evidenceImages: (form.evidenceImages || [])
+          .map((f) => (typeof f === 'string' ? f : f.url))
+          .filter(Boolean),
         autoGenerateChecklist: form.autoGenerateChecklist,
       });
       toast.success('Đã tạo yêu cầu kiểm tra & nghiệm thu');
@@ -155,7 +159,8 @@ export function InspectionsPage({ technicianMode = false }) {
             Kiểm tra & Nghiệm thu công việc (AI)
           </h1>
           <p className="text-sm text-ocean-text/65 mt-1">
-            AI tự động đề xuất checklist kiểm tra, phân tích kết quả thực hiện và lập dự thảo biên bản nghiệm thu
+            AI tự động đề xuất checklist kiểm tra, phân tích kết quả thực hiện và lập dự thảo biên
+            bản nghiệm thu
           </p>
         </div>
         {canCreate && (
@@ -192,11 +197,15 @@ export function InspectionsPage({ technicianMode = false }) {
           </Card>
           <Card className="p-4">
             <div className="text-xs text-ocean-text/60">Chờ phê duyệt</div>
-            <div className="text-2xl font-semibold text-amber-600 mt-1">{stats.pendingApprovalCount}</div>
+            <div className="text-2xl font-semibold text-amber-600 mt-1">
+              {stats.pendingApprovalCount}
+            </div>
           </Card>
           <Card className="p-4">
             <div className="text-xs text-ocean-text/60">Đã nghiệm thu</div>
-            <div className="text-2xl font-semibold text-emerald-600 mt-1">{stats.approvedCount}</div>
+            <div className="text-2xl font-semibold text-emerald-600 mt-1">
+              {stats.approvedCount}
+            </div>
           </Card>
           <Card className="p-4">
             <div className="text-xs text-ocean-text/60">Cần khắc phục</div>
@@ -211,7 +220,11 @@ export function InspectionsPage({ technicianMode = false }) {
           onSearchChange={setKeyword}
           searchPlaceholder="Tìm mã yêu cầu, tên công việc, vị trí..."
         >
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-44">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-44"
+          >
             <option value="">Mọi trạng thái</option>
             {Object.entries(INSPECTION_STATUS_META).map(([k, v]) => (
               <option key={k} value={k}>
@@ -219,7 +232,11 @@ export function InspectionsPage({ technicianMode = false }) {
               </option>
             ))}
           </Select>
-          <Select value={workTypeFilter} onChange={(e) => setWorkTypeFilter(e.target.value)} className="w-48">
+          <Select
+            value={workTypeFilter}
+            onChange={(e) => setWorkTypeFilter(e.target.value)}
+            className="w-48"
+          >
             <option value="">Mọi loại công việc</option>
             {Object.entries(INSPECTION_WORK_TYPE_LABELS).map(([k, label]) => (
               <option key={k} value={k}>
@@ -255,7 +272,11 @@ export function InspectionsPage({ technicianMode = false }) {
               title: 'Thiết bị / Vị trí',
               render: (r) => (
                 <div className="text-xs">
-                  {r.assetCode && <div className="font-medium text-ocean-text">{r.assetCode} - {r.assetName}</div>}
+                  {r.assetCode && (
+                    <div className="font-medium text-ocean-text">
+                      {r.assetCode} - {r.assetName}
+                    </div>
+                  )}
                   {r.floorNumber && <div className="text-ocean-text/70">Tầng {r.floorNumber}</div>}
                   {r.locationDetail && <div className="text-ocean-text/60">{r.locationDetail}</div>}
                 </div>
@@ -275,7 +296,9 @@ export function InspectionsPage({ technicianMode = false }) {
                 <span>
                   {r.completedChecklistItems}/{r.totalChecklistItems} tiêu chí
                   {r.failedChecklistItems > 0 && (
-                    <span className="text-red-600 font-semibold ml-1">({r.failedChecklistItems} lỗi)</span>
+                    <span className="text-red-600 font-semibold ml-1">
+                      ({r.failedChecklistItems} lỗi)
+                    </span>
                   )}
                 </span>
               ),
@@ -284,7 +307,10 @@ export function InspectionsPage({ technicianMode = false }) {
               key: 'status',
               title: 'Trạng thái',
               render: (r) => {
-                const meta = INSPECTION_STATUS_META[r.status] || { label: r.status, variant: 'neutral' };
+                const meta = INSPECTION_STATUS_META[r.status] || {
+                  label: r.status,
+                  variant: 'neutral',
+                };
                 return <Badge variant={meta.variant}>{meta.label}</Badge>;
               },
             },
@@ -298,7 +324,11 @@ export function InspectionsPage({ technicianMode = false }) {
               key: 'actions',
               title: 'Thao tác',
               render: (r) => (
-                <Button size="sm" variant="secondary" onClick={() => navigate(`${basePath}/${r.id}`)}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => navigate(`${basePath}/${r.id}`)}
+                >
                   <Eye className="h-3.5 w-3.5" /> Chi tiết
                 </Button>
               ),
@@ -306,10 +336,20 @@ export function InspectionsPage({ technicianMode = false }) {
           ]}
         />
 
-        <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={(p) => load(p)} />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          onPageChange={(p) => load(p)}
+        />
       </Card>
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Tạo yêu cầu kiểm tra & nghiệm thu" maxWidth="max-w-2xl">
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Tạo yêu cầu kiểm tra & nghiệm thu"
+        maxWidth="max-w-2xl"
+      >
         <form onSubmit={handleCreate} className="space-y-4">
           <Input
             label="Tên công việc cần nghiệm thu"

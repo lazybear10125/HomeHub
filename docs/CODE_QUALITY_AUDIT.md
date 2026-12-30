@@ -292,3 +292,10 @@
 1. Một số file lớn như `floating-chat-widget.jsx` (~2,310 dòng), `ResidencyVerificationService.java` (1,703 dòng), `FinanceService.java` (1,156 dòng), `BuildingService.java` (1,020 dòng) vẫn còn dài và nên tách dần theo sub-domain ở các sprint sau.
 2. Còn 41 ESLint warnings (`react-hooks/exhaustive-deps` ở các `useEffect` gọi `load()`) và chưa thêm Spotless/Checkstyle vào `pom.xml`.
 3. `maintenance-page.jsx` vẫn dùng form state thủ công thay vì `react-hook-form` + `zod` (đã có validation tiếng Việt và hoạt động ổn định).
+
+---
+
+## Production Readiness Verification (2026-12-28)
+- Đã hoàn tất kiểm toán cuối cùng trước phát hành tại [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md).
+- Không còn lỗi `CRITICAL` hoặc `HIGH` chưa xử lý trong source code.
+- Các hạng mục phụ thuộc hạ tầng ngoài (`PostgreSQL` live, `keystore.properties` Release APK, `google-services.json` FCM, `test:e2e`) được ghi nhận `NOT VERIFIED` và liệt kê rõ điều kiện trước Go-Live.

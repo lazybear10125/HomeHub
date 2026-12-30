@@ -41,7 +41,10 @@ export function ComplaintAiAssistantPanel({ complaint, onUseReply }) {
   };
 
   const priorityMeta = analysis?.suggestedPriority
-    ? (PRIORITY_META[analysis.suggestedPriority] || { label: analysis.suggestedPriority, variant: 'neutral' })
+    ? PRIORITY_META[analysis.suggestedPriority] || {
+        label: analysis.suggestedPriority,
+        variant: 'neutral',
+      }
     : null;
 
   return (
@@ -49,7 +52,12 @@ export function ComplaintAiAssistantPanel({ complaint, onUseReply }) {
       title="Phân tích & Đề xuất bởi Google Gemini AI"
       subtitle="Hỗ trợ Ban quản lý & Kỹ thuật phân loại, đề xuất hướng xử lý và soạn phản hồi — không tự động đổi trạng thái"
       action={
-        <Button size="sm" variant={analysis ? 'secondary' : 'primary'} onClick={handleAnalyze} loading={loading}>
+        <Button
+          size="sm"
+          variant={analysis ? 'secondary' : 'primary'}
+          onClick={handleAnalyze}
+          loading={loading}
+        >
           {analysis ? <RefreshCw className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
           {analysis ? 'Phân tích lại' : 'Phân tích bằng Gemini AI'}
         </Button>
@@ -69,12 +77,15 @@ export function ComplaintAiAssistantPanel({ complaint, onUseReply }) {
 
       {!analysis && !error && !loading && (
         <p className="text-sm text-ocean-text/65">
-          Nhấn <strong>Phân tích bằng Gemini AI</strong> để AI tóm tắt nội dung sự cố, đề xuất phân loại/ưu tiên, hướng xử lý nội bộ và mẫu phản hồi lịch sự gửi cư dân.
+          Nhấn <strong>Phân tích bằng Gemini AI</strong> để AI tóm tắt nội dung sự cố, đề xuất phân
+          loại/ưu tiên, hướng xử lý nội bộ và mẫu phản hồi lịch sự gửi cư dân.
         </p>
       )}
 
       {loading && !analysis && (
-        <p className="text-sm text-ocean-text/70">Đang gửi nội dung phản ánh tới Google Gemini để phân tích...</p>
+        <p className="text-sm text-ocean-text/70">
+          Đang gửi nội dung phản ánh tới Google Gemini để phân tích...
+        </p>
       )}
 
       {analysis && (
@@ -96,7 +107,9 @@ export function ComplaintAiAssistantPanel({ complaint, onUseReply }) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="rounded-lg border border-ocean-border/15 bg-ocean-surface/60 p-3">
-              <div className="text-xs font-semibold uppercase text-ocean-text/65 mb-1">Tóm tắt nội dung</div>
+              <div className="text-xs font-semibold uppercase text-ocean-text/65 mb-1">
+                Tóm tắt nội dung
+              </div>
               <p className="text-ocean-text whitespace-pre-line">{analysis.summary}</p>
               {analysis.priorityReason && (
                 <p className="text-xs text-ocean-text/70 mt-2">
@@ -106,7 +119,9 @@ export function ComplaintAiAssistantPanel({ complaint, onUseReply }) {
             </div>
 
             <div className="rounded-lg border border-ocean-border/15 bg-ocean-surface/60 p-3">
-              <div className="text-xs font-semibold uppercase text-ocean-text/65 mb-1">Đề xuất hướng xử lý cho BQL / KT</div>
+              <div className="text-xs font-semibold uppercase text-ocean-text/65 mb-1">
+                Đề xuất hướng xử lý cho BQL / KT
+              </div>
               <p className="text-ocean-text whitespace-pre-line">{analysis.suggestedResolution}</p>
             </div>
           </div>
@@ -118,7 +133,11 @@ export function ComplaintAiAssistantPanel({ complaint, onUseReply }) {
               </span>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" onClick={handleCopyReply}>
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                   {copied ? 'Đã sao chép' : 'Sao chép'}
                 </Button>
                 {onUseReply && (
@@ -126,7 +145,9 @@ export function ComplaintAiAssistantPanel({ complaint, onUseReply }) {
                     size="sm"
                     onClick={() => {
                       onUseReply(analysis.suggestedResidentReply);
-                      toast.info('Đã đưa mẫu phản hồi vào ô bình luận. Vui lòng kiểm tra trước khi gửi.');
+                      toast.info(
+                        'Đã đưa mẫu phản hồi vào ô bình luận. Vui lòng kiểm tra trước khi gửi.',
+                      );
                     }}
                   >
                     Sử dụng nội dung đề xuất
@@ -134,7 +155,9 @@ export function ComplaintAiAssistantPanel({ complaint, onUseReply }) {
                 )}
               </div>
             </div>
-            <p className="text-ocean-text/90 whitespace-pre-line">{analysis.suggestedResidentReply}</p>
+            <p className="text-ocean-text/90 whitespace-pre-line">
+              {analysis.suggestedResidentReply}
+            </p>
           </div>
         </div>
       )}

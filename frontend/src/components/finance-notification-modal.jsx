@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BellPlus,
   CheckCircle2,
@@ -11,7 +11,13 @@ import {
 } from 'lucide-react';
 import { financeApi } from '../services/endpoints';
 import { useToast } from '../contexts/toast-context';
-import { extractApiError, formatCurrency, formatDate, formatDateTime, INVOICE_STATUS_META } from '../utils/formatters';
+import {
+  extractApiError,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  INVOICE_STATUS_META,
+} from '../utils/formatters';
 import { Badge, Button, Input, Select, Textarea } from './ui';
 import { Modal } from './modal';
 
@@ -75,7 +81,7 @@ export function FinanceNotificationModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const loadHistory = async () => {
+  const loadHistory = useCallback(async () => {
     setLoadingHistory(true);
     try {
       const [statsRes, listRes] = await Promise.all([
@@ -89,13 +95,13 @@ export function FinanceNotificationModal({
     } finally {
       setLoadingHistory(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
     if (open && activeTab === 'history') {
       loadHistory();
     }
-  }, [open, activeTab]);
+  }, [open, activeTab, loadHistory]);
 
   const buildPayload = (extra = {}) => ({
     draftId: draftId || undefined,
@@ -181,7 +187,9 @@ export function FinanceNotificationModal({
     if (!validateContent()) return;
     setSavingDraft(true);
     try {
-      const res = await financeApi.saveFinanceNotificationDraft(buildPayload({ markReviewed: false }));
+      const res = await financeApi.saveFinanceNotificationDraft(
+        buildPayload({ markReviewed: false }),
+      );
       setDraftId(res.id);
       toast.success('Đã lưu bản nháp thông báo tài chính');
     } catch (err) {
@@ -334,7 +342,10 @@ export function FinanceNotificationModal({
                 </span>
                 <span>·</span>
                 <span>
-                  Còn nợ: <strong className="text-red-600">{formatCurrency(analysisSummary.remainingAmount)}</strong>
+                  Còn nợ:{' '}
+                  <strong className="text-red-600">
+                    {formatCurrency(analysisSummary.remainingAmount)}
+                  </strong>
                 </span>
                 {recommendation && (
                   <span className="w-full text-ocean-text/70 mt-1">
@@ -380,13 +391,16 @@ export function FinanceNotificationModal({
                     <Eye className="h-4 w-4 text-ocean-primary" /> Bản xem trước thông báo
                   </div>
                   <div className="text-xs text-ocean-text/70">
-                    Dự kiến gửi <strong>{previewData.estimatedRecipientCount}</strong> cư dân ({previewData.apartmentCount} căn hộ · {previewData.invoiceCount} hóa đơn)
+                    Dự kiến gửi <strong>{previewData.estimatedRecipientCount}</strong> cư dân (
+                    {previewData.apartmentCount} căn hộ · {previewData.invoiceCount} hóa đơn)
                   </div>
                 </div>
                 <div className="rounded-md bg-ocean-surface-muted/40 p-3 text-sm space-y-1.5">
                   <div className="font-semibold text-ocean-text">{previewData.title}</div>
                   <div className="text-ocean-text/85">{previewData.summary}</div>
-                  <div className="whitespace-pre-line text-xs text-ocean-text/75">{previewData.description}</div>
+                  <div className="whitespace-pre-line text-xs text-ocean-text/75">
+                    {previewData.description}
+                  </div>
                   {previewData.paymentReminder && (
                     <div className="text-xs font-medium text-amber-700 pt-1">
                       Lưu ý: {previewData.paymentReminder}
@@ -406,12 +420,17 @@ export function FinanceNotificationModal({
                     </thead>
                     <tbody>
                       {(previewData.invoices || []).slice(0, 10).map((inv) => {
-                        const meta = INVOICE_STATUS_META[inv.status] || { label: inv.status, variant: 'neutral' };
+                        const meta = INVOICE_STATUS_META[inv.status] || {
+                          label: inv.status,
+                          variant: 'neutral',
+                        };
                         return (
                           <tr key={inv.id} className="border-t border-ocean-border/10">
                             <td className="px-2 py-1.5 font-medium">{inv.apartmentCode}</td>
                             <td className="px-2 py-1.5">{inv.invoiceCode}</td>
-                            <td className="px-2 py-1.5 text-right">{formatCurrency(inv.remainingAmount)}</td>
+                            <td className="px-2 py-1.5 text-right">
+                              {formatCurrency(inv.remainingAmount)}
+                            </td>
                             <td className="px-2 py-1.5">{formatDate(inv.dueDate)}</td>
                             <td className="px-2 py-1.5">
                               <Badge variant={meta.variant}>{meta.label}</Badge>
@@ -431,24 +450,43 @@ export function FinanceNotificationModal({
                   Xác nhận gửi thông báo tài chính này tới cư dân thuộc phạm vi đã chọn?
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="secondary" onClick={() => setConfirmSendOpen(false)} disabled={sending}>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setConfirmSendOpen(false)}
+                    disabled={sending}
+                  >
                     Hủy
                   </Button>
                   <Button onClick={handleConfirmSend} disabled={sending}>
-                    <CheckCircle2 className="h-4 w-4" /> {sending ? 'Đang gửi...' : 'Xác nhận gửi ngay'}
+                    <CheckCircle2 className="h-4 w-4" />{' '}
+                    {sending ? 'Đang gửi...' : 'Xác nhận gửi ngay'}
                   </Button>
                 </div>
               </div>
             )}
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-ocean-border/15">
-              <Button type="button" variant="secondary" onClick={handlePreview} disabled={previewing}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handlePreview}
+                disabled={previewing}
+              >
                 <Eye className="h-4 w-4" /> {previewing ? 'Đang tải...' : 'Xem trước'}
               </Button>
-              <Button type="button" variant="secondary" onClick={handleSaveDraft} disabled={savingDraft}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleSaveDraft}
+                disabled={savingDraft}
+              >
                 <Save className="h-4 w-4" /> {savingDraft ? 'Đang lưu...' : 'Lưu nháp'}
               </Button>
-              <Button type="button" onClick={() => validateContent() && setConfirmSendOpen(true)} disabled={sending}>
+              <Button
+                type="button"
+                onClick={() => validateContent() && setConfirmSendOpen(true)}
+                disabled={sending}
+              >
                 <Send className="h-4 w-4" /> Gửi thông báo
               </Button>
             </div>
@@ -459,21 +497,28 @@ export function FinanceNotificationModal({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="rounded-lg border border-ocean-border/15 p-3">
                   <div className="text-xs text-ocean-text/60">Đợt thông báo đã gửi</div>
-                  <div className="text-xl font-semibold text-ocean-text mt-1">{stats.totalSentBatches}</div>
+                  <div className="text-xl font-semibold text-ocean-text mt-1">
+                    {stats.totalSentBatches}
+                  </div>
                 </div>
                 <div className="rounded-lg border border-ocean-border/15 p-3">
                   <div className="text-xs text-ocean-text/60">Cư dân đã nhận</div>
-                  <div className="text-xl font-semibold text-ocean-primary mt-1">{stats.totalResidentsReceived}</div>
+                  <div className="text-xl font-semibold text-ocean-primary mt-1">
+                    {stats.totalResidentsReceived}
+                  </div>
                 </div>
                 <div className="rounded-lg border border-ocean-border/15 p-3">
                   <div className="text-xs text-ocean-text/60">Đã đọc / Chưa đọc</div>
                   <div className="text-xl font-semibold text-emerald-600 mt-1">
-                    {stats.readCount} <span className="text-sm text-ocean-text/50">/ {stats.unreadCount}</span>
+                    {stats.readCount}{' '}
+                    <span className="text-sm text-ocean-text/50">/ {stats.unreadCount}</span>
                   </div>
                 </div>
                 <div className="rounded-lg border border-ocean-border/15 p-3">
                   <div className="text-xs text-ocean-text/60">Gửi thất bại</div>
-                  <div className="text-xl font-semibold text-red-600 mt-1">{stats.failedDeliveries}</div>
+                  <div className="text-xl font-semibold text-red-600 mt-1">
+                    {stats.failedDeliveries}
+                  </div>
                 </div>
               </div>
             )}
@@ -481,11 +526,16 @@ export function FinanceNotificationModal({
             {loadingHistory ? (
               <div className="text-sm text-ocean-text/60 py-6 text-center">Đang tải lịch sử...</div>
             ) : batches.length === 0 ? (
-              <div className="text-sm text-ocean-text/60 py-6 text-center">Chưa có thông báo tài chính nào.</div>
+              <div className="text-sm text-ocean-text/60 py-6 text-center">
+                Chưa có thông báo tài chính nào.
+              </div>
             ) : (
               <div className="space-y-2 max-h-96 overflow-y-auto">
                 {batches.map((b) => {
-                  const meta = BATCH_STATUS_META[b.status] || { label: b.status, variant: 'neutral' };
+                  const meta = BATCH_STATUS_META[b.status] || {
+                    label: b.status,
+                    variant: 'neutral',
+                  };
                   return (
                     <div
                       key={b.id}
@@ -493,14 +543,16 @@ export function FinanceNotificationModal({
                     >
                       <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-sm text-ocean-text truncate">{b.title}</span>
+                          <span className="font-semibold text-sm text-ocean-text truncate">
+                            {b.title}
+                          </span>
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                           {b.aiGenerated && <Badge variant="primary">AI</Badge>}
                         </div>
                         <div className="text-xs text-ocean-text/70 line-clamp-2">{b.summary}</div>
                         <div className="text-xs text-ocean-text/55">
-                          Kỳ {b.billingMonth}/{b.billingYear} · Gửi {b.sentCount}/{b.totalRecipients} cư dân ·{' '}
-                          {formatDateTime(b.sentAt || b.createdAt)}
+                          Kỳ {b.billingMonth}/{b.billingYear} · Gửi {b.sentCount}/
+                          {b.totalRecipients} cư dân · {formatDateTime(b.sentAt || b.createdAt)}
                         </div>
                       </div>
                       {b.status !== 'SENT' && (

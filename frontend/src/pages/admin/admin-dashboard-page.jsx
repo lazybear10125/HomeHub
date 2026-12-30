@@ -50,20 +50,29 @@ export function AdminDashboardPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-ocean-text">Dashboard Ban Quản Lý</h1>
-        <p className="text-sm text-ocean-text/65 mt-1">Tổng quan vận hành tòa nhà, phản ánh cư dân và tài chính</p>
+        <p className="text-sm text-ocean-text/65 mt-1">
+          Tổng quan vận hành tòa nhà, phản ánh cư dân và tài chính
+        </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card className="p-4 border-l-4 border-l-emerald-500">
-          <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Khu căn hộ cư dân (Từ tầng 5 trở lên)</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+            Khu căn hộ cư dân (Từ tầng 5 trở lên)
+          </div>
           <div className="text-sm text-ocean-text mt-1">
-            <strong>{data.residentialFloorsCount ?? 0}</strong> tầng cư dân · <strong>{data.totalApartments}</strong> căn hộ · <strong>{data.totalResidents}</strong> cư dân
+            <strong>{data.residentialFloorsCount ?? 0}</strong> tầng cư dân ·{' '}
+            <strong>{data.totalApartments}</strong> căn hộ · <strong>{data.totalResidents}</strong>{' '}
+            cư dân
           </div>
         </Card>
         <Card className="p-4 border-l-4 border-l-amber-500">
-          <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">Khu thương mại & giải trí (Tầng 1–4)</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">
+            Khu thương mại & giải trí (Tầng 1–4)
+          </div>
           <div className="text-sm text-ocean-text mt-1">
-            <strong>{data.commercialFloorsCount ?? 0}</strong> tầng thương mại · Mô phỏng Smart HVAC AI: <strong>{data.hvacZoneLabel || 'Tầng 3 – Khu thương mại và giải trí'}</strong>
+            <strong>{data.commercialFloorsCount ?? 0}</strong> tầng thương mại · Mô phỏng Smart HVAC
+            AI: <strong>{data.hvacZoneLabel || 'Tầng 3 – Khu thương mại và giải trí'}</strong>
           </div>
         </Card>
       </div>
@@ -94,23 +103,43 @@ export function AdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card title="Doanh thu & Công nợ theo tháng" subtitle="So sánh tổng tiền hóa đơn và thực thu">
+        <Card
+          title="Doanh thu & Công nợ theo tháng"
+          subtitle="So sánh tổng tiền hóa đơn và thực thu"
+        >
           {data.monthlyRevenue?.length ? (
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.monthlyRevenue} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
+                <BarChart
+                  data={data.monthlyRevenue}
+                  margin={{ top: 8, right: 12, left: 4, bottom: 0 }}
+                >
                   <CartesianGrid strokeDasharray="3 3" stroke="#d4f3f8" />
                   <XAxis dataKey="period" tick={{ fontSize: 12 }} />
                   <YAxis width={64} tick={{ fontSize: 12 }} tickFormatter={formatCompactVnd} />
                   <Tooltip formatter={(v) => formatCurrency(v)} />
                   <Legend />
-                  <Bar dataKey="billedAmount" name="Tổng hóa đơn" fill="#0891b2" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                  <Bar dataKey="collectedAmount" name="Đã thu" fill="#007d9c" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                  <Bar
+                    dataKey="billedAmount"
+                    name="Tổng hóa đơn"
+                    fill="#0891b2"
+                    radius={[4, 4, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                  <Bar
+                    dataKey="collectedAmount"
+                    name="Đã thu"
+                    fill="#007d9c"
+                    radius={[4, 4, 0, 0]}
+                    isAnimationActive={false}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           ) : (
-            <p className="text-sm text-ocean-text/65 py-8 text-center">Chưa có dữ liệu hóa đơn theo tháng</p>
+            <p className="text-sm text-ocean-text/65 py-8 text-center">
+              Chưa có dữ liệu hóa đơn theo tháng
+            </p>
           )}
         </Card>
 
@@ -147,7 +176,10 @@ export function AdminDashboardPage() {
         </Card>
       </div>
 
-      <Card title="Hiệu suất nhân viên kỹ thuật" subtitle="Số lượng công việc đang phụ trách và đã hoàn thành">
+      <Card
+        title="Hiệu suất nhân viên kỹ thuật"
+        subtitle="Số lượng công việc đang phụ trách và đã hoàn thành"
+      >
         <DataTable
           rowKey="technicianId"
           data={data.technicianPerformance || []}

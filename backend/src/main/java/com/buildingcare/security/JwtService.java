@@ -35,10 +35,18 @@ public class JwtService {
     @Value("${app.jwt.refresh-expiration-ms:604800000}")
     private long refreshExpirationMs;
 
-    @Autowired(required = false)
-    private Environment environment;
+    private final Environment environment;
 
     private SecretKey signingKey;
+
+    public JwtService() {
+        this(null);
+    }
+
+    @Autowired
+    public JwtService(@org.springframework.lang.Nullable Environment environment) {
+        this.environment = environment;
+    }
 
     @PostConstruct
     public void init() {

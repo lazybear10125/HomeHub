@@ -103,7 +103,9 @@ export function FeesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-ocean-text">Danh mục phí & Đơn giá</h1>
-          <p className="text-sm text-ocean-text/65 mt-1">Thiết lập biểu phí dịch vụ (hóa đơn cũ vẫn giữ nguyên đơn giá tại thời điểm lập)</p>
+          <p className="text-sm text-ocean-text/65 mt-1">
+            Thiết lập biểu phí dịch vụ (hóa đơn cũ vẫn giữ nguyên đơn giá tại thời điểm lập)
+          </p>
         </div>
         {canManageFees && (
           <Button onClick={openCreate}>
@@ -123,68 +125,79 @@ export function FeesPage() {
                 loading={loading}
                 error={error}
                 onRetry={load}
-          columns={[
-            {
-              key: 'name',
-              title: 'Loại phí',
-              render: (f) => (
-                <div className="min-w-[160px]">
-                  <div className="font-semibold text-ocean-text">{f.name}</div>
-                  <div className="text-xs text-ocean-text/55 font-mono">{f.code}</div>
-                </div>
-              ),
-            },
-            {
-              key: 'category',
-              title: 'Nhóm phí',
-              className: 'whitespace-nowrap',
-              tdClassName: 'whitespace-nowrap',
-              render: (f) => FEE_CATEGORY_LABELS[f.category] || f.category,
-            },
-            {
-              key: 'calculationMethod',
-              title: 'Cách tính',
-              className: 'whitespace-nowrap',
-              tdClassName: 'whitespace-nowrap',
-              render: (f) => FEE_CALC_METHOD_LABELS[f.calculationMethod] || f.calculationMethod,
-            },
-            {
-              key: 'unit',
-              title: 'Đơn vị',
-              className: 'whitespace-nowrap',
-              tdClassName: 'whitespace-nowrap',
-            },
-            {
-              key: 'defaultUnitPrice',
-              title: 'Đơn giá',
-              className: 'whitespace-nowrap',
-              tdClassName: 'whitespace-nowrap',
-              render: (f) => <strong>{formatCurrency(f.defaultUnitPrice)}</strong>,
-            },
-            {
-              key: 'active',
-              title: 'Trạng thái',
-              className: 'whitespace-nowrap',
-              tdClassName: 'whitespace-nowrap',
-              render: (f) => <Badge variant={f.active ? 'success' : 'neutral'}>{f.active ? 'Đang áp dụng' : 'Ngừng áp dụng'}</Badge>,
-            },
-            ...(canManageFees
-              ? [
+                columns={[
                   {
-                    key: 'actions',
-                    title: 'Thao tác',
-                    className: 'text-right whitespace-nowrap',
-                    tdClassName: 'text-right whitespace-nowrap',
+                    key: 'name',
+                    title: 'Loại phí',
                     render: (f) => (
-                      <Button size="sm" variant="ghost" className="!px-2" onClick={() => openEdit(f)} title="Chỉnh sửa loại phí">
-                        <Edit2 className="h-4 w-4" />
-                      </Button>
+                      <div className="min-w-[160px]">
+                        <div className="font-semibold text-ocean-text">{f.name}</div>
+                        <div className="text-xs text-ocean-text/55 font-mono">{f.code}</div>
+                      </div>
                     ),
                   },
-                ]
-              : []),
-          ]}
-        />
+                  {
+                    key: 'category',
+                    title: 'Nhóm phí',
+                    className: 'whitespace-nowrap',
+                    tdClassName: 'whitespace-nowrap',
+                    render: (f) => FEE_CATEGORY_LABELS[f.category] || f.category,
+                  },
+                  {
+                    key: 'calculationMethod',
+                    title: 'Cách tính',
+                    className: 'whitespace-nowrap',
+                    tdClassName: 'whitespace-nowrap',
+                    render: (f) =>
+                      FEE_CALC_METHOD_LABELS[f.calculationMethod] || f.calculationMethod,
+                  },
+                  {
+                    key: 'unit',
+                    title: 'Đơn vị',
+                    className: 'whitespace-nowrap',
+                    tdClassName: 'whitespace-nowrap',
+                  },
+                  {
+                    key: 'defaultUnitPrice',
+                    title: 'Đơn giá',
+                    className: 'whitespace-nowrap',
+                    tdClassName: 'whitespace-nowrap',
+                    render: (f) => <strong>{formatCurrency(f.defaultUnitPrice)}</strong>,
+                  },
+                  {
+                    key: 'active',
+                    title: 'Trạng thái',
+                    className: 'whitespace-nowrap',
+                    tdClassName: 'whitespace-nowrap',
+                    render: (f) => (
+                      <Badge variant={f.active ? 'success' : 'neutral'}>
+                        {f.active ? 'Đang áp dụng' : 'Ngừng áp dụng'}
+                      </Badge>
+                    ),
+                  },
+                  ...(canManageFees
+                    ? [
+                        {
+                          key: 'actions',
+                          title: 'Thao tác',
+                          className: 'text-right whitespace-nowrap',
+                          tdClassName: 'text-right whitespace-nowrap',
+                          render: (f) => (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="!px-2"
+                              onClick={() => openEdit(f)}
+                              title="Chỉnh sửa loại phí"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
               <Pagination
                 page={pagedFees.page}
                 totalPages={pagedFees.totalPages}
@@ -196,7 +209,11 @@ export function FeesPage() {
         })()}
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Cập nhật loại phí' : 'Thêm loại phí'}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? 'Cập nhật loại phí' : 'Thêm loại phí'}
+      >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <Input label="Mã phí" error={errors.code?.message} {...register('code')} />
@@ -219,7 +236,13 @@ export function FeesPage() {
               <option value="USAGE">Theo chỉ số sử dụng (USAGE)</option>
             </Select>
           </div>
-          <Input label="Đơn giá mặc định (VNĐ)" type="number" step="100" error={errors.defaultUnitPrice?.message} {...register('defaultUnitPrice')} />
+          <Input
+            label="Đơn giá mặc định (VNĐ)"
+            type="number"
+            step="100"
+            error={errors.defaultUnitPrice?.message}
+            {...register('defaultUnitPrice')}
+          />
           <Checkbox
             label="Đang áp dụng"
             checked={Boolean(watch('active'))}
@@ -227,8 +250,12 @@ export function FeesPage() {
           />
           <Textarea label="Mô tả" {...register('description')} />
           <div className="flex justify-end gap-2 pt-4 border-t border-ocean-border/10">
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button type="submit" loading={isSubmitting}>Lưu</Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={isSubmitting}>
+              Lưu
+            </Button>
           </div>
         </form>
       </Modal>

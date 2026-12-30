@@ -1,7 +1,7 @@
-import { AlertCircle } from "lucide-react";
-import { HomeHubLogo } from "../home-hub-logo";
-import { NetworkStatusBanner } from "../network-status-banner";
-import { LoginShowcase } from "./login-showcase";
+import { AlertCircle } from 'lucide-react';
+import { HomeHubLogo } from '../home-hub-logo';
+import { NetworkStatusBanner } from '../network-status-banner';
+import { LoginShowcase } from './login-showcase';
 
 export function AuthLayout({
   showcase,
@@ -25,9 +25,7 @@ export function AuthLayout({
                 <div className="text-base font-semibold text-ocean-text">
                   HomeHub · BuildingCare
                 </div>
-                <div className="text-xs text-ocean-text/65">
-                  Hệ thống quản lý chung cư
-                </div>
+                <div className="text-xs text-ocean-text/65">Hệ thống quản lý chung cư</div>
               </div>
             </div>
 
@@ -37,12 +35,8 @@ export function AuthLayout({
                   <HeaderIcon className="h-5 w-5" />
                 </div>
               )}
-              <h1 className="text-2xl font-semibold text-ocean-text tracking-tight">
-                {title}
-              </h1>
-              {subtitle && (
-                <p className="text-sm text-ocean-text/70 mt-1.5">{subtitle}</p>
-              )}
+              <h1 className="text-2xl font-semibold text-ocean-text tracking-tight">{title}</h1>
+              {subtitle && <p className="text-sm text-ocean-text/70 mt-1.5">{subtitle}</p>}
             </div>
 
             {serverError && (
