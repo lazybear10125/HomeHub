@@ -1,18 +1,11 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ArrowLeft,
-  Ban,
   Bell,
   BellOff,
-  Check,
-  CheckCheck,
   ChevronDown,
   ChevronUp,
-  CornerUpLeft,
-  FileText,
   GripHorizontal,
-  Image as ImageIcon,
   Loader2,
   MailWarning,
   Maximize2,
@@ -20,65 +13,36 @@ import {
   MessageSquarePlus,
   Minimize2,
   Minus,
-  Paperclip,
-  Pencil,
   Pin,
   PinOff,
   RefreshCw,
-  RotateCcw,
   Search,
-  Send,
-  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/auth-context';
 import { chatApi } from '../../services/endpoints';
 import { ChatSocketManager } from '../../services/chat-socket';
-import { isNativePlatform, mediaAdapter, notificationAdapter } from '../../platform';
+import { isNativePlatform, notificationAdapter } from '../../platform';
 import {
   CHAT_FILTER_OPTIONS,
   CHAT_MAX_ATTACHMENTS,
-  CHAT_ROLE_BADGES,
   filterChatRooms,
-  formatChatDateDivider,
-  formatChatTime,
-  formatFileSize,
   generateClientMessageId,
   getInitials,
   getRoomGroupCategory,
   getRoomTypeShortLabel,
-  isSameCalendarDay,
   loadChatSessionState,
   saveChatSessionState,
   validateChatUploadFile,
 } from '../../utils/chat-helpers';
-import { ChatAttachmentList } from './chat-attachment-preview';
+import { ChatComposer } from './chat-composer';
+import { ChatMessageFeed } from './chat-message-feed';
 import { CreateConversationModal, RoomMembersModal } from './chat-modals';
 import { RoomGroupSection, RoomIcon, RoomListItem } from './chat-room-list';
 
 const DEFAULT_PANEL_WIDTH = 800;
 const DEFAULT_PANEL_HEIGHT = 560;
-
-function renderMessageContentWithMentions(content, isMine) {
-  if (!content) return null;
-  const parts = String(content).split(/(@[A-Za-z0-9_.-]{2,60})/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('@') && part.length > 2) {
-      return (
-        <span
-          key={idx}
-          className={`rounded px-1 font-semibold ${
-            isMine ? 'bg-white/20 text-white' : 'bg-ocean-primary/10 text-ocean-primary'
-          }`}
-        >
-          {part}
-        </span>
-      );
-    }
-    return <Fragment key={idx}>{part}</Fragment>;
-  });
-}
 
 export function FloatingChatWidget() {
   const { user, isAuthenticated } = useAuth();
@@ -1570,483 +1534,52 @@ export function FloatingChatWidget() {
                   )}
 
                   {/* Message Feed */}
-                  <div
-                    ref={messageContainerRef}
-                    onScroll={handleMessageScroll}
-                    className="min-h-0 flex-1 overflow-y-auto px-3 py-3 space-y-3"
-                  >
-                    {hasMoreByRoom[activeRoomId] && (
-                      <div className="flex justify-center">
-                        <button
-                          type="button"
-                          onClick={handleLoadOlder}
-                          disabled={loadingOlder}
-                          className="inline-flex items-center gap-1 rounded-full border border-ocean-border/20 bg-white px-3 py-1 text-[11px] font-medium text-ocean-primary shadow-sm hover:bg-ocean-surface disabled:opacity-50"
-                        >
-                          {loadingOlder && <Loader2 className="h-3 w-3 animate-spin" />}
-                          Tải tin nhắn cũ hơn
-                        </button>
-                      </div>
-                    )}
-
-                    {loadingMessages && activeMessages.length === 0 ? (
-                      <div className="flex h-full items-center justify-center text-xs text-ocean-text/60">
-                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                        Đang tải lịch sử trò chuyện...
-                      </div>
-                    ) : activeMessages.length === 0 ? (
-                      <div className="flex h-full flex-col items-center justify-center text-center px-4">
-                        <MessageCircle className="mb-2 h-8 w-8 text-ocean-primary/35" />
-                        <p className="text-xs font-medium text-ocean-text/75">
-                          Chưa có tin nhắn nào trong nhóm "{activeRoom.name}"
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-ocean-text/55">
-                          Hãy gửi lời chào để bắt đầu trao đổi realtime!
-                        </p>
-                      </div>
-                    ) : (
-                      activeMessages.map((msg, idx) => {
-                        const prevMsg = idx > 0 ? activeMessages[idx - 1] : null;
-                        const showDateDivider =
-                          !prevMsg || !isSameCalendarDay(prevMsg.createdAt, msg.createdAt);
-
-                        const isMine = Number(msg.senderUserId) === Number(userId);
-                        const primarySenderRole = msg.senderRoles?.[0];
-                        const roleMeta = primarySenderRole
-                          ? CHAT_ROLE_BADGES[primarySenderRole]
-                          : null;
-                        const isLastMine =
-                          isMine &&
-                          idx ===
-                            activeMessages.reduce(
-                              (last, m, i) =>
-                                Number(m.senderUserId) === Number(userId) ? i : last,
-                              -1,
-                            );
-
-                        return (
-                          <Fragment key={msg.id || msg.clientMessageId}>
-                            {showDateDivider && msg.createdAt && (
-                              <div className="flex justify-center py-1">
-                                <span className="rounded-full bg-slate-200/75 px-2.5 py-0.5 text-[10px] font-medium text-slate-600">
-                                  {formatChatDateDivider(msg.createdAt)}
-                                </span>
-                              </div>
-                            )}
-
-                            <div
-                              className={`group flex gap-2 ${isMine ? 'justify-end' : 'justify-start'}`}
-                            >
-                              {!isMine && (
-                                <div
-                                  title={msg.senderName}
-                                  className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ocean-primary/15 text-[10px] font-semibold text-ocean-primary overflow-hidden"
-                                >
-                                  {msg.senderAvatarUrl ? (
-                                    <img
-                                      src={msg.senderAvatarUrl}
-                                      alt={msg.senderName}
-                                      className="h-full w-full object-cover"
-                                    />
-                                  ) : (
-                                    getInitials(msg.senderName)
-                                  )}
-                                </div>
-                              )}
-
-                              <div
-                                className={`max-w-[78%] flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                              >
-                                {!isMine && (
-                                  <div className="mb-0.5 flex items-center gap-1.5 px-1">
-                                    <span className="text-[11px] font-semibold text-ocean-text">
-                                      {msg.senderName}
-                                    </span>
-                                    {roleMeta && (
-                                      <span
-                                        className={`rounded border px-1 py-0 text-[9px] font-medium ${roleMeta.className}`}
-                                      >
-                                        {roleMeta.label}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-
-                                <div
-                                  className={`relative rounded-2xl px-3 py-2 text-xs shadow-sm ${
-                                    msg.recalled
-                                      ? 'border border-slate-200 bg-slate-100 italic text-slate-500'
-                                      : isMine
-                                        ? 'bg-ocean-primary text-white rounded-br-md'
-                                        : 'border border-ocean-border/15 bg-white text-ocean-text rounded-bl-md'
-                                  }`}
-                                >
-                                  {msg.replyTo && !msg.recalled && (
-                                    <div
-                                      className={`mb-1.5 rounded-lg border-l-2 px-2 py-1 text-[11px] ${
-                                        isMine
-                                          ? 'border-white/70 bg-white/15 text-white/95'
-                                          : 'border-ocean-primary bg-ocean-surface/80 text-ocean-text/80'
-                                      }`}
-                                    >
-                                      <div className="font-semibold text-[10px]">
-                                        {msg.replyTo.senderName}
-                                      </div>
-                                      <div className="truncate">
-                                        {msg.replyTo.recalled
-                                          ? 'Tin nhắn đã được thu hồi'
-                                          : msg.replyTo.content || '[Tệp đính kèm]'}
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  {msg.content && (
-                                    <div className="whitespace-pre-wrap break-words leading-relaxed">
-                                      {msg.recalled
-                                        ? msg.content
-                                        : renderMessageContentWithMentions(msg.content, isMine)}
-                                    </div>
-                                  )}
-
-                                  {!msg.recalled && (
-                                    <ChatAttachmentList
-                                      attachments={msg.attachments}
-                                      isMine={isMine}
-                                    />
-                                  )}
-
-                                  <div
-                                    className={`mt-1 flex items-center gap-1.5 text-[10px] ${
-                                      msg.recalled
-                                        ? 'text-slate-400'
-                                        : isMine
-                                          ? 'justify-end text-white/75'
-                                          : 'text-ocean-text/50'
-                                    }`}
-                                  >
-                                    {msg.pinned && (
-                                      <Pin className="h-2.5 w-2.5 text-amber-400" title="Đã ghim" />
-                                    )}
-                                    {msg.edited && !msg.recalled && (
-                                      <span className="italic">(đã chỉnh sửa)</span>
-                                    )}
-                                    <span>{formatChatTime(msg.createdAt)}</span>
-                                    {isLastMine && !msg.recalled && (
-                                      <span
-                                        className="inline-flex items-center gap-0.5"
-                                        title={
-                                          msg.deliveryStatus === 'SENDING'
-                                            ? 'Đang gửi...'
-                                            : msg.readCount > 0 || msg.deliveryStatus === 'READ'
-                                              ? `${Math.max(msg.readCount || 1, 1)} người đã đọc`
-                                              : msg.deliveryStatus === 'DELIVERED'
-                                                ? 'Đã nhận'
-                                                : 'Đã gửi'
-                                        }
-                                      >
-                                        {msg.deliveryStatus === 'SENDING' ? (
-                                          <Loader2 className="h-3 w-3 animate-spin" />
-                                        ) : msg.readCount > 0 || msg.deliveryStatus === 'READ' ? (
-                                          <CheckCheck className="h-3 w-3 text-emerald-200" />
-                                        ) : msg.deliveryStatus === 'DELIVERED' ? (
-                                          <CheckCheck className="h-3 w-3 text-white/70" />
-                                        ) : (
-                                          <Check className="h-3 w-3" />
-                                        )}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {!msg.recalled && msg.id && (
-                                  <div className="mt-0.5 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 px-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setEditingMessage(null);
-                                        setReplyTarget(msg);
-                                        textareaRef.current?.focus();
-                                      }}
-                                      title="Trả lời"
-                                      className="rounded p-1 text-[10px] text-ocean-text/55 hover:bg-white hover:text-ocean-primary"
-                                    >
-                                      <CornerUpLeft className="h-3 w-3" />
-                                    </button>
-                                    {msg.canEdit && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setReplyTarget(null);
-                                          setEditingMessage(msg);
-                                          setDraftText(msg.content || '');
-                                          textareaRef.current?.focus();
-                                        }}
-                                        title="Chỉnh sửa"
-                                        className="rounded p-1 text-[10px] text-ocean-text/55 hover:bg-white hover:text-ocean-primary"
-                                      >
-                                        <Pencil className="h-3 w-3" />
-                                      </button>
-                                    )}
-                                    {msg.canPin && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleTogglePin(msg)}
-                                        title={msg.pinned ? 'Bỏ ghim' : 'Ghim tin nhắn'}
-                                        className="rounded p-1 text-[10px] text-ocean-text/55 hover:bg-white hover:text-amber-600"
-                                      >
-                                        {msg.pinned ? (
-                                          <PinOff className="h-3 w-3" />
-                                        ) : (
-                                          <Pin className="h-3 w-3" />
-                                        )}
-                                      </button>
-                                    )}
-                                    {msg.canRecall && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleRecall(msg.id)}
-                                        title="Thu hồi tin nhắn"
-                                        className="rounded p-1 text-[10px] text-ocean-text/55 hover:bg-white hover:text-amber-700"
-                                      >
-                                        <RotateCcw className="h-3 w-3" />
-                                      </button>
-                                    )}
-                                    {msg.canDelete && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteMessage(msg.id)}
-                                        title="Xóa tin nhắn"
-                                        className="rounded p-1 text-[10px] text-ocean-text/55 hover:bg-white hover:text-red-600"
-                                      >
-                                        <Trash2 className="h-3 w-3" />
-                                      </button>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </Fragment>
-                        );
-                      })
-                    )}
-                    <div ref={messagesEndRef} />
-                  </div>
-
-                  {showScrollBottomBtn && (
-                    <button
-                      type="button"
-                      onClick={scrollToBottom}
-                      className="absolute bottom-20 right-4 z-10 inline-flex items-center gap-1 rounded-full border border-ocean-primary/30 bg-white px-3 py-1.5 text-[11px] font-semibold text-ocean-primary shadow-md hover:bg-ocean-surface"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                      {pendingNewCount > 0 ? `${pendingNewCount} tin nhắn mới` : 'Xuống cuối'}
-                    </button>
-                  )}
-
-                  {/* Composer Area */}
-                  <div className="relative shrink-0 border-t border-ocean-border/15 bg-white p-2.5 space-y-2">
-                    {mentionCandidates.length > 0 && (
-                      <div className="absolute bottom-full left-2.5 right-2.5 mb-1 max-h-40 overflow-y-auto rounded-xl border border-ocean-border/20 bg-white p-1 shadow-xl">
-                        {mentionCandidates.map((m) => (
-                          <button
-                            key={m.userId}
-                            type="button"
-                            onClick={() => handleInsertMention(m)}
-                            className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-ocean-surface"
-                          >
-                            <span className="font-medium text-ocean-text">{m.fullName}</span>
-                            <span className="text-[11px] text-ocean-primary">@{m.username}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {composerDisabledReason ? (
-                      <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                        <Ban className="h-4 w-4 shrink-0" />
-                        <span>{composerDisabledReason}</span>
-                      </div>
-                    ) : (
-                      <>
-                        {replyTarget && (
-                          <div className="flex items-center justify-between gap-2 rounded-lg border-l-2 border-ocean-primary bg-ocean-surface/70 px-2.5 py-1.5 text-[11px]">
-                            <div className="min-w-0">
-                              <div className="font-semibold text-ocean-primary">
-                                Đang trả lời {replyTarget.senderName}
-                              </div>
-                              <div className="truncate text-ocean-text/75">
-                                {replyTarget.content || '[Tệp đính kèm]'}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setReplyTarget(null)}
-                              className="rounded p-0.5 text-ocean-text/55 hover:text-ocean-text"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        )}
-
-                        {editingMessage && (
-                          <div className="flex items-center justify-between gap-2 rounded-lg border-l-2 border-amber-500 bg-amber-50/80 px-2.5 py-1.5 text-[11px]">
-                            <div className="min-w-0">
-                              <div className="font-semibold text-amber-800">
-                                Đang chỉnh sửa tin nhắn
-                              </div>
-                              <div className="truncate text-amber-900/75">
-                                {editingMessage.content}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingMessage(null);
-                                setDraftText('');
-                              }}
-                              className="rounded p-0.5 text-amber-700 hover:text-amber-950"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        )}
-
-                        {pendingFiles.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {pendingFiles.map((file, idx) => {
-                              const previewKey = `${file.name}-${file.size}-${idx}`;
-                              const thumb = pendingFilePreviews[previewKey];
-                              return (
-                                <div
-                                  key={previewKey}
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-ocean-border/20 bg-ocean-surface/60 px-2 py-1 text-[11px] text-ocean-text"
-                                >
-                                  {thumb ? (
-                                    <img
-                                      src={thumb}
-                                      alt={file.name}
-                                      className="h-6 w-6 rounded object-cover"
-                                    />
-                                  ) : (
-                                    <FileText className="h-3.5 w-3.5 text-ocean-primary" />
-                                  )}
-                                  <span className="max-w-[130px] truncate">{file.name}</span>
-                                  <span className="text-[10px] text-ocean-text/55">
-                                    ({formatFileSize(file.size)})
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setPendingFiles((prev) => prev.filter((_, i) => i !== idx))
-                                    }
-                                    className="text-ocean-text/50 hover:text-red-600"
-                                  >
-                                    <X className="h-3 w-3" />
-                                  </button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        <form onSubmit={handleSendMessage} className="flex items-end gap-1.5">
-                          <input
-                            ref={imageInputRef}
-                            type="file"
-                            accept=".jpg,.jpeg,.png,.webp,image/*"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => {
-                              handleFilesSelected(e.target.files);
-                              e.target.value = '';
-                            }}
-                          />
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.jpg,.jpeg,.png,.webp"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => {
-                              handleFilesSelected(e.target.files);
-                              e.target.value = '';
-                            }}
-                          />
-
-                          {!editingMessage && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (mediaAdapter.isNativeMediaSupported()) {
-                                    try {
-                                      const picked = await mediaAdapter.captureOrPickSingleImage({
-                                        preferCamera: false,
-                                      });
-                                      if (picked) handleFilesSelected([picked]);
-                                    } catch (err) {
-                                      setErrorBanner(
-                                        err?.message ||
-                                          'Không thể truy cập Camera hoặc Thư viện ảnh',
-                                      );
-                                    }
-                                    return;
-                                  }
-                                  imageInputRef.current?.click();
-                                }}
-                                title="Đính kèm ảnh"
-                                className="shrink-0 rounded-xl p-2 text-ocean-text/65 hover:bg-ocean-surface hover:text-ocean-primary"
-                              >
-                                <ImageIcon className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                title="Đính kèm tài liệu (PDF, Word, Excel...)"
-                                className="shrink-0 rounded-xl p-2 text-ocean-text/65 hover:bg-ocean-surface hover:text-ocean-primary"
-                              >
-                                <Paperclip className="h-4 w-4" />
-                              </button>
-                            </>
-                          )}
-
-                          <textarea
-                            ref={textareaRef}
-                            rows={1}
-                            value={draftText}
-                            onChange={(e) => handleDraftChange(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault();
-                                handleSendMessage();
-                              }
-                            }}
-                            placeholder={
-                              editingMessage
-                                ? 'Nhập nội dung mới...'
-                                : `Nhắn tin vào ${activeRoom.name}... (gõ @ để nhắc tên)`
-                            }
-                            className="max-h-24 min-h-[36px] flex-1 resize-none rounded-xl border border-ocean-border/25 bg-ocean-surface/35 px-3 py-2 text-xs text-ocean-text placeholder:text-ocean-text/45 focus:border-ocean-primary focus:bg-white focus:outline-none"
-                          />
-
-                          <button
-                            type="submit"
-                            disabled={sending || (!draftText.trim() && pendingFiles.length === 0)}
-                            aria-label={editingMessage ? 'Lưu chỉnh sửa' : 'Gửi tin nhắn'}
-                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ocean-primary text-white shadow-sm hover:bg-ocean-primary/90 disabled:opacity-45"
-                          >
-                            {sending ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : editingMessage ? (
-                              <Check className="h-4 w-4" />
-                            ) : (
-                              <Send className="h-4 w-4" />
-                            )}
-                          </button>
-                        </form>
-                      </>
-                    )}
-                  </div>
+                  <ChatMessageFeed
+                    messageContainerRef={messageContainerRef}
+                    handleMessageScroll={handleMessageScroll}
+                    hasMoreByRoom={hasMoreByRoom}
+                    activeRoomId={activeRoomId}
+                    handleLoadOlder={handleLoadOlder}
+                    loadingOlder={loadingOlder}
+                    loadingMessages={loadingMessages}
+                    activeMessages={activeMessages}
+                    activeRoom={activeRoom}
+                    userId={userId}
+                    setReplyTarget={setReplyTarget}
+                    setEditingMessage={setEditingMessage}
+                    setDraftText={setDraftText}
+                    textareaRef={textareaRef}
+                    handleTogglePin={handleTogglePin}
+                    handleRecall={handleRecall}
+                    handleDeleteMessage={handleDeleteMessage}
+                    messagesEndRef={messagesEndRef}
+                    showScrollBottomBtn={showScrollBottomBtn}
+                    pendingNewCount={pendingNewCount}
+                    scrollToBottom={scrollToBottom}
+                  />
+                  <ChatComposer
+                    mentionCandidates={mentionCandidates}
+                    handleInsertMention={handleInsertMention}
+                    composerDisabledReason={composerDisabledReason}
+                    replyTarget={replyTarget}
+                    setReplyTarget={setReplyTarget}
+                    editingMessage={editingMessage}
+                    setEditingMessage={setEditingMessage}
+                    setDraftText={setDraftText}
+                    pendingFiles={pendingFiles}
+                    setPendingFiles={setPendingFiles}
+                    pendingFilePreviews={pendingFilePreviews}
+                    handleSendMessage={handleSendMessage}
+                    fileInputRef={fileInputRef}
+                    imageInputRef={imageInputRef}
+                    handleFilesSelected={handleFilesSelected}
+                    setErrorBanner={setErrorBanner}
+                    textareaRef={textareaRef}
+                    draftText={draftText}
+                    handleDraftChange={handleDraftChange}
+                    activeRoom={activeRoom}
+                    sending={sending}
+                  />
                 </>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">

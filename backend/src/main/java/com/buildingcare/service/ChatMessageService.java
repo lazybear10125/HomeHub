@@ -48,6 +48,7 @@ public class ChatMessageService {
     private final FileStorageService fileStorageService;
     private final NotificationService notificationService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final ChatMessageMapper chatMessageMapper;
 
     @Transactional(readOnly = true)
     public ChatDtos.ChatMessagePageDto getMessages(Long currentUserId, Long roomId, Long beforeId, Integer size) {
@@ -61,7 +62,7 @@ public class ChatMessageService {
         List<ChatMessage> slice = hasMore ? new ArrayList<>(rows.subList(0, pageSize)) : new ArrayList<>(rows);
         Collections.reverse(slice);
 
-        List<ChatDtos.ChatMessageDto> dtos = mapMessagesBatch(slice, myMember);
+        List<ChatDtos.ChatMessageDto> dtos = chatMessageMapper.mapMessagesBatch(slice, myMember);
         Long oldestId = dtos.isEmpty() ? beforeId : dtos.get(0).getId();
 
         return ChatDtos.ChatMessagePageDto.builder()
@@ -111,7 +112,7 @@ public class ChatMessageService {
             if (duplicateOpt.isPresent()) {
                 ChatMessage existing = chatMessageRepository.findByIdWithSenderAndReply(duplicateOpt.get().getId())
                         .orElse(duplicateOpt.get());
-                return mapMessagesBatch(List.of(existing), myMember).get(0);
+                return chatMessageMapper.mapMessagesBatch(List.of(existing), myMember).get(0);
             }
         }
 
@@ -174,7 +175,7 @@ public class ChatMessageService {
                 Optional<ChatMessage> existing = chatMessageRepository
                         .findByRoomIdAndSenderIdAndClientMessageId(roomId, currentUserId, clientMessageId);
                 if (existing.isPresent()) {
-                    return mapMessagesBatch(List.of(existing.get()), myMember).get(0);
+                    return chatMessageMapper.mapMessagesBatch(List.of(existing.get()), myMember).get(0);
                 }
             }
             throw ex;
@@ -210,7 +211,7 @@ public class ChatMessageService {
         Set<Long> mentionedUserIds = resolveMentionedUserIds(trimmedContent, activeMembers, currentUserId);
 
         ChatMessage hydrated = chatMessageRepository.findByIdWithSenderAndReply(message.getId()).orElse(message);
-        ChatDtos.ChatMessageDto messageDto = mapMessagesBatch(List.of(hydrated), myMember, activeMembers).get(0);
+        ChatDtos.ChatMessageDto messageDto = chatMessageMapper.mapMessagesBatch(List.of(hydrated), myMember, activeMembers).get(0);
         messageDto.setMentionedUserIds(new ArrayList<>(mentionedUserIds));
 
         broadcastRoomEvent(roomId, "MESSAGE_CREATED", messageDto, null, null, null, null, null);
@@ -257,7 +258,7 @@ public class ChatMessageService {
             chatRoomRepository.save(room);
         }
 
-        ChatDtos.ChatMessageDto updatedDto = mapMessagesBatch(List.of(message), myMember).get(0);
+        ChatDtos.ChatMessageDto updatedDto = chatMessageMapper.mapMessagesBatch(List.of(message), myMember).get(0);
         broadcastRoomEvent(roomId, "MESSAGE_UPDATED", updatedDto, null, null, null, null, null);
         return updatedDto;
     }
@@ -273,7 +274,7 @@ public class ChatMessageService {
             throw new ForbiddenException("Tin nhắn không thuộc phòng chat này");
         }
 
-        if (!canDeleteMessage(message, myMember)) {
+        if (!chatMessageMapper.canDeleteMessage(message, myMember)) {
             throw new ForbiddenException("Bạn không có quyền xóa tin nhắn này");
         }
 
@@ -398,7 +399,7 @@ public class ChatMessageService {
             throw new ForbiddenException("Tin nhắn không thuộc phòng chat này");
         }
 
-        if (!canRecallMessage(message, myMember)) {
+        if (!chatMessageMapper.canRecallMessage(message, myMember)) {
             throw new ForbiddenException("Bạn chỉ có thể thu hồi tin nhắn của chính mình hoặc với quyền quản trị nhóm");
         }
 
@@ -424,7 +425,7 @@ public class ChatMessageService {
             }
         }
 
-        ChatDtos.ChatMessageDto recalledDto = mapMessagesBatch(List.of(message), myMember).get(0);
+        ChatDtos.ChatMessageDto recalledDto = chatMessageMapper.mapMessagesBatch(List.of(message), myMember).get(0);
         broadcastRoomEvent(roomId, "MESSAGE_RECALLED", recalledDto, messageId, null, null, null, null);
         return recalledDto;
     }
@@ -433,7 +434,7 @@ public class ChatMessageService {
     public ChatDtos.ChatPinnedMessageDto pinMessage(Long currentUserId, Long roomId, Long messageId) {
         ChatMember myMember = chatRoomService.requireActiveMembership(roomId, currentUserId);
         ChatRoom room = myMember.getRoom();
-        if (!canPinInRoom(room, myMember)) {
+        if (!chatMessageMapper.canPinInRoom(room, myMember)) {
             throw new ForbiddenException("Bạn không có quyền ghim tin nhắn trong phòng chat này");
         }
 
@@ -467,19 +468,19 @@ public class ChatMessageService {
                 });
 
         pin = pinnedMessageRepository.save(pin);
-        ChatDtos.ChatMessageDto messageDto = mapMessagesBatch(List.of(message), myMember).get(0);
+        ChatDtos.ChatMessageDto messageDto = chatMessageMapper.mapMessagesBatch(List.of(message), myMember).get(0);
         broadcastRoomEvent(roomId, "PIN_UPDATED", messageDto, messageId, messageId, true, null, null);
 
         notifyPinAnnouncement(room, myMember.getUser(), message);
 
-        return toPinnedDto(pin, myMember);
+        return chatMessageMapper.toPinnedDto(pin, myMember);
     }
 
     @Transactional
     public void unpinMessage(Long currentUserId, Long roomId, Long messageId) {
         ChatMember myMember = chatRoomService.requireActiveMembership(roomId, currentUserId);
         ChatRoom room = myMember.getRoom();
-        if (!canPinInRoom(room, myMember)) {
+        if (!chatMessageMapper.canPinInRoom(room, myMember)) {
             throw new ForbiddenException("Bạn không có quyền bỏ ghim tin nhắn trong phòng chat này");
         }
 
@@ -497,7 +498,7 @@ public class ChatMessageService {
     public List<ChatDtos.ChatPinnedMessageDto> listPinnedMessages(Long currentUserId, Long roomId) {
         ChatMember myMember = chatRoomService.requireActiveMembership(roomId, currentUserId);
         return pinnedMessageRepository.findActivePinnedByRoomId(roomId).stream()
-                .map(p -> toPinnedDto(p, myMember))
+                .map(p -> chatMessageMapper.toPinnedDto(p, myMember))
                 .toList();
     }
 
@@ -513,165 +514,6 @@ public class ChatMessageService {
         return new AttachmentDownloadResult(att, resource);
     }
 
-    private List<ChatDtos.ChatMessageDto> mapMessagesBatch(List<ChatMessage> messages, ChatMember viewerMember) {
-        return mapMessagesBatch(messages, viewerMember, null);
-    }
-
-    private List<ChatDtos.ChatMessageDto> mapMessagesBatch(List<ChatMessage> messages,
-                                                           ChatMember viewerMember,
-                                                           List<ChatMember> cachedMembers) {
-        if (messages.isEmpty()) {
-            return List.of();
-        }
-        Long roomId = viewerMember.getRoom().getId();
-        Long viewerId = viewerMember.getUser().getId();
-        boolean viewerCanPin = canPinInRoom(viewerMember.getRoom(), viewerMember);
-        boolean viewerIsRoomAdmin = isRoomOrSystemModerator(viewerMember);
-
-        List<Long> messageIds = messages.stream().map(ChatMessage::getId).toList();
-
-        Map<Long, List<ChatDtos.ChatAttachmentDto>> attachmentsByMsg = new HashMap<>();
-        for (ChatMessageAttachment att : attachmentRepository.findByMessageIdInOrderByIdAsc(messageIds)) {
-            attachmentsByMsg.computeIfAbsent(att.getMessage().getId(), k -> new ArrayList<>())
-                    .add(ChatDtos.ChatAttachmentDto.builder()
-                            .id(att.getId())
-                            .fileName(att.getFileName())
-                            .contentType(att.getContentType())
-                            .fileSize(att.getFileSize())
-                            .attachmentKind(att.getAttachmentKind())
-                            .downloadUrl("/api/chat/attachments/" + att.getId() + "/download")
-                            .build());
-        }
-
-        Set<Long> pinnedIds = new HashSet<>(pinnedMessageRepository.findActivePinnedMessageIdsByRoomId(roomId));
-        Set<Long> readByViewerIds = new HashSet<>(readRepository.findReadMessageIdsByUser(roomId, viewerId, messageIds));
-        Map<Long, Long> readCounts = new HashMap<>();
-        for (Object[] row : readRepository.countReadsByMessageIds(messageIds)) {
-            readCounts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
-        }
-
-        List<ChatMember> membersForDelivery = cachedMembers != null
-                ? cachedMembers
-                : chatMemberRepository.findActiveWithUsersByRoomId(roomId);
-        boolean anyOtherOnline = membersForDelivery.stream()
-                .anyMatch(m -> !Objects.equals(m.getUser().getId(), viewerId)
-                        && chatPresenceService.isUserOnline(m.getUser().getId()));
-
-        return messages.stream().map(m -> {
-            User sender = m.getSender();
-            ChatDtos.ChatReplyPreviewDto replyDto = null;
-            if (m.getReplyToMessage() != null) {
-                ChatMessage r = m.getReplyToMessage();
-                String replyText = r.isDeleted()
-                        ? "Tin nhắn đã bị xóa"
-                        : r.isRecalled()
-                        ? "Tin nhắn đã được thu hồi"
-                        : truncate(r.getContent(), 140);
-                replyDto = ChatDtos.ChatReplyPreviewDto.builder()
-                        .id(r.getId())
-                        .senderUserId(r.getSender().getId())
-                        .senderName(r.getSender().getFullName())
-                        .messageType(r.getMessageType())
-                        .content(replyText)
-                        .recalled(r.isRecalled() || r.isDeleted())
-                        .build();
-            }
-
-            List<RoleCode> senderRoles = sender.getUserRoles() == null ? List.of()
-                    : sender.getUserRoles().stream()
-                    .map(ur -> ur.getRole().getCode())
-                    .distinct()
-                    .sorted()
-                    .toList();
-
-            boolean isMine = Objects.equals(sender.getId(), viewerId);
-            boolean activeContent = !m.isRecalled() && !m.isDeleted();
-            boolean canRecall = activeContent && (isMine || viewerIsRoomAdmin);
-            boolean canDelete = !m.isDeleted() && (isMine || viewerIsRoomAdmin);
-            boolean canEdit = activeContent && isMine && !viewerMember.isRestricted();
-            long readCount = readCounts.getOrDefault(m.getId(), 0L);
-
-            String deliveryStatus;
-            if (readCount > 0) {
-                deliveryStatus = "READ";
-            } else if (anyOtherOnline) {
-                deliveryStatus = "DELIVERED";
-            } else {
-                deliveryStatus = "SENT";
-            }
-
-            return ChatDtos.ChatMessageDto.builder()
-                    .id(m.getId())
-                    .roomId(roomId)
-                    .senderUserId(sender.getId())
-                    .senderUsername(sender.getUsername())
-                    .senderName(sender.getFullName())
-                    .senderAvatarUrl(sender.getAvatarUrl())
-                    .senderRoles(senderRoles)
-                    .messageType(m.getMessageType())
-                    .content(m.isDeleted() ? "Tin nhắn đã bị xóa" : (m.isRecalled() ? "Tin nhắn đã được thu hồi" : m.getContent()))
-                    .recalled(m.isRecalled())
-                    .recalledAt(m.getRecalledAt())
-                    .edited(m.isEdited())
-                    .editedAt(m.getEditedAt())
-                    .deleted(m.isDeleted())
-                    .clientMessageId(m.getClientMessageId())
-                    .createdAt(m.getCreatedAt())
-                    .replyTo(replyDto)
-                    .attachments(activeContent ? attachmentsByMsg.getOrDefault(m.getId(), List.of()) : List.of())
-                    .pinned(activeContent && pinnedIds.contains(m.getId()))
-                    .readCount(readCount)
-                    .readByMe(isMine || readByViewerIds.contains(m.getId()))
-                    .deliveryStatus(deliveryStatus)
-                    .canEdit(canEdit)
-                    .canDelete(canDelete)
-                    .canRecall(canRecall)
-                    .canPin(activeContent && viewerCanPin)
-                    .build();
-        }).toList();
-    }
-
-    private ChatDtos.ChatPinnedMessageDto toPinnedDto(ChatPinnedMessage pin, ChatMember viewer) {
-        ChatDtos.ChatMessageDto msgDto = mapMessagesBatch(List.of(pin.getMessage()), viewer).get(0);
-        return ChatDtos.ChatPinnedMessageDto.builder()
-                .id(pin.getId())
-                .roomId(pin.getRoom().getId())
-                .messageId(pin.getMessage().getId())
-                .pinnedByUserId(pin.getPinnedBy().getId())
-                .pinnedByName(pin.getPinnedBy().getFullName())
-                .pinnedAt(pin.getPinnedAt())
-                .message(msgDto)
-                .build();
-    }
-
-    private boolean canPinInRoom(ChatRoom room, ChatMember member) {
-        if (room.getRoomType() == ChatRoomType.DIRECT) {
-            return true;
-        }
-        return isRoomOrSystemModerator(member);
-    }
-
-    private boolean canRecallMessage(ChatMessage message, ChatMember member) {
-        boolean isSender = Objects.equals(message.getSender().getId(), member.getUser().getId());
-        return isSender || isRoomOrSystemModerator(member);
-    }
-
-    private boolean canDeleteMessage(ChatMessage message, ChatMember member) {
-        boolean isSender = Objects.equals(message.getSender().getId(), member.getUser().getId());
-        return isSender || isRoomOrSystemModerator(member);
-    }
-
-    private boolean isRoomOrSystemModerator(ChatMember member) {
-        if (member.getMemberRole() == ChatMemberRole.OWNER || member.getMemberRole() == ChatMemberRole.ADMIN) {
-            return true;
-        }
-        if (member.getUser().getUserRoles() == null) {
-            return false;
-        }
-        return member.getUser().getUserRoles().stream()
-                .map(ur -> ur.getRole().getCode())
-                .anyMatch(code -> code == RoleCode.ADMIN || code == RoleCode.MANAGER);
-    }
 
     private String sanitizeMessageContent(String raw) {
         if (raw == null) {

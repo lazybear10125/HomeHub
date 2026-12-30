@@ -40,6 +40,7 @@ public class ChatRoomService {
     private final FileStorageService fileStorageService;
     private final NotificationService notificationService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final ChatRoomMapper chatRoomMapper;
 
     @Transactional
     public List<ChatDtos.ChatRoomDto> listMyRooms(Long currentUserId, String keyword) {
@@ -70,13 +71,13 @@ public class ChatRoomService {
             if (myMember == null) {
                 continue;
             }
-            ChatDtos.ChatRoomDto dto = toRoomDto(
+            ChatDtos.ChatRoomDto dto = chatRoomMapper.toRoomDto(
                     room,
                     myMember,
                     currentUserId,
                     memberCountMap.getOrDefault(room.getId(), 0L)
             );
-            if (!normalizedKeyword.isEmpty() && !matchesRoomKeyword(dto, normalizedKeyword)) {
+            if (!normalizedKeyword.isEmpty() && !chatRoomMapper.matchesRoomKeyword(dto, normalizedKeyword)) {
                 continue;
             }
             result.add(dto);
@@ -88,7 +89,7 @@ public class ChatRoomService {
             }
             if (a.getLastMessageAt() != null) return -1;
             if (b.getLastMessageAt() != null) return 1;
-            int rankDiff = Integer.compare(roomSortRank(a.getRoomType()), roomSortRank(b.getRoomType()));
+            int rankDiff = Integer.compare(chatRoomMapper.roomSortRank(a.getRoomType()), chatRoomMapper.roomSortRank(b.getRoomType()));
             if (rankDiff != 0) return rankDiff;
             if (a.getFloorNumber() != null && b.getFloorNumber() != null) {
                 return Integer.compare(a.getFloorNumber(), b.getFloorNumber());
@@ -104,14 +105,14 @@ public class ChatRoomService {
         ChatMember myMember = requireActiveMembership(roomId, currentUserId);
         ChatRoom room = myMember.getRoom();
         long count = chatMemberRepository.countByRoomIdAndActiveTrue(roomId);
-        return toRoomDto(room, myMember, currentUserId, count);
+        return chatRoomMapper.toRoomDto(room, myMember, currentUserId, count);
     }
 
     @Transactional(readOnly = true)
     public List<ChatDtos.ChatMemberDto> listRoomMembers(Long currentUserId, Long roomId) {
         requireActiveMembership(roomId, currentUserId);
         return chatMemberRepository.findActiveWithUsersByRoomId(roomId).stream()
-                .map(this::toMemberDto)
+                .map(chatRoomMapper::toMemberDto)
                 .toList();
     }
 
@@ -120,7 +121,7 @@ public class ChatRoomService {
         ChatMember requester = requireActiveMembership(roomId, currentUserId);
         requireGroupModerator(requester, requester.getRoom());
         return chatMemberRepository.findBannedWithUsersByRoomId(roomId).stream()
-                .map(this::toMemberDto)
+                .map(chatRoomMapper::toMemberDto)
                 .toList();
     }
 
@@ -131,7 +132,7 @@ public class ChatRoomService {
                 .stream()
                 .filter(u -> u.getDeletedAt() == null && !Objects.equals(u.getId(), currentUserId))
                 .map(u -> userRepository.findByIdWithRoles(u.getId()).orElse(u))
-                .map(this::toUserSummary)
+                .map(chatRoomMapper::toUserSummary)
                 .toList();
     }
 
@@ -165,7 +166,7 @@ public class ChatRoomService {
         notifyRoomUpdatedToUser(targetUser.getUsername(), room.getId());
 
         long count = chatMemberRepository.countByRoomIdAndActiveTrue(room.getId());
-        return toRoomDto(room, myMember, currentUserId, count);
+        return chatRoomMapper.toRoomDto(room, myMember, currentUserId, count);
     }
 
     @Transactional
@@ -206,14 +207,14 @@ public class ChatRoomService {
         }
 
         long count = chatMemberRepository.countByRoomIdAndActiveTrue(room.getId());
-        return toRoomDto(room, ownerMember, currentUserId, count);
+        return chatRoomMapper.toRoomDto(room, ownerMember, currentUserId, count);
     }
 
     @Transactional
     public ChatDtos.ChatRoomDto updateCustomGroup(Long currentUserId, Long roomId, ChatDtos.UpdateRoomRequest req) {
         ChatMember requester = requireActiveMembership(roomId, currentUserId);
         ChatRoom room = requester.getRoom();
-        if (!canEditRoomInfo(room, requester)) {
+        if (!chatRoomMapper.canEditRoomInfo(room, requester)) {
             throw new ForbiddenException("Bạn không có quyền chỉnh sửa thông tin nhóm chat này");
         }
         String name = sanitizeRoomText(req.getName());
@@ -227,14 +228,14 @@ public class ChatRoomService {
 
         broadcastRoomUpdated(roomId);
         long count = chatMemberRepository.countByRoomIdAndActiveTrue(roomId);
-        return toRoomDto(room, requester, currentUserId, count);
+        return chatRoomMapper.toRoomDto(room, requester, currentUserId, count);
     }
 
     @Transactional
     public ChatDtos.ChatRoomDto updateGroupAvatar(Long currentUserId, Long roomId, MultipartFile file) {
         ChatMember requester = requireActiveMembership(roomId, currentUserId);
         ChatRoom room = requester.getRoom();
-        if (!canEditRoomInfo(room, requester)) {
+        if (!chatRoomMapper.canEditRoomInfo(room, requester)) {
             throw new ForbiddenException("Bạn không có quyền đổi ảnh đại diện nhóm chat này");
         }
         FileStorageService.StoredFile stored = fileStorageService.storeImage(file);
@@ -243,7 +244,7 @@ public class ChatRoomService {
 
         broadcastRoomUpdated(roomId);
         long count = chatMemberRepository.countByRoomIdAndActiveTrue(roomId);
-        return toRoomDto(room, requester, currentUserId, count);
+        return chatRoomMapper.toRoomDto(room, requester, currentUserId, count);
     }
 
     @Transactional
@@ -401,7 +402,7 @@ public class ChatRoomService {
         if (room.getRoomType() == ChatRoomType.DIRECT) {
             throw new BusinessException("Đối với chat 1-1, vui lòng dùng chức năng Chặn người dùng");
         }
-        if (!canModerateRoom(room, requester)) {
+        if (!chatRoomMapper.canModerateRoom(room, requester)) {
             throw new ForbiddenException("Bạn không có quyền xử lý vi phạm trong phòng chat này");
         }
         if (Objects.equals(currentUserId, targetUserId)) {
@@ -413,7 +414,7 @@ public class ChatRoomService {
         if (targetMember.getMemberRole() == ChatMemberRole.OWNER) {
             throw new ForbiddenException("Không thể hạn chế trưởng nhóm");
         }
-        if (room.isSystemDefault() && hasManagementSystemRole(targetMember.getUser())) {
+        if (room.isSystemDefault() && chatRoomMapper.hasManagementSystemRole(targetMember.getUser())) {
             throw new ForbiddenException("Không thể hạn chế tài khoản Ban quản lý");
         }
 
@@ -431,7 +432,7 @@ public class ChatRoomService {
 
         notifyRoomUpdatedToUser(targetMember.getUser().getUsername(), roomId);
         broadcastRoomUpdated(roomId);
-        return toMemberDto(targetMember);
+        return chatRoomMapper.toMemberDto(targetMember);
     }
 
     @Transactional
@@ -484,7 +485,7 @@ public class ChatRoomService {
         myMember.setMuted(muted);
         chatMemberRepository.save(myMember);
         long count = chatMemberRepository.countByRoomIdAndActiveTrue(roomId);
-        return toRoomDto(myMember.getRoom(), myMember, currentUserId, count);
+        return chatRoomMapper.toRoomDto(myMember.getRoom(), myMember, currentUserId, count);
     }
 
     @Transactional
@@ -564,30 +565,6 @@ public class ChatRoomService {
         }
     }
 
-    private boolean canEditRoomInfo(ChatRoom room, ChatMember requester) {
-        if (room.getRoomType() == ChatRoomType.DIRECT) {
-            return false;
-        }
-        if (room.getRoomType() == ChatRoomType.CUSTOM_GROUP) {
-            return requester.getMemberRole() == ChatMemberRole.OWNER || requester.getMemberRole() == ChatMemberRole.ADMIN;
-        }
-        return hasManagementSystemRole(requester.getUser());
-    }
-
-    private boolean canModerateRoom(ChatRoom room, ChatMember requester) {
-        if (room.getRoomType() == ChatRoomType.DIRECT) {
-            return false;
-        }
-        if (room.getRoomType() == ChatRoomType.CUSTOM_GROUP) {
-            return requester.getMemberRole() == ChatMemberRole.OWNER || requester.getMemberRole() == ChatMemberRole.ADMIN;
-        }
-        return hasManagementSystemRole(requester.getUser());
-    }
-
-    private boolean hasManagementSystemRole(User user) {
-        List<RoleCode> roles = extractRoles(user);
-        return roles.contains(RoleCode.ADMIN) || roles.contains(RoleCode.MANAGER);
-    }
 
     private String sanitizeRoomText(String input) {
         if (input == null) return "";
@@ -601,158 +578,6 @@ public class ChatRoomService {
             throw new BusinessException("Tài khoản người dùng hiện không hoạt động");
         }
         return user;
-    }
-
-    private ChatDtos.ChatRoomDto toRoomDto(ChatRoom room,
-                                           ChatMember myMember,
-                                           Long currentUserId,
-                                           long memberCount) {
-        long afterId = myMember.getLastReadMessageId() != null ? myMember.getLastReadMessageId() : 0L;
-        long unreadCount = chatMessageRepository.countUnreadMessages(room.getId(), afterId, currentUserId);
-        int pinnedCount = chatPinnedMessageRepository.findActivePinnedMessageIdsByRoomId(room.getId()).size();
-
-        ChatDtos.ChatUserSummaryDto otherUser = null;
-        String displayName = room.getName();
-        String avatarUrl = room.getAvatarUrl();
-        boolean blockedByMe = false;
-        boolean blockedByOther = false;
-
-        if (room.getRoomType() == ChatRoomType.DIRECT) {
-            List<ChatMember> members = chatMemberRepository.findActiveWithUsersByRoomId(room.getId());
-            for (ChatMember m : members) {
-                if (!Objects.equals(m.getUser().getId(), currentUserId)) {
-                    otherUser = toUserSummary(m.getUser());
-                    displayName = m.getUser().getFullName();
-                    if (avatarUrl == null || avatarUrl.isBlank()) {
-                        avatarUrl = m.getUser().getAvatarUrl();
-                    }
-                    blockedByMe = chatUserBlockRepository.existsByBlockerUserIdAndBlockedUserId(currentUserId, m.getUser().getId());
-                    blockedByOther = chatUserBlockRepository.existsByBlockerUserIdAndBlockedUserId(m.getUser().getId(), currentUserId);
-                    break;
-                }
-            }
-        }
-
-        boolean isCustomGroup = room.getRoomType() == ChatRoomType.CUSTOM_GROUP && !room.isSystemDefault();
-        boolean canManageMembers = isCustomGroup
-                && (myMember.getMemberRole() == ChatMemberRole.OWNER || myMember.getMemberRole() == ChatMemberRole.ADMIN);
-
-        return ChatDtos.ChatRoomDto.builder()
-                .id(room.getId())
-                .roomCode(room.getRoomCode())
-                .name(displayName)
-                .description(room.getDescription())
-                .avatarUrl(avatarUrl)
-                .roomType(room.getRoomType())
-                .floorNumber(room.getFloorNumber())
-                .systemDefault(room.isSystemDefault())
-                .privateRoom(room.isPrivateRoom())
-                .memberCount(memberCount)
-                .unreadCount(unreadCount)
-                .myRole(myMember.getMemberRole())
-                .muted(myMember.isMuted())
-                .restricted(myMember.isRestricted())
-                .restrictedReason(myMember.getRestrictedReason())
-                .blockedByMe(blockedByMe)
-                .blockedByOther(blockedByOther)
-                .otherUser(otherUser)
-                .lastMessageId(room.getLastMessageId())
-                .lastMessageSenderName(room.getLastMessageSenderName())
-                .lastMessagePreview(room.getLastMessagePreview())
-                .lastMessageAt(room.getLastMessageAt())
-                .pinnedCount(pinnedCount)
-                .canManageMembers(canManageMembers)
-                .canEditRoom(canEditRoomInfo(room, myMember))
-                .canModerate(canModerateRoom(room, myMember))
-                .canLeave(isCustomGroup)
-                .build();
-    }
-
-    public ChatDtos.ChatMemberDto toMemberDto(ChatMember member) {
-        User u = member.getUser();
-        List<RoleCode> roles = extractRoles(u);
-        return ChatDtos.ChatMemberDto.builder()
-                .userId(u.getId())
-                .username(u.getUsername())
-                .fullName(u.getFullName())
-                .avatarUrl(u.getAvatarUrl())
-                .primaryRole(pickPrimaryRole(roles))
-                .roles(roles)
-                .memberRole(member.getMemberRole())
-                .autoManaged(member.isAutoManaged())
-                .online(chatPresenceService.isUserOnline(u.getId()))
-                .banned(member.isBanned())
-                .restricted(member.isRestricted())
-                .restrictedReason(member.getRestrictedReason())
-                .joinedAt(member.getJoinedAt())
-                .lastReadMessageId(member.getLastReadMessageId())
-                .build();
-    }
-
-    public ChatDtos.ChatUserSummaryDto toUserSummary(User u) {
-        List<RoleCode> roles = extractRoles(u);
-        return ChatDtos.ChatUserSummaryDto.builder()
-                .userId(u.getId())
-                .username(u.getUsername())
-                .fullName(u.getFullName())
-                .avatarUrl(u.getAvatarUrl())
-                .primaryRole(pickPrimaryRole(roles))
-                .roles(roles)
-                .online(chatPresenceService.isUserOnline(u.getId()))
-                .build();
-    }
-
-    private List<RoleCode> extractRoles(User user) {
-        if (user.getUserRoles() == null) {
-            return List.of();
-        }
-        return user.getUserRoles().stream()
-                .map(UserRole::getRole)
-                .filter(Objects::nonNull)
-                .map(r -> r.getCode())
-                .filter(Objects::nonNull)
-                .distinct()
-                .sorted()
-                .toList();
-    }
-
-    private RoleCode pickPrimaryRole(List<RoleCode> roles) {
-        for (RoleCode priority : List.of(RoleCode.ADMIN, RoleCode.MANAGER, RoleCode.ACCOUNTANT, RoleCode.TECHNICIAN, RoleCode.RESIDENT)) {
-            if (roles.contains(priority)) {
-                return priority;
-            }
-        }
-        return roles.isEmpty() ? null : roles.get(0);
-    }
-
-    private boolean matchesRoomKeyword(ChatDtos.ChatRoomDto dto, String keyword) {
-        if (dto.getName() != null && dto.getName().toLowerCase(Locale.ROOT).contains(keyword)) {
-            return true;
-        }
-        if (dto.getDescription() != null && dto.getDescription().toLowerCase(Locale.ROOT).contains(keyword)) {
-            return true;
-        }
-        if (dto.getOtherUser() != null) {
-            String fullName = dto.getOtherUser().getFullName();
-            String username = dto.getOtherUser().getUsername();
-            if ((fullName != null && fullName.toLowerCase(Locale.ROOT).contains(keyword))
-                    || (username != null && username.toLowerCase(Locale.ROOT).contains(keyword))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private int roomSortRank(ChatRoomType type) {
-        if (type == null) return 99;
-        return switch (type) {
-            case COMMUNITY -> 1;
-            case INTERNAL_MANAGEMENT -> 2;
-            case INTERNAL_TECHNICIAN -> 3;
-            case DIRECT -> 4;
-            case CUSTOM_GROUP -> 5;
-            case FLOOR -> 6;
-        };
     }
 
     private void notifyAddedToGroup(User target, User actor, ChatRoom room) {
