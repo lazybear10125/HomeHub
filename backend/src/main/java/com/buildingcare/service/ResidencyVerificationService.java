@@ -63,6 +63,8 @@ public class ResidencyVerificationService {
     private final ApplicationEventPublisher eventPublisher;
     private final ResidencyLookupService residencyLookupService;
     private final ResidencyMapper residencyMapper;
+    private final ResidencyLifecycleService residencyLifecycleService;
+    private final ResidencyOfflineAccountService residencyOfflineAccountService;
 
     @Transactional(readOnly = true)
     public List<ResidencyDtos.ApartmentDirectoryItemDto> getApartmentDirectory() {
@@ -799,163 +801,19 @@ public class ResidencyVerificationService {
     @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public int expireOverdueTenancies() {
-        LocalDate today = LocalDate.now();
-        List<ApartmentResident> overdue = apartmentResidentRepository.findExpiredActiveTenancies(
-                RelationshipType.TENANT, today);
-        if (overdue.isEmpty()) {
-            return 0;
-        }
-        for (ApartmentResident link : overdue) {
-            link.setActive(false);
-            link.setStatus(ResidencyStatus.EXPIRED);
-            link.setNote(appendNote(link.getNote(), "Hợp đồng thuê hết hạn ngày " + link.getEndDate()));
-            apartmentResidentRepository.save(link);
-
-            refreshApartmentOccupancy(link.getApartment());
-            deactivateResidentVehiclesIfNoActiveRelation(link.getApartment(), link.getResident(),
-                    "Tự động ngừng xe do hợp đồng thuê hết hạn ngày " + link.getEndDate());
-            recordLog(link.getApartment(), link.getResident(), link.getSourceRequestId(), "RESIDENCY",
-                    "TENANCY_EXPIRED", null,
-                    "Hợp đồng thuê căn hộ " + link.getApartment().getApartmentCode() + " hết hạn");
-
-            notificationService.notifyUser(
-                    link.getResident().getUser(),
-                    "Hợp đồng thuê căn hộ " + link.getApartment().getApartmentCode() + " đã hết hạn",
-                    "Quan hệ thuê căn hộ " + link.getApartment().getApartmentCode()
-                            + " đã chuyển sang trạng thái hết hạn. Vui lòng liên hệ Ban quản lý nếu gia hạn.",
-                    NotificationType.RESIDENCY,
-                    "APARTMENT_RESIDENT",
-                    link.getId());
-            if (link.getResident().getUser() != null) {
-                eventPublisher.publishEvent(new ChatMembershipSyncEvent(link.getResident().getUser().getId()));
-            }
-        }
-        return overdue.size();
+        return residencyLifecycleService.expireOverdueTenancies();
     }
 
     @Transactional
     public BuildingDtos.ResidencyItemDto renewTenancy(Long residencyId, ResidencyDtos.RenewTenancyRequest dto) {
-        ApartmentResident current = apartmentResidentRepository.findById(residencyId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản ghi thuê căn hộ"));
-        if (current.getRelationshipType() != RelationshipType.TENANT) {
-            throw new BusinessException("Chỉ áp dụng gia hạn cho quan hệ thuê căn hộ");
-        }
-        if (dto.getNewEndDate().isBefore(dto.getNewStartDate())) {
-            throw new BusinessException("Ngày kết thúc gia hạn phải sau ngày bắt đầu");
-        }
-
-        User manager = findUserOrThrow(SecurityUtils.getCurrentUserId());
-        LocalDateTime now = LocalDateTime.now();
-
-        if (current.isActive()) {
-            current.setActive(false);
-            current.setStatus(ResidencyStatus.ENDED);
-            if (current.getEndDate() == null || current.getEndDate().isAfter(dto.getNewStartDate())) {
-                current.setEndDate(dto.getNewStartDate());
-            }
-            current.setNote(appendNote(current.getNote(), "Gia hạn sang kỳ mới"));
-            apartmentResidentRepository.save(current);
-        }
-
-        ApartmentResident renewed = ApartmentResident.builder()
-                .apartment(current.getApartment())
-                .resident(current.getResident())
-                .relationshipType(RelationshipType.TENANT)
-                .startDate(dto.getNewStartDate())
-                .endDate(dto.getNewEndDate())
-                .primaryResident(current.isPrimaryResident())
-                .active(true)
-                .status(ResidencyStatus.ACTIVE)
-                .landlordName(current.getLandlordName())
-                .landlordPhone(current.getLandlordPhone())
-                .sourceRequestId(current.getSourceRequestId())
-                .approvedBy(manager)
-                .approvedAt(now)
-                .note(trimOrNull(dto.getNote()) != null ? dto.getNote().trim() : "Gia hạn hợp đồng thuê")
-                .build();
-        renewed = apartmentResidentRepository.save(renewed);
-
-        if (current.getApartment().getStatus() == ApartmentStatus.EMPTY) {
-            current.getApartment().setStatus(ApartmentStatus.OCCUPIED);
-            apartmentRepository.save(current.getApartment());
-        }
-
-        recordLog(current.getApartment(), current.getResident(), current.getSourceRequestId(), "RESIDENCY",
-                "TENANCY_EXTENDED", manager,
-                "Gia hạn hợp đồng thuê đến ngày " + dto.getNewEndDate());
-
-        notificationService.notifyUser(
-                current.getResident().getUser(),
-                "Gia hạn thuê căn hộ " + current.getApartment().getApartmentCode(),
-                "Hợp đồng thuê căn hộ " + current.getApartment().getApartmentCode()
-                        + " đã được gia hạn đến ngày " + dto.getNewEndDate() + ".",
-                NotificationType.RESIDENCY,
-                "APARTMENT_RESIDENT",
-                renewed.getId());
-
-        if (current.getResident().getUser() != null) {
-            eventPublisher.publishEvent(new ChatMembershipSyncEvent(current.getResident().getUser().getId()));
-        }
-
-        return toResidencyDto(renewed);
+        return residencyLifecycleService.renewTenancy(residencyId, dto);
     }
 
     @Transactional
     public ResidencyDtos.ApartmentOwnerDto endOwnership(Long ownerId, ResidencyDtos.EndOwnershipRequest dto) {
-        ApartmentOwner owner = apartmentOwnerRepository.findById(ownerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản ghi chủ sở hữu"));
-        if (!owner.isActive()) {
-            throw new BusinessException("Quan hệ sở hữu này đã kết thúc trước đó");
-        }
-        if (dto.getEndDate().isBefore(owner.getStartDate())) {
-            throw new BusinessException("Ngày kết thúc không thể trước ngày bắt đầu sở hữu");
-        }
-        User manager = findUserOrThrow(SecurityUtils.getCurrentUserId());
-        owner.setActive(false);
-        owner.setVerificationStatus("ENDED");
-        owner.setEndDate(dto.getEndDate());
-        if (dto.getNote() != null && !dto.getNote().isBlank()) {
-            owner.setNote(dto.getNote().trim());
-        }
-        owner = apartmentOwnerRepository.save(owner);
-        deactivateResidentVehiclesIfNoActiveRelation(owner.getApartment(), owner.getResident(),
-                "Tự động ngừng xe do kết thúc quyền sở hữu căn hộ " + owner.getApartment().getApartmentCode());
-
-        recordLog(owner.getApartment(), owner.getResident(), owner.getSourceRequestId(), "OWNERSHIP",
-                "OWNERSHIP_ENDED", manager,
-                "Kết thúc quyền sở hữu căn hộ " + owner.getApartment().getApartmentCode());
-
-        if (owner.getResident().getUser() != null) {
-            eventPublisher.publishEvent(new ChatMembershipSyncEvent(owner.getResident().getUser().getId()));
-        }
-
-        return toOwnerDto(owner);
+        return residencyLifecycleService.endOwnership(ownerId, dto);
     }
 
-    private void deactivateResidentVehiclesIfNoActiveRelation(Apartment apartment, Resident resident, String reason) {
-        boolean stillResident = apartmentResidentRepository.existsByApartmentIdAndResidentIdAndActiveTrue(
-                apartment.getId(), resident.getId());
-        boolean stillOwner = apartmentOwnerRepository.existsByApartmentIdAndResidentIdAndActiveTrue(
-                apartment.getId(), resident.getId());
-        if (stillResident || stillOwner) {
-            return;
-        }
-        List<Vehicle> activeVehicles = vehicleRepository.findByApartmentIdAndResidentIdAndStatus(
-                apartment.getId(), resident.getId(), VehicleStatus.ACTIVE);
-        if (activeVehicles.isEmpty()) {
-            return;
-        }
-        LocalDate today = LocalDate.now();
-        for (Vehicle vehicle : activeVehicles) {
-            vehicle.setStatus(VehicleStatus.INACTIVE);
-            vehicle.setDeactivatedAt(today);
-            vehicle.setNote(reason);
-            vehicleRepository.save(vehicle);
-            activityLogService.log(null, "SYSTEM", "AUTO_DEACTIVATE_VEHICLE",
-                    "VEHICLE", vehicle.getId(),
-                    "Ngừng xe " + vehicle.getLicensePlate() + ": " + reason);
-        }
-    }
 
     // --- Internal Helpers ---
 
@@ -1118,138 +976,14 @@ public class ResidencyVerificationService {
     }
 
     private Resident resolveOrCreateOfflineResident(String fullName, String email, String phone, String idCard) {
-        if (idCard != null) {
-            Optional<Resident> byIdCard = residentRepository.findFirstByIdCardNumberAndDeletedAtIsNull(idCard);
-            if (byIdCard.isPresent()) {
-                return ensureUserLinkedToResident(byIdCard.get(), fullName, email, phone);
-            }
-        }
-        if (email != null) {
-            Optional<User> existingUser = userRepository.findByEmailWithRoles(email);
-            if (existingUser.isPresent()) {
-                User u = existingUser.get();
-                return residentRepository.findByUserIdAndDeletedAtIsNull(u.getId())
-                        .orElseGet(() -> residentRepository.save(Resident.builder()
-                                .user(u)
-                                .fullName(fullName)
-                                .phone(phone)
-                                .email(email)
-                                .idCardNumber(idCard)
-                                .status("ACTIVE")
-                                .build()));
-            }
-        }
-        Optional<User> userByPhone = userRepository.findByPhoneWithRoles(phone);
-        if (userByPhone.isPresent()) {
-            User u = userByPhone.get();
-            return residentRepository.findByUserIdAndDeletedAtIsNull(u.getId())
-                    .orElseGet(() -> residentRepository.save(Resident.builder()
-                            .user(u)
-                            .fullName(fullName)
-                            .phone(phone)
-                            .email(email != null ? email : u.getEmail())
-                            .idCardNumber(idCard)
-                            .status("ACTIVE")
-                            .build()));
-        }
-        Optional<Resident> orphanResident = residentRepository.findFirstByPhoneAndUserIsNullAndDeletedAtIsNull(phone);
-        if (orphanResident.isEmpty() && email != null) {
-            orphanResident = residentRepository.findFirstByEmailIgnoreCaseAndUserIsNullAndDeletedAtIsNull(email);
-        }
-        if (orphanResident.isPresent()) {
-            Resident existing = orphanResident.get();
-            if (idCard != null && (existing.getIdCardNumber() == null || existing.getIdCardNumber().isBlank())) {
-                existing.setIdCardNumber(idCard);
-                residentRepository.save(existing);
-            }
-            return ensureUserLinkedToResident(existing, fullName, email, phone);
-        }
-
-        User newUser = createOfflineResidentUser(fullName, email, phone);
-        return residentRepository.save(Resident.builder()
-                .user(newUser)
-                .fullName(fullName)
-                .phone(phone)
-                .email(email != null ? email : newUser.getEmail())
-                .idCardNumber(idCard)
-                .status("ACTIVE")
-                .build());
-    }
-
-    private Resident ensureUserLinkedToResident(Resident resident, String fullName, String email, String phone) {
-        if (resident.getUser() != null) {
-            return resident;
-        }
-        User user = createOfflineResidentUser(
-                fullName,
-                email != null ? email : trimLowerOrNull(resident.getEmail()),
-                phone != null ? phone : resident.getPhone());
-        resident.setUser(user);
-        return residentRepository.save(resident);
-    }
-
-    private User createOfflineResidentUser(String fullName, String email, String phone) {
-        String baseUsername = email != null
-                ? email.split("@")[0].replaceAll("[^a-zA-Z0-9._-]", "")
-                : "res_" + phone.replaceAll("\\D", "");
-        if (baseUsername.isBlank()) {
-            baseUsername = "resident";
-        }
-        String candidate = baseUsername;
-        int suffix = 1;
-        while (userRepository.existsByUsernameAndDeletedAtIsNull(candidate)) {
-            candidate = baseUsername + suffix++;
-        }
-        if (email != null && userRepository.existsByEmailAndDeletedAtIsNull(email)) {
-            throw new ConflictException("Email " + email + " đã thuộc về một tài khoản khác");
-        }
-        if (phone != null && userRepository.existsByPhoneAndDeletedAtIsNull(phone)) {
-            throw new ConflictException("Số điện thoại " + phone + " đã thuộc về một tài khoản khác");
-        }
-        Role residentRole = roleRepository.findByCode(RoleCode.RESIDENT)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vai trò RESIDENT"));
-        String randomSecret = UUID.randomUUID().toString();
-        User user = User.builder()
-                .username(candidate)
-                .passwordHash(passwordEncoder.encode(randomSecret))
-                .fullName(fullName)
-                .email(email)
-                .phone(phone)
-                .status(UserStatus.ACTIVE)
-                .build();
-        user.getUserRoles().add(UserRole.builder().user(user).role(residentRole).build());
-        User saved = userRepository.save(user);
-        try {
-            if (email != null && emailService.isSmtpConfigured()) {
-                authService.createAndEmailResetLink(saved, false);
-            }
-        } catch (RuntimeException ex) {
-            log.warn("Could not dispatch activation email for offline resident {}: {}", candidate, ex.getMessage());
-        }
-        return saved;
+        return residencyOfflineAccountService.resolveOrCreateOfflineResident(fullName, email, phone, idCard);
     }
 
     @Transactional
     public Map<String, Object> issueResidentActivation(Long residentId) {
-        Resident resident = residentRepository.findByIdAndDeletedAtIsNull(residentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cư dân"));
-        User user = resident.getUser();
-        if (user == null) {
-            throw new BusinessException("Cư dân chưa được liên kết với tài khoản đăng nhập");
-        }
-        AuthService.ResetLinkDispatch dispatch = authService.createAndEmailResetLink(user, false);
-        User actor = findUserOrThrow(SecurityUtils.getCurrentUserId());
-        activityLogService.log(actor.getId(), actor.getUsername(), "ISSUE_ACTIVATION",
-                "RESIDENT", resident.getId(),
-                "Cấp liên kết kích hoạt tài khoản cho cư dân " + resident.getFullName());
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("username", user.getUsername());
-        result.put("emailSent", dispatch.emailDelivered());
-        if (!dispatch.emailDelivered()) {
-            result.put("activationLink", dispatch.resetLink());
-        }
-        return result;
+        return residencyOfflineAccountService.issueResidentActivation(residentId);
     }
+
 
     private RelationshipType mapRelationshipType(ResidencyRequestType type) {
         return switch (type) {
