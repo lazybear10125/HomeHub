@@ -40,6 +40,7 @@ import java.util.Set;
 public class BuildingService {
 
     private final BuildingFloorService buildingFloorService;
+    private final BuildingMapper buildingMapper;
     private final FloorRepository floorRepository;
     private final ApartmentRepository apartmentRepository;
     private final ResidentRepository residentRepository;
@@ -109,7 +110,7 @@ public class BuildingService {
             throw new ResourceNotFoundException("Không tìm thấy tầng");
         }
         return apartmentRepository.findByFloorIdAndDeletedAtIsNullOrderByApartmentCodeAsc(floorId).stream()
-                .map(a -> toApartmentDto(a, false))
+                .map(a -> buildingMapper.toApartmentDto(a, false))
                 .toList();
     }
 
@@ -124,7 +125,7 @@ public class BuildingService {
                                                                        Pageable pageable) {
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
         Page<Apartment> page = apartmentRepository.searchApartments(kw, buildingId, floorId, floorNumber, status, pageable);
-        return PageResponse.from(page, a -> toApartmentDto(a, false));
+        return PageResponse.from(page, a -> buildingMapper.toApartmentDto(a, false));
     }
 
     @Transactional(readOnly = true)
@@ -134,7 +135,7 @@ public class BuildingService {
         if (SecurityUtils.hasRole(RoleCode.RESIDENT) && !SecurityUtils.hasAnyRole(RoleCode.ADMIN, RoleCode.MANAGER, RoleCode.ACCOUNTANT)) {
             requireResidentApartmentAccess(SecurityUtils.getCurrentUserId(), id);
         }
-        return toApartmentDto(apartment, true);
+        return buildingMapper.toApartmentDto(apartment, true);
     }
 
     @Transactional
@@ -163,7 +164,7 @@ public class BuildingService {
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "CREATE_APARTMENT", "APARTMENT", apartment.getId(), "Tạo căn hộ " + loc.apartmentCode());
         eventPublisher.publishEvent(new SyncChangeEvent("APARTMENTS", apartment.getId(), "UPSERT"));
-        return toApartmentDto(apartment, false);
+        return buildingMapper.toApartmentDto(apartment, false);
     }
 
     @Transactional
@@ -178,7 +179,7 @@ public class BuildingService {
                 || !apartment.getApartmentNumber().equalsIgnoreCase(loc.apartmentNumber())
                 || !previousCode.equalsIgnoreCase(loc.apartmentCode());
 
-        if (locationChanged && hasApartmentUsageHistory(id)) {
+        if (locationChanged && buildingMapper.hasApartmentUsageHistory(id)) {
             throw new BusinessException("Căn hộ " + previousCode
                     + " đã có dữ liệu liên kết (cư dân, chủ sở hữu, yêu cầu, phương tiện, hóa đơn hoặc phản ánh), "
                     + "không được phép thay đổi Tòa nhà / Tầng / Số căn hộ / Mã căn hộ");
@@ -212,7 +213,7 @@ public class BuildingService {
                 "UPDATE_APARTMENT", "APARTMENT", apartment.getId(),
                 "Cập nhật căn hộ " + previousCode + " -> " + apartment.getApartmentCode());
         eventPublisher.publishEvent(new SyncChangeEvent("APARTMENTS", apartment.getId(), "UPSERT"));
-        return toApartmentDto(apartment, false);
+        return buildingMapper.toApartmentDto(apartment, false);
     }
 
     @Transactional
@@ -245,7 +246,7 @@ public class BuildingService {
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
         String st = (status == null || status.isBlank()) ? null : status.trim();
         Page<Resident> page = residentRepository.searchResidents(kw, st, pageable);
-        return PageResponse.from(page, r -> toResidentDto(r, true));
+        return PageResponse.from(page, r -> buildingMapper.toResidentDto(r, true));
     }
 
     @Transactional(readOnly = true)
@@ -257,7 +258,7 @@ public class BuildingService {
                 throw new ForbiddenException("Bạn không có quyền xem thông tin cư dân khác");
             }
         }
-        return toResidentDto(resident, true);
+        return buildingMapper.toResidentDto(resident, true);
     }
 
     @Transactional
@@ -284,7 +285,7 @@ public class BuildingService {
         activityLogService.log(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentUser().getUsername(),
                 "CREATE_RESIDENT", "RESIDENT", resident.getId(), "Thêm cư dân " + resident.getFullName());
         eventPublisher.publishEvent(new SyncChangeEvent("RESIDENTS", resident.getId(), "UPSERT"));
-        return toResidentDto(resident, false);
+        return buildingMapper.toResidentDto(resident, false);
     }
 
     @Transactional
@@ -313,7 +314,7 @@ public class BuildingService {
         }
         resident = residentRepository.save(resident);
         eventPublisher.publishEvent(new SyncChangeEvent("RESIDENTS", resident.getId(), "UPSERT"));
-        return toResidentDto(resident, true);
+        return buildingMapper.toResidentDto(resident, true);
     }
 
     @Transactional
@@ -393,7 +394,7 @@ public class BuildingService {
         if (resident.getUser() != null) {
             eventPublisher.publishEvent(new ChatMembershipSyncEvent(resident.getUser().getId()));
         }
-        return toResidencyDto(link);
+        return buildingMapper.toResidencyDto(link);
     }
 
     @Transactional
@@ -422,7 +423,7 @@ public class BuildingService {
         if (link.getResident().getUser() != null) {
             eventPublisher.publishEvent(new ChatMembershipSyncEvent(link.getResident().getUser().getId()));
         }
-        return toResidencyDto(link);
+        return buildingMapper.toResidencyDto(link);
     }
 
     @Transactional
@@ -469,7 +470,7 @@ public class BuildingService {
         if (currentLink.getResident().getUser() != null) {
             eventPublisher.publishEvent(new ChatMembershipSyncEvent(currentLink.getResident().getUser().getId()));
         }
-        return toResidencyDto(newLink);
+        return buildingMapper.toResidencyDto(newLink);
     }
 
     private void deactivateResidentVehiclesIfNoActiveRelation(Apartment apartment, Resident resident, String reason) {
@@ -548,7 +549,7 @@ public class BuildingService {
                             .filter(ar -> ar.isActive() && ar.getApartment() != null && ar.getApartment().getDeletedAt() == null)
                             .forEach(ar -> map.putIfAbsent(ar.getApartment().getId(), ar.getApartment()));
                     return map.values().stream()
-                            .map(apt -> toApartmentDto(apt, true))
+                            .map(apt -> buildingMapper.toApartmentDto(apt, true))
                             .toList();
                 })
                 .orElse(List.of());
@@ -557,7 +558,7 @@ public class BuildingService {
     @Transactional(readOnly = true)
     public BuildingDtos.ResidentResponse getMyResidentProfile() {
         return findResidentByUserId(SecurityUtils.getCurrentUserId())
-                .map(resident -> toResidentDto(resident, true))
+                .map(resident -> buildingMapper.toResidentDto(resident, true))
                 .orElse(null);
     }
 
@@ -666,15 +667,6 @@ public class BuildingService {
         return bCode + floorPart + normalizedApartmentNumber;
     }
 
-    private boolean hasApartmentUsageHistory(Long apartmentId) {
-        return apartmentOwnerRepository.existsByApartmentId(apartmentId)
-                || apartmentResidentRepository.existsByApartmentId(apartmentId)
-                || residencyRequestRepository.existsByApartmentId(apartmentId)
-                || vehicleRepository.existsByApartmentId(apartmentId)
-                || invoiceRepository.existsByApartmentId(apartmentId)
-                || complaintRepository.existsByApartmentId(apartmentId);
-    }
-
     private record ResolvedApartmentLocation(
             Building building,
             Floor floor,
@@ -686,178 +678,4 @@ public class BuildingService {
         return buildingFloorService.toFloorDto(floor);
     }
 
-    private BuildingDtos.ApartmentResponse toApartmentDto(Apartment a, boolean includeDetails) {
-        List<ApartmentResident> activeLinks = apartmentResidentRepository.findHistoryByApartmentId(a.getId());
-        List<BuildingDtos.ResidencyItemDto> activeOnly = activeLinks.stream()
-                .filter(ApartmentResident::isActive)
-                .map(this::toResidencyDto)
-                .toList();
-        List<ApartmentOwner> ownerLinks = apartmentOwnerRepository.findHistoryByApartmentId(a.getId());
-        List<ResidencyDtos.ApartmentOwnerDto> activeOwners = ownerLinks.stream()
-                .filter(ApartmentOwner::isActive)
-                .map(this::toOwnerDto)
-                .toList();
-        Building b = a.getBuilding() != null ? a.getBuilding() : a.getFloor().getBuilding();
-        List<ResidencyDtos.ResidencyRequestResponse> pendingRequests = includeDetails
-                ? residencyRequestRepository.findByApartmentIdAndStatusInWithDetails(
-                                a.getId(),
-                                List.of(ResidencyRequestStatus.PENDING, ResidencyRequestStatus.NEED_MORE_INFO))
-                        .stream()
-                        .map(rr -> ResidencyDtos.ResidencyRequestResponse.builder()
-                                .id(rr.getId())
-                                .residentId(rr.getResident().getId())
-                                .residentName(rr.getResident().getFullName())
-                                .residentPhone(rr.getResident().getPhone())
-                                .apartmentId(a.getId())
-                                .apartmentCode(a.getApartmentCode())
-                                .buildingName(b != null ? b.getName() : null)
-                                .floorNumber(a.getFloorNumber())
-                                .floorName(a.getFloor().getName())
-                                .requestType(rr.getRequestType())
-                                .relationshipType(rr.getRelationshipType())
-                                .status(rr.getStatus())
-                                .channel(rr.getChannel())
-                                .ownershipType(rr.getOwnershipType())
-                                .ownershipPercentage(rr.getOwnershipPercentage())
-                                .sponsorName(rr.getSponsorName())
-                                .submittedAt(rr.getSubmittedAt())
-                                .note(rr.getNote())
-                                .build())
-                        .toList()
-                : List.of();
-        List<ResidencyDtos.ResidencyRelationshipLogDto> logs = includeDetails
-                ? residencyRelationshipLogRepository.findByApartmentIdWithDetails(a.getId()).stream()
-                        .map(l -> ResidencyDtos.ResidencyRelationshipLogDto.builder()
-                                .id(l.getId())
-                                .apartmentId(a.getId())
-                                .apartmentCode(a.getApartmentCode())
-                                .residentId(l.getResident().getId())
-                                .residentName(l.getResident().getFullName())
-                                .requestId(l.getRequestId())
-                                .relationCategory(l.getRelationCategory())
-                                .action(l.getAction())
-                                .fromStatus(l.getFromStatus())
-                                .toStatus(l.getToStatus())
-                                .reason(l.getReason())
-                                .actorName(l.getActorUser() != null ? l.getActorUser().getFullName() : "Hệ thống")
-                                .details(l.getDetails())
-                                .createdAt(l.getCreatedAt())
-                                .build())
-                        .toList()
-                : List.of();
-
-        return BuildingDtos.ApartmentResponse.builder()
-                .id(a.getId())
-                .buildingId(b != null ? b.getId() : null)
-                .buildingCode(b != null ? b.getCode() : null)
-                .buildingName(b != null ? b.getName() : null)
-                .floorId(a.getFloor().getId())
-                .floorNumber(a.getFloorNumber())
-                .floorName(a.getFloor().getName())
-                .apartmentNumber(a.getApartmentNumber())
-                .apartmentCode(a.getApartmentCode())
-                .area(a.getArea())
-                .roomCount(a.getRoomCount())
-                .status(a.getStatus())
-                .note(a.getNote())
-                .codeLocked(hasApartmentUsageHistory(a.getId()))
-                .activeResidentCount(activeOnly.size())
-                .activeOwnerCount(activeOwners.size())
-                .activeResidents(includeDetails ? activeLinks.stream().map(this::toResidencyDto).toList() : activeOnly)
-                .owners(includeDetails ? ownerLinks.stream().map(this::toOwnerDto).toList() : activeOwners)
-                .pendingRequests(pendingRequests)
-                .relationshipLogs(logs)
-                .createdAt(a.getCreatedAt())
-                .build();
-    }
-
-    private ResidencyDtos.ApartmentOwnerDto toOwnerDto(ApartmentOwner ao) {
-        Building b = ao.getApartment().getBuilding();
-        return ResidencyDtos.ApartmentOwnerDto.builder()
-                .id(ao.getId())
-                .apartmentId(ao.getApartment().getId())
-                .apartmentCode(ao.getApartment().getApartmentCode())
-                .buildingName(b != null ? b.getName() : null)
-                .floorNumber(ao.getApartment().getFloorNumber())
-                .floorName(ao.getApartment().getFloor().getName())
-                .residentId(ao.getResident().getId())
-                .residentName(ao.getResident().getFullName())
-                .residentPhone(ao.getResident().getPhone())
-                .ownershipType(ao.getOwnershipType())
-                .ownershipPercentage(ao.getOwnershipPercentage())
-                .ownershipCertificateNo(ao.getOwnershipCertificateNo())
-                .startDate(ao.getStartDate())
-                .endDate(ao.getEndDate())
-                .verificationStatus(ao.getVerificationStatus())
-                .active(ao.isActive())
-                .note(ao.getNote())
-                .build();
-    }
-
-    private BuildingDtos.ResidentResponse toResidentDto(Resident r, boolean includeHistory) {
-        List<BuildingDtos.ResidencyItemDto> residencies = includeHistory
-                ? apartmentResidentRepository.findHistoryByResidentId(r.getId()).stream()
-                        .map(this::toResidencyDto)
-                        .toList()
-                : List.of();
-        List<ResidencyDtos.ApartmentOwnerDto> ownerships = includeHistory
-                ? apartmentOwnerRepository.findHistoryByResidentId(r.getId()).stream()
-                        .map(ao -> ResidencyDtos.ApartmentOwnerDto.builder()
-                                .id(ao.getId())
-                                .apartmentId(ao.getApartment().getId())
-                                .apartmentCode(ao.getApartment().getApartmentCode())
-                                .residentId(r.getId())
-                                .residentName(r.getFullName())
-                                .ownershipType(ao.getOwnershipType())
-                                .ownershipPercentage(ao.getOwnershipPercentage())
-                                .ownershipCertificateNo(ao.getOwnershipCertificateNo())
-                                .startDate(ao.getStartDate())
-                                .endDate(ao.getEndDate())
-                                .verificationStatus(ao.getVerificationStatus())
-                                .active(ao.isActive())
-                                .note(ao.getNote())
-                                .build())
-                        .toList()
-                : List.of();
-        return BuildingDtos.ResidentResponse.builder()
-                .id(r.getId())
-                .userId(r.getUser() != null ? r.getUser().getId() : null)
-                .username(r.getUser() != null ? r.getUser().getUsername() : null)
-                .fullName(r.getFullName())
-                .idCardNumber(r.getIdCardNumber())
-                .dateOfBirth(r.getDateOfBirth())
-                .gender(r.getGender())
-                .phone(r.getPhone())
-                .email(r.getEmail())
-                .hometown(r.getHometown())
-                .status(r.getStatus())
-                .residencies(residencies)
-                .ownerships(ownerships)
-                .createdAt(r.getCreatedAt())
-                .build();
-    }
-
-    private BuildingDtos.ResidencyItemDto toResidencyDto(ApartmentResident ar) {
-        Building b = ar.getApartment().getBuilding();
-        return BuildingDtos.ResidencyItemDto.builder()
-                .id(ar.getId())
-                .apartmentId(ar.getApartment().getId())
-                .apartmentCode(ar.getApartment().getApartmentCode())
-                .buildingName(b != null ? b.getName() : null)
-                .floorNumber(ar.getApartment().getFloorNumber())
-                .floorName(ar.getApartment().getFloor().getName())
-                .residentId(ar.getResident().getId())
-                .residentName(ar.getResident().getFullName())
-                .residentPhone(ar.getResident().getPhone())
-                .relationshipType(ar.getRelationshipType())
-                .startDate(ar.getStartDate())
-                .endDate(ar.getEndDate())
-                .primaryResident(ar.isPrimaryResident())
-                .active(ar.isActive())
-                .status(ar.getStatus())
-                .landlordName(ar.getLandlordName())
-                .landlordPhone(ar.getLandlordPhone())
-                .note(ar.getNote())
-                .build();
-    }
 }
