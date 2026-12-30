@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: "Backend API URL (vd: http://10.10.1.219:8080/api hoặc https://...)"
+        description: "Backend API URL"
         required: false
-        default: "https://buildingcare-backend.onrender.com/api"
+        default: "http://10.10.1.219:8080/api"
   push:
     tags:
       - "ios-*"
@@ -36,8 +36,11 @@ jobs:
 
       - name: Build production web bundle
         env:
-          VITE_API_BASE_URL: ${{ inputs.api_base_url || 'https://buildingcare-backend.onrender.com/api' }}
-        run: npm run build
+          VITE_API_BASE_URL: ${{ inputs.api_base_url || 'http://10.10.1.219:8080/api' }}
+        run: |
+          printf "VITE_API_BASE_URL=%s\n" "$VITE_API_BASE_URL" > .env.production.local
+          npm run build
+          rm -f .env.production.local
 
       - name: Add Capacitor iOS platform & sync
         run: |
