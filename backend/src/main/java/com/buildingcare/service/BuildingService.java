@@ -266,8 +266,14 @@ public class BuildingService {
         String idCard = (req.getIdCardNumber() != null && !req.getIdCardNumber().isBlank())
                 ? req.getIdCardNumber().trim()
                 : null;
-        if (idCard != null && residentRepository.existsByIdCardNumberAndDeletedAtIsNull(idCard)) {
-            throw new ConflictException("Số CCCD/CMND đã tồn tại trong hệ thống");
+        if (idCard != null) {
+            if (residentRepository.existsByIdCardNumberAndDeletedAtIsNull(idCard)) {
+                throw new ConflictException("Số CCCD/CMND đã tồn tại trong hệ thống");
+            }
+            if (residentRepository.existsByIdCardNumberAndDeletedAtIsNotNull(idCard)) {
+                throw new ConflictException(
+                        "Số CCCD/CMND thuộc về hồ sơ cư dân đã bị vô hiệu hóa trước đó. Vui lòng khôi phục hồ sơ cũ thay vì tạo mới.");
+            }
         }
         User linkedUser = resolveLinkedUser(req.getUserId(), null);
         Resident resident = Resident.builder()
@@ -296,9 +302,14 @@ public class BuildingService {
                 ? req.getIdCardNumber().trim()
                 : null;
         if (idCard != null
-                && (resident.getIdCardNumber() == null || !resident.getIdCardNumber().equalsIgnoreCase(idCard))
-                && residentRepository.existsByIdCardNumberAndDeletedAtIsNull(idCard)) {
-            throw new ConflictException("Số CCCD/CMND đã tồn tại trong hệ thống");
+                && (resident.getIdCardNumber() == null || !resident.getIdCardNumber().equalsIgnoreCase(idCard))) {
+            if (residentRepository.existsByIdCardNumberAndDeletedAtIsNull(idCard)) {
+                throw new ConflictException("Số CCCD/CMND đã tồn tại trong hệ thống");
+            }
+            if (residentRepository.existsByIdCardNumberAndDeletedAtIsNotNull(idCard)) {
+                throw new ConflictException(
+                        "Số CCCD/CMND thuộc về hồ sơ cư dân đã bị vô hiệu hóa trước đó. Vui lòng khôi phục hồ sơ cũ thay vì cập nhật trùng.");
+            }
         }
         User linkedUser = resolveLinkedUser(req.getUserId(), resident.getId());
         resident.setUser(linkedUser);

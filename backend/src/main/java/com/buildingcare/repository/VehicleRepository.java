@@ -36,6 +36,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     List<Vehicle> findByApartmentIdAndResidentIdAndStatus(Long apartmentId, Long residentId, VehicleStatus status);
 
+    List<Vehicle> findByResidentIdAndStatus(Long residentId, VehicleStatus status);
+
     long countByApartmentIdAndVehicleTypeAndStatus(Long apartmentId, VehicleType vehicleType, VehicleStatus status);
 
     default Page<Vehicle> searchVehicles(String keyword,

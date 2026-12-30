@@ -25,6 +25,10 @@ public interface ApartmentResidentRepository extends JpaRepository<ApartmentResi
 
     boolean existsByApartmentIdAndResidentIdAndActiveTrue(Long apartmentId, Long residentId);
 
+    boolean existsByResidentIdAndActiveTrue(Long residentId);
+
+    long countByResidentIdAndActiveTrue(Long residentId);
+
     boolean existsByApartmentIdAndActiveTrue(Long apartmentId);
 
     boolean existsByApartmentId(Long apartmentId);

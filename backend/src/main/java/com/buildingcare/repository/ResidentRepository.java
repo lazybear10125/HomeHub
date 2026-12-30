@@ -20,6 +20,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
     Optional<Resident> findFirstByIdCardNumberAndDeletedAtIsNull(String idCardNumber);
     boolean existsByPhoneAndDeletedAtIsNull(String phone);
     boolean existsByIdCardNumberAndDeletedAtIsNull(String idCardNumber);
+    boolean existsByIdCardNumberAndDeletedAtIsNotNull(String idCardNumber);
     long countByDeletedAtIsNull();
 
     default Page<Resident> searchResidents(String keyword, String status, Pageable pageable) {

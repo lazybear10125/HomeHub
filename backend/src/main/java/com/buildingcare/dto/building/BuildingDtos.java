@@ -203,6 +203,39 @@ public final class BuildingDtos {
     }
 
     @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ResidentDeactivationPreviewResponse {
+        private Long residentId;
+        private String fullName;
+        private boolean blocked;
+        private List<String> blockReasons;
+        private long activeVehicleCount;
+        private long pendingRequestCount;
+        private long pendingInvitationCount;
+        private boolean hasLinkedUser;
+        private String linkedUsername;
+        private boolean willLockAccount;
+        private String accountNote;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ResidentDeactivateResponse {
+        private Long residentId;
+        private String fullName;
+        private int deactivatedVehicleCount;
+        private int cancelledRequestCount;
+        private int cancelledInvitationCount;
+        private boolean accountLocked;
+        private String accountLockSkippedReason;
+        private String message;
+    }
+
+    @Data
     public static class AssignResidentRequest {
         @NotNull(message = "Căn hộ không được để trống")
         private Long apartmentId;

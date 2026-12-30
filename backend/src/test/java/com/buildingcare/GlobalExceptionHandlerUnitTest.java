@@ -3,6 +3,7 @@ package com.buildingcare;
 import com.buildingcare.controller.BuildingController;
 import com.buildingcare.exception.GlobalExceptionHandler;
 import com.buildingcare.service.BuildingService;
+import com.buildingcare.service.ResidentDeactivationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,13 +24,16 @@ class GlobalExceptionHandlerUnitTest {
     @Mock
     private BuildingService buildingService;
 
+    @Mock
+    private ResidentDeactivationService residentDeactivationService;
+
     @Test
     @DisplayName("24. Handle DataAccessException gracefully when database fails")
     void handleDatabaseFailureGracefully() throws Exception {
         when(buildingService.getAllFloors())
                 .thenThrow(new DataAccessResourceFailureException("Simulated MySQL connection drop"));
 
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new BuildingController(buildingService))
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new BuildingController(buildingService, residentDeactivationService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 

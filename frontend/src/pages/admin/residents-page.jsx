@@ -10,9 +10,11 @@ import {
   RefreshCw,
   ShieldOff,
   UserPlus,
+  UserX,
 } from 'lucide-react';
 import { buildingApi, residencyApi } from '../../services/endpoints';
 import { residentSchema } from '../../schemas/forms';
+import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
 import { useDebounce } from '../../hooks/use-debounce';
 import { extractApiError, RELATIONSHIP_LABELS } from '../../utils/formatters';
@@ -21,6 +23,8 @@ import { DataTable, Pagination, SearchFilterBar } from '../../components/data-ta
 import { ResidentModals } from './residents/resident-modals';
 
 export function ResidentsPage() {
+  const { hasAnyRole } = useAuth();
+  const isAdmin = hasAnyRole(['ADMIN']);
   const toast = useToast();
   const [residents, setResidents] = useState([]);
   const [apartments, setApartments] = useState([]);
@@ -34,6 +38,8 @@ export function ResidentsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [historyResident, setHistoryResident] = useState(null);
+  const [deactivatePreview, setDeactivatePreview] = useState(null);
+  const [deactivating, setDeactivating] = useState(false);
 
   const [assignModal, setAssignModal] = useState(null);
   const [assignForm, setAssignForm] = useState({
@@ -245,6 +251,30 @@ export function ResidentsPage() {
     }
   };
 
+  const openDeactivate = async (resident) => {
+    try {
+      const preview = await buildingApi.previewDeactivateResident(resident.id);
+      setDeactivatePreview(preview);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    }
+  };
+
+  const handleConfirmDeactivate = async () => {
+    if (!deactivatePreview?.residentId) return;
+    setDeactivating(true);
+    try {
+      const res = await buildingApi.deactivateResident(deactivatePreview.residentId);
+      toast.success(res?.message || 'Đã vô hiệu hóa hồ sơ cư dân');
+      setDeactivatePreview(null);
+      load(page);
+    } catch (err) {
+      toast.error(extractApiError(err));
+    } finally {
+      setDeactivating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -336,6 +366,18 @@ export function ResidentsPage() {
                   <Button size="sm" variant="ghost" onClick={() => openEdit(r)} title="Sửa">
                     <Edit2 className="h-4 w-4" />
                   </Button>
+                  {isAdmin && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-semantic-danger hover:bg-red-50"
+                      onClick={() => openDeactivate(r)}
+                      title="Vô hiệu hóa"
+                      aria-label="Vô hiệu hóa"
+                    >
+                      <UserX className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               ),
             },
@@ -359,9 +401,12 @@ export function ResidentsPage() {
         apartments={apartments}
         assignForm={assignForm}
         assignModal={assignModal}
+        deactivatePreview={deactivatePreview}
+        deactivating={deactivating}
         editing={editing}
         errors={errors}
         handleAssign={handleAssign}
+        handleConfirmDeactivate={handleConfirmDeactivate}
         handleEndOwnership={handleEndOwnership}
         handleEndResidency={handleEndResidency}
         handleMoveApartment={handleMoveApartment}
@@ -379,6 +424,7 @@ export function ResidentsPage() {
         setActivationInfo={setActivationInfo}
         setAssignForm={setAssignForm}
         setAssignModal={setAssignModal}
+        setDeactivatePreview={setDeactivatePreview}
         setHistoryResident={setHistoryResident}
         setModalOpen={setModalOpen}
         setMoveForm={setMoveForm}

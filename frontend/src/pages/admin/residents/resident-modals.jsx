@@ -12,9 +12,12 @@ export function ResidentModals({
   apartments,
   assignForm,
   assignModal,
+  deactivatePreview,
+  deactivating,
   editing,
   errors,
   handleAssign,
+  handleConfirmDeactivate,
   handleEndOwnership,
   handleEndResidency,
   handleMoveApartment,
@@ -32,6 +35,7 @@ export function ResidentModals({
   setActivationInfo,
   setAssignForm,
   setAssignModal,
+  setDeactivatePreview,
   setHistoryResident,
   setModalOpen,
   setMoveForm,
@@ -340,6 +344,72 @@ export function ResidentModals({
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={!!deactivatePreview}
+        onClose={() => !deactivating && setDeactivatePreview(null)}
+        title={`Vô hiệu hóa hồ sơ cư dân: ${deactivatePreview?.fullName || ''}`}
+        maxWidth="max-w-lg"
+      >
+        {deactivatePreview && (
+          <div className="space-y-4 text-sm">
+            {deactivatePreview.blocked ? (
+              <div className="rounded-xl border border-semantic-danger/30 bg-red-50/70 p-4 space-y-2">
+                <p className="font-semibold text-semantic-danger">
+                  Không thể vô hiệu hóa hồ sơ cư dân này
+                </p>
+                <ul className="list-disc pl-5 space-y-1 text-ocean-text/85">
+                  {(deactivatePreview.blockReasons || []).map((reason, idx) => (
+                    <li key={idx}>{reason}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-ocean-text/80">
+                  Hồ sơ cư dân sẽ được chuyển sang trạng thái vô hiệu hóa (soft-delete). Các mục sau
+                  sẽ bị ảnh hưởng:
+                </p>
+                <ul className="list-disc pl-5 space-y-1.5 text-ocean-text/85">
+                  <li>
+                    <strong>Phương tiện:</strong>{' '}
+                    {deactivatePreview.activeVehicleCount > 0
+                      ? `Ngừng đăng ký ${deactivatePreview.activeVehicleCount} phương tiện đang hoạt động.`
+                      : 'Không có phương tiện đang hoạt động.'}
+                  </li>
+                  <li>
+                    <strong>Tài khoản liên kết:</strong> {deactivatePreview.accountNote}
+                  </li>
+                  <li>
+                    <strong>Yêu cầu &amp; lời mời đang chờ:</strong> Hủy{' '}
+                    {deactivatePreview.pendingRequestCount} yêu cầu cư trú và{' '}
+                    {deactivatePreview.pendingInvitationCount} lời mời đang chờ.
+                  </li>
+                  <li>
+                    <strong>Dữ liệu lịch sử:</strong> Hóa đơn, phản ánh, hợp đồng và lịch sử cư trú
+                    cũ vẫn được giữ nguyên để tra cứu.
+                  </li>
+                </ul>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                variant="secondary"
+                disabled={deactivating}
+                onClick={() => setDeactivatePreview(null)}
+              >
+                {deactivatePreview.blocked ? 'Đóng' : 'Hủy'}
+              </Button>
+              {!deactivatePreview.blocked && (
+                <Button variant="danger" loading={deactivating} onClick={handleConfirmDeactivate}>
+                  Vô hiệu hóa
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
     </>
   );

@@ -5,6 +5,7 @@ import com.buildingcare.common.PageResponse;
 import com.buildingcare.dto.building.BuildingDtos;
 import com.buildingcare.entity.enums.ApartmentStatus;
 import com.buildingcare.service.BuildingService;
+import com.buildingcare.service.ResidentDeactivationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -22,6 +23,7 @@ import java.util.List;
 public class BuildingController {
 
     private final BuildingService buildingService;
+    private final ResidentDeactivationService residentDeactivationService;
 
     // --- Buildings ---
 
@@ -196,5 +198,18 @@ public class BuildingController {
     public ApiResponse<BuildingDtos.ResidencyItemDto> moveApartment(@PathVariable Long residencyId,
                                                                     @Valid @RequestBody BuildingDtos.MoveApartmentRequest req) {
         return ApiResponse.ok("Chuyển căn hộ thành công", buildingService.moveApartment(residencyId, req));
+    }
+
+    @GetMapping("/residents/{id}/deactivation-preview")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<BuildingDtos.ResidentDeactivationPreviewResponse> previewResidentDeactivation(@PathVariable Long id) {
+        return ApiResponse.ok(residentDeactivationService.previewDeactivation(id));
+    }
+
+    @PostMapping("/residents/{id}/deactivate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<BuildingDtos.ResidentDeactivateResponse> deactivateResident(@PathVariable Long id) {
+        BuildingDtos.ResidentDeactivateResponse res = residentDeactivationService.deactivateResident(id);
+        return ApiResponse.ok(res.getMessage(), res);
     }
 }

@@ -62,6 +62,8 @@ public interface ResidencyRequestRepository extends JpaRepository<ResidencyReque
     boolean existsByResidentIdAndApartmentIdAndRequestTypeAndStatus(
             Long residentId, Long apartmentId, ResidencyRequestType requestType, ResidencyRequestStatus status);
 
+    List<ResidencyRequest> findByResidentIdAndStatusIn(Long residentId, List<ResidencyRequestStatus> statuses);
+
     boolean existsByApartmentIdAndStatus(Long apartmentId, ResidencyRequestStatus status);
 
     boolean existsByApartmentId(Long apartmentId);

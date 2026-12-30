@@ -176,7 +176,9 @@ export function ContractsPage({ residentMode = false }) {
     if (!residentMode) {
       Promise.all([
         buildingApi.apartments({ page: 0, size: 200 }).catch(() => ({ content: [] })),
-        buildingApi.residents({ page: 0, size: 200 }).catch(() => ({ content: [] })),
+        buildingApi
+          .residents({ page: 0, size: 200, status: 'ACTIVE' })
+          .catch(() => ({ content: [] })),
       ]).then(([aptPage, resPage]) => {
         setApartments(aptPage?.content || []);
         setResidents(resPage?.content || []);

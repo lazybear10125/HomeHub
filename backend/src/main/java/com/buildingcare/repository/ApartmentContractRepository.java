@@ -120,4 +120,8 @@ public interface ApartmentContractRepository extends JpaRepository<ApartmentCont
     long countByStatusAndDeletedAtIsNull(@Param("status") ContractStatus status);
 
     List<ApartmentContract> findByDeletedAtIsNullOrderByUpdatedAtDesc();
+
+    boolean existsBySignerResidentIdAndStatusAndDeletedAtIsNull(Long signerResidentId, ContractStatus status);
+
+    long countBySignerResidentIdAndStatusAndDeletedAtIsNull(Long signerResidentId, ContractStatus status);
 }

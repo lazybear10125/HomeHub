@@ -76,4 +76,26 @@ public interface ResidentInvitationRepository extends JpaRepository<ResidentInvi
     boolean existsByApartmentIdAndInviteePhoneAndStatus(Long apartmentId, String inviteePhone, InvitationStatus status);
 
     boolean existsByApartmentIdAndInviteePhone(Long apartmentId, String inviteePhone);
+
+    default List<ResidentInvitation> findPendingForResident(Long residentId, String email, String phone) {
+        boolean hasEmail = email != null && !email.isBlank();
+        String normalizedEmail = hasEmail ? email.trim().toLowerCase(Locale.ROOT) : "";
+        boolean hasPhone = phone != null && !phone.isBlank();
+        String normalizedPhone = hasPhone ? phone.trim() : "";
+        return findPendingForResidentNormalized(residentId, InvitationStatus.PENDING, hasEmail, normalizedEmail, hasPhone, normalizedPhone);
+    }
+
+    @Query("""
+            SELECT ri FROM ResidentInvitation ri
+            WHERE ri.status = :status
+              AND ((ri.inviteeResident IS NOT NULL AND ri.inviteeResident.id = :residentId)
+                   OR (:hasEmail = true AND LOWER(ri.inviteeEmail) = :normalizedEmail)
+                   OR (:hasPhone = true AND ri.inviteePhone = :normalizedPhone))
+            """)
+    List<ResidentInvitation> findPendingForResidentNormalized(@Param("residentId") Long residentId,
+                                                              @Param("status") InvitationStatus status,
+                                                              @Param("hasEmail") boolean hasEmail,
+                                                              @Param("normalizedEmail") String normalizedEmail,
+                                                              @Param("hasPhone") boolean hasPhone,
+                                                              @Param("normalizedPhone") String normalizedPhone);
 }
