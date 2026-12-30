@@ -3,7 +3,7 @@ import { AlertTriangle, Edit2, Eye, Sparkles, UserCheck, Users } from 'lucide-re
 import { complaintsApi, workforceApi } from '../../services/endpoints';
 import { useToast } from '../../contexts/toast-context';
 import { extractApiError, formatDateTime, PRIORITY_META } from '../../utils/formatters';
-import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
+import { Badge, Button, Card, Select } from '../../components/ui';
 import { DataTable, SearchFilterBar } from '../../components/data-table';
 import { TechnicianModals } from './technicians/technician-modals';
 

@@ -15,8 +15,8 @@ import { buildingApi, residencyApi } from '../../services/endpoints';
 import { residentSchema } from '../../schemas/forms';
 import { useToast } from '../../contexts/toast-context';
 import { useDebounce } from '../../hooks/use-debounce';
-import { extractApiError, formatDate, RELATIONSHIP_LABELS } from '../../utils/formatters';
-import { Badge, Button, Card, Checkbox, Input, Select } from '../../components/ui';
+import { extractApiError, RELATIONSHIP_LABELS } from '../../utils/formatters';
+import { Badge, Button, Card, Checkbox } from '../../components/ui';
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 import { ResidentModals } from './residents/resident-modals';
 

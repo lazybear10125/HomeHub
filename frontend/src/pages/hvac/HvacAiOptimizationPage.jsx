@@ -426,6 +426,7 @@ export function HvacAiOptimizationPage() {
         cfgForm={cfgForm}
         handleAnomalyStatus={handleAnomalyStatus}
         handleSaveConfig={handleSaveConfig}
+        history={history}
         historyPage={historyPage}
         historyTotalElements={historyTotalElements}
         historyTotalPages={historyTotalPages}

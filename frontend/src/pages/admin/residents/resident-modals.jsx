@@ -1,10 +1,5 @@
-import {
-  COMMON_STATUS_META,
-  RELATIONSHIP_LABELS,
-  RESIDENCY_STATUS_META,
-  formatDate,
-} from '../../../utils/formatters';
-import { Badge, Button, Input, Select, Textarea } from '../../../components/ui';
+import { RELATIONSHIP_LABELS, formatDate } from '../../../utils/formatters';
+import { Badge, Button, Input, Select } from '../../../components/ui';
 import { Modal } from '../../../components/modal';
 
 export function ResidentModals({

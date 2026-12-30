@@ -22,6 +22,7 @@ export function HvacOptimizationPanels({
   cfgForm,
   handleAnomalyStatus,
   handleSaveConfig,
+  history,
   historyPage,
   historyTotalElements,
   historyTotalPages,

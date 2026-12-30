@@ -8,15 +8,13 @@ import { useDebounce } from '../../hooks/use-debounce';
 import {
   APARTMENT_STATUS_META,
   OWNERSHIP_TYPE_LABELS,
-  RELATIONSHIP_LABELS,
   RESIDENCY_REQUEST_STATUS_META,
   RESIDENCY_REQUEST_TYPE_LABELS,
   extractApiError,
-  formatDate,
   formatDateTime,
 } from '../../utils/formatters';
 import { authAlert, authToast, mapAuthApiError } from '../../utils/swal';
-import { Badge, Button, Card, Input, Select, Textarea } from '../../components/ui';
+import { Badge, Button, Card, Input, Select } from '../../components/ui';
 import { DataTable, Pagination, SearchFilterBar } from '../../components/data-table';
 import { ApartmentModals } from './apartments/apartment-modals';
 
