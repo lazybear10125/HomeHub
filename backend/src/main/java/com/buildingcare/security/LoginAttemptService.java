@@ -46,9 +46,6 @@ public class LoginAttemptService {
 
     public void recordSuccess(String username, String clientIp) {
         buckets.remove("user:" + normalizeUsername(username));
-        if (clientIp != null && !clientIp.isBlank() && !"unknown".equals(clientIp)) {
-            buckets.remove("ip:" + clientIp.trim());
-        }
     }
 
     private void checkKey(String key, Instant now) {
