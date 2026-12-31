@@ -41,7 +41,8 @@ public class PostgresSchemaHardener implements ApplicationRunner {
             "V11__finance_notifications_inspection_workforce.sql",
             "V12__invoice_active_period_key.sql",
             "V13__payment_locking_and_tx_ref.sql",
-            "V14__residency_request_version.sql"
+            "V14__residency_request_version.sql",
+            "V15__fix_null_version_columns.sql"
     );
 
     private final DataSource dataSource;
@@ -85,30 +86,63 @@ public class PostgresSchemaHardener implements ApplicationRunner {
             if (alreadyApplied != null && alreadyApplied > 0) {
                 continue;
             }
-            applyScript("db/migration/postgresql/" + scriptName);
-            jdbcTemplate.update(
-                    "INSERT INTO app_schema_migrations (version) VALUES (?)",
-                    scriptName
-            );
-            log.info("Applied PostgreSQL schema migration script: {}", scriptName);
+            if (applyScript("db/migration/postgresql/" + scriptName)) {
+                jdbcTemplate.update(
+                        "INSERT INTO app_schema_migrations (version) VALUES (?)",
+                        scriptName
+                );
+                log.info("Applied PostgreSQL schema migration script: {}", scriptName);
+            } else {
+                log.error("PostgreSQL schema migration script {} had statement errors and was NOT marked as applied",
+                        scriptName);
+            }
         }
     }
 
-    private void applyScript(String classpathLocation) {
+    private boolean applyScript(String classpathLocation) {
         ClassPathResource resource = new ClassPathResource(classpathLocation);
         try {
             String rawSql = resource.getContentAsString(StandardCharsets.UTF_8);
-            for (String statement : splitSqlStatements(rawSql)) {
-                try {
-                    jdbcTemplate.execute(statement);
-                } catch (RuntimeException ex) {
-                    log.warn("Non-fatal warning while executing PostgreSQL migration statement [{}]: {}",
-                            abbreviate(statement), ex.getMessage());
-                }
-            }
+            return executeScriptSql(classpathLocation, rawSql);
         } catch (IOException ex) {
             throw new IllegalStateException("Failed to read migration script: " + classpathLocation, ex);
         }
+    }
+
+    public boolean applyInlineMigration(String version, String rawSql) {
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS app_schema_migrations (
+                    version VARCHAR(120) PRIMARY KEY,
+                    applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """);
+        Integer alreadyApplied = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM app_schema_migrations WHERE version = ?",
+                Integer.class,
+                version
+        );
+        if (alreadyApplied != null && alreadyApplied > 0) {
+            return true;
+        }
+        if (executeScriptSql(version, rawSql)) {
+            jdbcTemplate.update("INSERT INTO app_schema_migrations (version) VALUES (?)", version);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean executeScriptSql(String scriptName, String rawSql) {
+        boolean allSucceeded = true;
+        for (String statement : splitSqlStatements(rawSql)) {
+            try {
+                jdbcTemplate.execute(statement);
+            } catch (RuntimeException ex) {
+                allSucceeded = false;
+                log.error("PostgreSQL migration statement failed in [{}] ([{}]): {}",
+                        scriptName, abbreviate(statement), ex.getMessage());
+            }
+        }
+        return allSucceeded;
     }
 
     public static List<String> splitSqlStatements(String rawSql) {
