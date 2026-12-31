@@ -196,11 +196,10 @@ public class FileStorageService {
         byte[] bytes = readBytesSafely(file, "Không thể đọc tài liệu xác minh");
         validateMagicBytes(bytes, ext, true);
 
-        if (isCloudinaryConfigured()) {
-            String cloudinaryRef = uploadToCloudinary(bytes, originalName, "buildingcare-private", true);
-            if (cloudinaryRef != null) {
-                return new StoredProtectedFile(cloudinaryRef, originalName, contentType, file.getSize());
-            }
+        StoredProtectedFile cloudinaryStored = uploadProtectedToCloudinary(
+                bytes, originalName, contentType, file.getSize(), "buildingcare-private");
+        if (cloudinaryStored != null) {
+            return cloudinaryStored;
         }
 
         try {
@@ -391,11 +390,10 @@ public class FileStorageService {
         byte[] bytes = readBytesSafely(file, "Không thể đọc tệp tài liệu");
         validateMagicBytes(bytes, ext, true);
 
-        if (isCloudinaryConfigured()) {
-            String cloudinaryRef = uploadToCloudinary(bytes, originalName, cloudinaryFolder, true);
-            if (cloudinaryRef != null) {
-                return new StoredProtectedFile(cloudinaryRef, originalName, contentType, file.getSize());
-            }
+        StoredProtectedFile cloudinaryStored = uploadProtectedToCloudinary(
+                bytes, originalName, contentType, file.getSize(), cloudinaryFolder);
+        if (cloudinaryStored != null) {
+            return cloudinaryStored;
         }
 
         try {
@@ -489,6 +487,34 @@ public class FileStorageService {
         if (!matches) {
             throw new BusinessException("Nội dung tệp không khớp với định dạng khai báo (" + ext + ")");
         }
+    }
+
+    private StoredProtectedFile uploadProtectedToCloudinary(byte[] bytes,
+                                                              String originalName,
+                                                              String contentType,
+                                                              long size,
+                                                              String cloudinaryFolder) {
+        if (!isCloudinaryConfigured()) {
+            return null;
+        }
+        String cloudinaryRef = uploadToCloudinary(bytes, originalName, cloudinaryFolder, true);
+        if (cloudinaryRef != null) {
+            return new StoredProtectedFile(cloudinaryRef, originalName, contentType, size);
+        }
+        if (isProductionProfile()) {
+            throw new BusinessException("Không thể tải tài liệu lên Cloudinary. Vui lòng thử lại sau.");
+        }
+        return null;
+    }
+
+    private boolean isProductionProfile() {
+        if (environment == null) {
+            return false;
+        }
+        return Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(p -> "prod".equalsIgnoreCase(p)
+                        || "production".equalsIgnoreCase(p)
+                        || "render".equalsIgnoreCase(p));
     }
 
     public boolean isCloudinaryConfigured() {
