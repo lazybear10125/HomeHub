@@ -637,6 +637,9 @@ public class ChatMessageService {
         LocalDateTime dedupeCutoff = LocalDateTime.now().minusSeconds(30);
 
         for (ChatMember member : members) {
+            if (!member.isActive() || member.isBanned()) {
+                continue;
+            }
             User recipient = member.getUser();
             if (Objects.equals(recipient.getId(), sender.getId())) {
                 continue;

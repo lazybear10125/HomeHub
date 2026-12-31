@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 
 import java.security.Principal;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,6 +36,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
     private final ChatMemberRepository chatMemberRepository;
+    private final ConcurrentHashMap<String, Long> sessionUserIds = new ConcurrentHashMap<>();
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -66,6 +68,9 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
                         userDetails, null, userDetails.getAuthorities()
                 );
                 accessor.setUser(authentication);
+                if (accessor.getSessionId() != null) {
+                    sessionUserIds.put(accessor.getSessionId(), userDetails.getId());
+                }
             } catch (AccessDeniedException ex) {
                 throw ex;
             } catch (RuntimeException ex) {
@@ -101,7 +106,46 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
             throw new AccessDeniedException("Destination WebSocket không được phép gửi");
         }
 
+        if (StompCommand.DISCONNECT == command) {
+            if (accessor.getSessionId() != null) {
+                sessionUserIds.remove(accessor.getSessionId());
+            }
+            return message;
+        }
+
         return message;
+    }
+
+    public Message<?> filterOutboundMessage(Message<?> message) {
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+        if (accessor == null || accessor.getDestination() == null) {
+            return message;
+        }
+        Matcher roomMatcher = TOPIC_ROOM_PATTERN.matcher(accessor.getDestination().trim());
+        if (!roomMatcher.matches()) {
+            return message;
+        }
+        Long roomId = Long.parseLong(roomMatcher.group(1));
+        Long userId = resolveUserId(accessor);
+        if (userId == null || !isActiveUnbannedMember(roomId, userId)) {
+            return null;
+        }
+        return message;
+    }
+
+    private Long resolveUserId(StompHeaderAccessor accessor) {
+        Principal principal = accessor.getUser();
+        if (principal instanceof Authentication auth && auth.getPrincipal() instanceof CustomUserDetails user) {
+            return user.getId();
+        }
+        String sessionId = accessor.getSessionId();
+        return sessionId != null ? sessionUserIds.get(sessionId) : null;
+    }
+
+    private boolean isActiveUnbannedMember(Long roomId, Long userId) {
+        return chatMemberRepository.findByRoomIdAndUserIdAndActiveTrue(roomId, userId)
+                .filter(m -> !m.isBanned())
+                .isPresent();
     }
 
     private CustomUserDetails requireAuthenticatedUser(Principal principal) {
@@ -123,10 +167,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
     }
 
     private void requireActiveRoomMember(Long roomId, Long userId) {
-        boolean allowed = chatMemberRepository.findByRoomIdAndUserIdAndActiveTrue(roomId, userId)
-                .filter(m -> !m.isBanned())
-                .isPresent();
-        if (!allowed) {
+        if (!isActiveUnbannedMember(roomId, userId)) {
             throw new AccessDeniedException("Bạn không có quyền truy cập phòng chat này");
         }
     }
