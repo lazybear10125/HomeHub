@@ -139,7 +139,10 @@ public class AuthService {
         String username;
         if (rawUsername != null && !rawUsername.isBlank()) {
             username = rawUsername.trim();
-            if (userRepository.existsByUsernameAndDeletedAtIsNull(username)) {
+            if (username.contains("@")) {
+                throw new BusinessException("Tên đăng nhập không được chứa ký tự '@'");
+            }
+            if (userRepository.existsByUsernameIgnoreCase(username)) {
                 throw new ConflictException("Tên đăng nhập đã tồn tại");
             }
         } else {
@@ -286,7 +289,7 @@ public class AuthService {
     }
 
     private String resolveUsernameFromEmail(String email) {
-        if (email.length() <= 60 && !userRepository.existsByUsernameAndDeletedAtIsNull(email)) {
+        if (email.length() <= 60 && !userRepository.existsByUsernameIgnoreCase(email)) {
             return email;
         }
         String localPart = email.split("@", 2)[0].replaceAll("[^a-zA-Z0-9._-]", "");
@@ -296,7 +299,7 @@ public class AuthService {
         String prefix = localPart.substring(0, Math.min(localPart.length(), 45));
         String candidate = prefix;
         int suffix = 1;
-        while (candidate.length() < 3 || userRepository.existsByUsernameAndDeletedAtIsNull(candidate)) {
+        while (candidate.length() < 3 || userRepository.existsByUsernameIgnoreCase(candidate)) {
             candidate = prefix + "_" + suffix++;
         }
         return candidate;
