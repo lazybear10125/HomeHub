@@ -493,9 +493,12 @@ export function InvoicesPage({ residentMode = false }) {
             {
               key: 'invoiceCode',
               title: 'Hóa đơn',
+              mobilePrimary: true,
               render: (i) => (
-                <div className="whitespace-nowrap">
-                  <div className="font-semibold text-ocean-primary-strong">{i.invoiceCode}</div>
+                <div className="md:whitespace-nowrap">
+                  <div className="font-semibold text-ocean-primary-strong break-words">
+                    {i.invoiceCode}
+                  </div>
                   <div className="text-xs text-ocean-text/60">
                     Căn hộ {i.apartmentCode} · Kỳ {i.billingMonth}/{i.billingYear}
                   </div>
@@ -556,7 +559,7 @@ export function InvoicesPage({ residentMode = false }) {
               className: 'text-right whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
               render: (i) => (
-                <div className="flex items-center justify-end gap-1">
+                <div className="flex flex-wrap items-center justify-start md:justify-end gap-1.5">
                   <Button
                     size="sm"
                     variant="secondary"

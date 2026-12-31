@@ -306,7 +306,8 @@ export function ResidentsPage() {
             {
               key: 'fullName',
               title: 'Họ tên',
-              render: (r) => <span className="font-semibold">{r.fullName}</span>,
+              mobilePrimary: true,
+              render: (r) => <span className="font-semibold break-words">{r.fullName}</span>,
             },
             { key: 'idCardNumber', title: 'CCCD/CMND' },
             { key: 'phone', title: 'Điện thoại' },
@@ -334,7 +335,7 @@ export function ResidentsPage() {
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
               render: (r) => (
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Button
                     size="sm"
                     variant="secondary"

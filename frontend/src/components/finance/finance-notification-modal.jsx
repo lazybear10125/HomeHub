@@ -20,6 +20,7 @@ import {
 } from '../../utils/formatters';
 import { Badge, Button, Input, Select, Textarea } from '../ui';
 import { Modal } from '../modal';
+import { useMediaQuery } from '../../hooks/use-media-query';
 
 const BATCH_STATUS_META = {
   DRAFT: { label: 'Bản nháp', variant: 'neutral' },
@@ -38,6 +39,7 @@ export function FinanceNotificationModal({
   defaultYear,
   initialInvoiceIds = EMPTY_IDS,
 }) {
+  const isDesktop = useMediaQuery('(min-width: 768px)');
   const toast = useToast();
   const now = new Date();
   const [activeTab, setActiveTab] = useState('compose');
@@ -407,40 +409,70 @@ export function FinanceNotificationModal({
                     </div>
                   )}
                 </div>
-                <div className="max-h-40 overflow-y-auto border border-ocean-border/15 rounded-md">
-                  <table className="w-full text-xs">
-                    <thead className="bg-ocean-surface-muted/60 text-ocean-text/70">
-                      <tr>
-                        <th className="px-2 py-1.5 text-left">Căn hộ</th>
-                        <th className="px-2 py-1.5 text-left">Mã HĐ</th>
-                        <th className="px-2 py-1.5 text-right">Còn nợ</th>
-                        <th className="px-2 py-1.5 text-left">Hạn TT</th>
-                        <th className="px-2 py-1.5 text-left">Trạng thái</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(previewData.invoices || []).slice(0, 10).map((inv) => {
-                        const meta = INVOICE_STATUS_META[inv.status] || {
-                          label: inv.status,
-                          variant: 'neutral',
-                        };
-                        return (
-                          <tr key={inv.id} className="border-t border-ocean-border/10">
-                            <td className="px-2 py-1.5 font-medium">{inv.apartmentCode}</td>
-                            <td className="px-2 py-1.5">{inv.invoiceCode}</td>
-                            <td className="px-2 py-1.5 text-right">
+                {!isDesktop ? (
+                  <div className="max-h-60 overflow-y-auto space-y-2">
+                    {(previewData.invoices || []).slice(0, 10).map((inv) => {
+                      const meta = INVOICE_STATUS_META[inv.status] || {
+                        label: inv.status,
+                        variant: 'neutral',
+                      };
+                      return (
+                        <div
+                          key={inv.id}
+                          className="rounded-lg border border-ocean-border/15 bg-white p-2.5 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-ocean-text">
+                              {inv.apartmentCode} · {inv.invoiceCode}
+                            </span>
+                            <Badge variant={meta.variant}>{meta.label}</Badge>
+                          </div>
+                          <div className="flex items-center justify-between text-ocean-text/75">
+                            <span>Hạn: {formatDate(inv.dueDate)}</span>
+                            <strong className="text-ocean-text">
                               {formatCurrency(inv.remainingAmount)}
-                            </td>
-                            <td className="px-2 py-1.5">{formatDate(inv.dueDate)}</td>
-                            <td className="px-2 py-1.5">
-                              <Badge variant={meta.variant}>{meta.label}</Badge>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            </strong>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="max-h-40 overflow-y-auto border border-ocean-border/15 rounded-md">
+                    <table className="w-full text-xs">
+                      <thead className="bg-ocean-surface-muted/60 text-ocean-text/70">
+                        <tr>
+                          <th className="px-2 py-1.5 text-left">Căn hộ</th>
+                          <th className="px-2 py-1.5 text-left">Mã HĐ</th>
+                          <th className="px-2 py-1.5 text-right">Còn nợ</th>
+                          <th className="px-2 py-1.5 text-left">Hạn TT</th>
+                          <th className="px-2 py-1.5 text-left">Trạng thái</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(previewData.invoices || []).slice(0, 10).map((inv) => {
+                          const meta = INVOICE_STATUS_META[inv.status] || {
+                            label: inv.status,
+                            variant: 'neutral',
+                          };
+                          return (
+                            <tr key={inv.id} className="border-t border-ocean-border/10">
+                              <td className="px-2 py-1.5 font-medium">{inv.apartmentCode}</td>
+                              <td className="px-2 py-1.5">{inv.invoiceCode}</td>
+                              <td className="px-2 py-1.5 text-right">
+                                {formatCurrency(inv.remainingAmount)}
+                              </td>
+                              <td className="px-2 py-1.5">{formatDate(inv.dueDate)}</td>
+                              <td className="px-2 py-1.5">
+                                <Badge variant={meta.variant}>{meta.label}</Badge>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
 

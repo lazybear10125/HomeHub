@@ -128,6 +128,7 @@ export function ComplaintsListPage({ residentMode = false }) {
             {
               key: 'code',
               title: 'Mã phản ánh',
+              mobilePrimary: true,
               className: 'whitespace-nowrap',
               tdClassName: 'whitespace-nowrap',
               render: (c) => (
@@ -143,7 +144,7 @@ export function ComplaintsListPage({ residentMode = false }) {
               key: 'title',
               title: 'Tiêu đề & Danh mục',
               render: (c) => (
-                <div className="min-w-[180px]">
+                <div className="md:min-w-[180px]">
                   <div className="font-medium text-ocean-text">{c.title}</div>
                   {c.categoryName && (
                     <div className="text-xs text-ocean-text/60">{c.categoryName}</div>

@@ -97,30 +97,31 @@ export function Modal({ open, onClose, title, children, footer, maxWidth = 'max-
       />
 
       <div
-        className="relative z-10 flex min-h-full items-center justify-center p-4 sm:p-6"
+        className="relative z-10 flex min-h-full items-center justify-center p-2 sm:p-6"
         onClick={onClose}
       >
         <div
-          className={`w-full ${maxWidth} rounded-xl bg-white border border-ocean-border/20 shadow-2xl transition-all duration-normal ease-out ${
+          data-hh-modal-panel="true"
+          className={`flex max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-3rem)] w-full flex-col ${maxWidth} rounded-xl bg-white border border-ocean-border/20 shadow-2xl transition-all duration-normal ease-out ${
             visible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-2'
           }`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-ocean-border/15 bg-ocean-surface/60 px-6 py-4 rounded-t-xl">
-            <h3 className="text-base font-semibold text-ocean-text">{activeTitle}</h3>
+          <div className="flex shrink-0 items-center justify-between border-b border-ocean-border/15 bg-ocean-surface/60 px-4 py-3 sm:px-6 sm:py-4 rounded-t-xl">
+            <h3 className="text-base font-semibold text-ocean-text pr-2">{activeTitle}</h3>
             <button
               type="button"
               data-hh-modal-close="true"
               onClick={onClose}
               aria-label="Đóng hộp thoại"
-              className="rounded-lg p-1.5 text-ocean-text/60 hover:bg-ocean-surface-muted/70 hover:text-ocean-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary transition-colors duration-fast"
+              className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg p-1.5 text-ocean-text/60 hover:bg-ocean-surface-muted/70 hover:text-ocean-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary transition-colors duration-fast"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
-          <div className="p-6 max-h-[75vh] overflow-y-auto">{activeChildren}</div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">{activeChildren}</div>
           {activeFooter && (
-            <div className="flex items-center justify-end gap-2 border-t border-ocean-border/15 px-6 py-4 bg-ocean-surface rounded-b-xl">
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-ocean-border/15 px-4 py-3 sm:px-6 sm:py-4 bg-ocean-surface rounded-b-xl">
               {activeFooter}
             </div>
           )}

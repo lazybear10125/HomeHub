@@ -130,7 +130,7 @@ export function FeesPage() {
                     key: 'name',
                     title: 'Loại phí',
                     render: (f) => (
-                      <div className="min-w-[160px]">
+                      <div className="md:min-w-[160px]">
                         <div className="font-semibold text-ocean-text">{f.name}</div>
                         <div className="text-xs text-ocean-text/55 font-mono">{f.code}</div>
                       </div>

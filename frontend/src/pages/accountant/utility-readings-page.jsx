@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   BarChart3,
   CalendarClock,
-  Camera,
-  CheckCircle2,
-  Droplets,
   Gauge,
   Receipt,
   Save,
   SlidersHorizontal,
   Sparkles,
-  Zap,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/auth-context';
 import { useToast } from '../../contexts/toast-context';
@@ -45,6 +40,7 @@ import { UtilityAiScanModal } from '../../components/utility/utility-ai-scan-mod
 import { UtilityPeriodModal } from '../../components/utility/utility-period-modal';
 import { UtilityTariffPanel } from '../../components/utility/utility-tariff-panel';
 import { UtilityReportPanel } from '../../components/utility/utility-report-panel';
+import { UtilityReadingsList } from '../../components/utility/utility-readings-list';
 
 const TABS = [
   { key: 'OVERVIEW', label: 'Tổng quan kỳ ghi', icon: Gauge },
@@ -359,7 +355,7 @@ export function UtilityReadingsPage() {
               key={t.key}
               type="button"
               onClick={() => setActiveTab(t.key)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 min-h-[44px] sm:min-h-0 text-sm font-medium transition-colors ${
                 active
                   ? 'bg-ocean-primary text-white shadow-sm'
                   : 'bg-white text-ocean-text/75 border border-ocean-border/20 hover:bg-ocean-surface'
@@ -579,196 +575,20 @@ export function UtilityReadingsPage() {
           ) : filteredRows.length === 0 ? (
             <EmptyState title="Không có căn hộ phù hợp" />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-ocean-border/15 text-left text-xs uppercase text-ocean-text/65">
-                    <th className="py-2.5 px-3">Căn hộ</th>
-                    <th className="py-2.5 px-3">Chỉ số cũ ({unitLabel})</th>
-                    <th className="py-2.5 px-3">Chỉ số mới ({unitLabel})</th>
-                    <th className="py-2.5 px-3">Tiêu thụ &amp; Tiền</th>
-                    <th className="py-2.5 px-3">Trạng thái / AI</th>
-                    <th className="py-2.5 px-3">Ghi chú</th>
-                    <th className="py-2.5 px-3 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-ocean-border/10">
-                  {paginatedRows.items.map((row) => {
-                    const cell = edits[row.apartmentId] || {
-                      previousIndex: 0,
-                      currentIndex: '',
-                      note: '',
-                    };
-                    const hasCurr =
-                      cell.currentIndex !== '' &&
-                      cell.currentIndex !== null &&
-                      cell.currentIndex !== undefined;
-                    const diff = hasCurr
-                      ? Number(cell.currentIndex) - Number(cell.previousIndex || 0)
-                      : null;
-                    const invalidDecrease = diff !== null && diff < 0;
-                    const statusMeta = READING_STATUS_META[row.status] || {
-                      label: row.status || 'Chưa ghi',
-                      variant: 'neutral',
-                    };
-                    const lockedRow =
-                      row.status === 'BILLED' ||
-                      overview?.period?.status === 'LOCKED' ||
-                      overview?.period?.status === 'CLOSED';
-
-                    return (
-                      <tr key={row.apartmentId} className="hover:bg-ocean-surface/50 align-top">
-                        <td className="py-2.5 px-3 font-semibold text-ocean-text">
-                          <div className="flex items-center gap-1.5">
-                            {utilityType === 'ELECTRICITY' ? (
-                              <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                            ) : (
-                              <Droplets className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-                            )}
-                            <span>{row.apartmentCode}</span>
-                          </div>
-                          <div className="text-[11px] font-normal text-ocean-text/55 whitespace-nowrap">
-                            {row.buildingName ? `${row.buildingName} · ` : ''}Tầng {row.floorNumber}
-                          </div>
-                        </td>
-
-                        <td className="py-2.5 px-3 w-32">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            disabled={lockedRow}
-                            value={cell.previousIndex}
-                            onChange={(e) =>
-                              updateCell(row.apartmentId, 'previousIndex', e.target.value)
-                            }
-                            className="w-full rounded-lg border border-ocean-border/25 px-2.5 py-1.5 text-sm disabled:bg-slate-100"
-                          />
-                        </td>
-
-                        <td className="py-2.5 px-3 w-36">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            disabled={lockedRow}
-                            placeholder="Nhập chỉ số"
-                            value={cell.currentIndex}
-                            onChange={(e) =>
-                              updateCell(row.apartmentId, 'currentIndex', e.target.value)
-                            }
-                            className={`w-full rounded-lg border px-2.5 py-1.5 text-sm disabled:bg-slate-100 ${
-                              invalidDecrease
-                                ? 'border-semantic-danger bg-red-50'
-                                : 'border-ocean-border/25'
-                            }`}
-                          />
-                        </td>
-
-                        <td className="py-2.5 px-3 min-w-[130px]">
-                          {diff === null ? (
-                            <span className="text-ocean-text/45">—</span>
-                          ) : invalidDecrease ? (
-                            <Badge variant="danger">Giảm chỉ số ({diff.toFixed(2)})</Badge>
-                          ) : (
-                            <div className="space-y-0.5">
-                              <Badge variant="info">
-                                {diff.toFixed(2)} {unitLabel}
-                              </Badge>
-                              {row.calculatedTotalAmount != null && (
-                                <div className="text-xs font-semibold text-ocean-primary-strong">
-                                  {formatCurrency(row.calculatedTotalAmount)}
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="py-2.5 px-3 min-w-[165px] space-y-1">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                            {row.anomalyFlag && (
-                              <Badge variant="danger">
-                                <AlertTriangle className="h-3 w-3 inline mr-0.5" /> Cảnh báo
-                              </Badge>
-                            )}
-                          </div>
-                          {row.aiDetectedIndex != null && (
-                            <div className="text-[11px] text-ocean-text/70">
-                              AI: <strong>{row.aiDetectedIndex}</strong>{' '}
-                              {row.aiConfidence != null
-                                ? `(${Math.round(Number(row.aiConfidence) * 100)}%)`
-                                : ''}
-                            </div>
-                          )}
-                          {row.anomalyReason && (
-                            <div
-                              className="text-[11px] text-red-700 max-w-[200px] truncate"
-                              title={row.anomalyReason}
-                            >
-                              {row.anomalyReason}
-                            </div>
-                          )}
-                          {row.confirmedAt && (
-                            <div className="text-[11px] text-ocean-text/50">
-                              XN: {formatDateTime(row.confirmedAt)}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="py-2.5 px-3">
-                          <input
-                            type="text"
-                            disabled={lockedRow}
-                            value={cell.note}
-                            title={cell.note || ''}
-                            placeholder="Ghi chú..."
-                            onChange={(e) => updateCell(row.apartmentId, 'note', e.target.value)}
-                            className="w-full min-w-[175px] rounded-lg border border-ocean-border/20 px-2.5 py-1.5 text-sm disabled:bg-slate-100"
-                          />
-                        </td>
-
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            {row.readingId && (row.anomalyFlag || row.status === 'ANOMALY') && (
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                loading={analyzingId === row.readingId}
-                                onClick={() => handleAnalyzeAnomaly(row)}
-                                title="Dùng AI phân tích nguyên nhân tiêu thụ bất thường"
-                              >
-                                <Sparkles className="h-3.5 w-3.5" /> Phân tích AI
-                              </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setScanModalRow(row)}
-                              title="Tải ảnh & Nhận diện AI / Chi tiết"
-                            >
-                              <Camera className="h-3.5 w-3.5" /> AI / Ảnh
-                            </Button>
-                            {canConfirm &&
-                              row.status !== 'BILLED' &&
-                              row.status !== 'CONFIRMED' && (
-                                <Button
-                                  size="sm"
-                                  loading={confirmingId === row.apartmentId}
-                                  disabled={diff === null}
-                                  onClick={() => handleQuickConfirm(row)}
-                                >
-                                  <CheckCircle2 className="h-3.5 w-3.5" /> Xác nhận
-                                </Button>
-                              )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <UtilityReadingsList
+              items={paginatedRows.items}
+              edits={edits}
+              overview={overview}
+              utilityType={utilityType}
+              unitLabel={unitLabel}
+              canConfirm={canConfirm}
+              analyzingId={analyzingId}
+              confirmingId={confirmingId}
+              updateCell={updateCell}
+              onAnalyzeAnomaly={handleAnalyzeAnomaly}
+              onOpenScanModal={setScanModalRow}
+              onQuickConfirm={handleQuickConfirm}
+            />
           )}
           {!loading && !error && filteredRows.length > 0 && (
             <Pagination

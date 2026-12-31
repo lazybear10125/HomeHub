@@ -275,3 +275,12 @@
     page-break-inside: avoid;
   }
 }
+
+/* Prevent iOS Safari auto-zoom on form controls across mobile viewports (<640px) */
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

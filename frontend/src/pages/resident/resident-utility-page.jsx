@@ -17,6 +17,7 @@ import {
   Select,
 } from '../../components/ui';
 import { Pagination } from '../../components/data-table';
+import { useMediaQuery } from '../../hooks/use-media-query';
 import { Modal } from '../../components/modal';
 import {
   parseBreakdownJson,
@@ -25,6 +26,7 @@ import {
 } from '../../components/utility/utility-constants';
 
 export function ResidentUtilityPage() {
+  const isDesktop = useMediaQuery('(min-width: 768px)');
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -105,6 +107,89 @@ export function ResidentUtilityPage() {
             title="Chưa có dữ liệu chỉ số"
             description="Khi Ban quản lý ghi nhận và xác nhận chỉ số căn hộ của bạn, lịch sử tiêu thụ sẽ hiển thị tại đây."
           />
+        ) : !isDesktop ? (
+          <div className="space-y-3">
+            {paginatedRows.items.map((row) => {
+              const unit = row.utilityType === 'ELECTRICITY' ? 'kWh' : 'm³';
+              const statusMeta = READING_STATUS_META[row.status] || {
+                label: row.status,
+                variant: 'neutral',
+              };
+              return (
+                <div
+                  key={`${row.readingId || row.apartmentId}-${row.utilityType}-${row.billingYear}-${row.billingMonth}`}
+                  data-hh-resident-utility-card="true"
+                  className="rounded-xl border border-ocean-border/15 bg-white p-3.5 shadow-sm space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2 border-b border-ocean-border/10 pb-2">
+                    <div>
+                      <div className="flex items-center gap-1.5 font-semibold text-ocean-text">
+                        {row.utilityType === 'ELECTRICITY' ? (
+                          <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                        ) : (
+                          <Droplets className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                        )}
+                        <span>
+                          {row.apartmentCode} ·{' '}
+                          {row.utilityType === 'ELECTRICITY' ? 'Điện' : 'Nước'}
+                        </span>
+                      </div>
+                      <div className="text-xs text-ocean-text/60">
+                        Kỳ {String(row.billingMonth).padStart(2, '0')}/{row.billingYear}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1">
+                      <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                      {row.anomalyFlag && row.status !== 'ANOMALY' && (
+                        <Badge variant="danger">
+                          <AlertTriangle className="h-3 w-3 inline mr-0.5" /> Bất thường
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  <dl className="space-y-1.5 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-xs text-ocean-text/60">Chỉ số cũ → mới</dt>
+                      <dd className="text-ocean-text">
+                        {row.previousIndex ?? 0} → <strong>{row.currentIndex ?? '—'}</strong> {unit}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-xs text-ocean-text/60">Tiêu thụ</dt>
+                      <dd>
+                        {row.consumption != null ? (
+                          <Badge variant="info">
+                            {row.consumption} {unit}
+                          </Badge>
+                        ) : (
+                          '—'
+                        )}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-xs text-ocean-text/60">Thành tiền</dt>
+                      <dd className="font-semibold text-ocean-primary-strong">
+                        {row.calculatedTotalAmount != null
+                          ? formatCurrency(row.calculatedTotalAmount)
+                          : '—'}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {row.anomalyReason && (
+                    <div className="text-xs text-red-700 break-words">{row.anomalyReason}</div>
+                  )}
+
+                  <div className="border-t border-ocean-border/10 pt-2">
+                    <Button size="sm" variant="secondary" onClick={() => setSelectedRow(row)}>
+                      <Eye className="h-3.5 w-3.5" /> Xem
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

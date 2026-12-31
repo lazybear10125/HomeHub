@@ -14,8 +14,8 @@ export function buttonVariants({ variant = 'primary', size = 'md', className = '
       'bg-transparent text-ocean-primary-strong hover:bg-ocean-surface-muted/70 active:bg-ocean-surface-muted border-transparent',
   };
   const sizes = {
-    sm: 'px-2.5 py-1.5 text-xs rounded',
-    md: 'px-4 py-2 text-sm rounded-lg min-h-[38px]',
+    sm: 'px-3 py-2 sm:px-2.5 sm:py-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 text-xs rounded',
+    md: 'px-4 py-2 text-sm rounded-lg min-h-[44px] sm:min-h-[38px]',
     lg: 'px-5 py-2.5 text-base rounded-lg min-h-[44px]',
   };
   return `inline-flex items-center justify-center gap-2 whitespace-nowrap border font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`;
@@ -57,7 +57,7 @@ export const Input = forwardRef(({ label, error, className = '', id, ...props },
       <input
         id={fieldId}
         ref={ref}
-        className={`w-full rounded-lg border bg-white px-3 py-2 text-sm text-ocean-text placeholder:text-ocean-text/45 transition-colors duration-fast focus:border-ocean-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary/25 disabled:bg-ocean-surface-muted/50 ${
+        className={`w-full rounded-lg border bg-white px-3 py-2 text-base sm:text-sm text-ocean-text placeholder:text-ocean-text/45 transition-colors duration-fast focus:border-ocean-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary/25 disabled:bg-ocean-surface-muted/50 ${
           error ? 'border-semantic-danger' : 'border-ocean-border/25'
         } ${className}`}
         {...props}
@@ -81,7 +81,7 @@ export const Select = forwardRef(
         <select
           id={fieldId}
           ref={ref}
-          className={`w-full rounded-lg border bg-white px-3 py-2 text-sm text-ocean-text transition-colors duration-fast focus:border-ocean-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary/25 disabled:bg-ocean-surface-muted/50 ${
+          className={`w-full rounded-lg border bg-white px-3 py-2 text-base sm:text-sm text-ocean-text transition-colors duration-fast focus:border-ocean-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary/25 disabled:bg-ocean-surface-muted/50 ${
             error ? 'border-semantic-danger' : 'border-ocean-border/25'
           } ${className}`}
           {...props}
@@ -109,7 +109,7 @@ export const Textarea = forwardRef(
           id={fieldId}
           ref={ref}
           rows={rows}
-          className={`w-full rounded-lg border bg-white px-3 py-2 text-sm text-ocean-text placeholder:text-ocean-text/45 transition-colors duration-fast focus:border-ocean-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary/25 ${
+          className={`w-full rounded-lg border bg-white px-3 py-2 text-base sm:text-sm text-ocean-text placeholder:text-ocean-text/45 transition-colors duration-fast focus:border-ocean-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary/25 ${
             error ? 'border-semantic-danger' : 'border-ocean-border/25'
           } ${className}`}
           {...props}

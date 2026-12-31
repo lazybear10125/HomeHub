@@ -202,9 +202,7 @@ export function ChatComposer({
                 }
               }}
               placeholder={
-                editingMessage
-                  ? 'Nhập nội dung mới...'
-                  : `Nhắn tin vào ${activeRoom.name}... (gõ @ để nhắc tên)`
+                editingMessage ? 'Nhập nội dung mới...' : `Nhắn tin vào ${activeRoom.name}...`
               }
               className="max-h-24 min-h-[36px] flex-1 resize-none rounded-xl border border-ocean-border/25 bg-ocean-surface/35 px-3 py-2 text-xs text-ocean-text placeholder:text-ocean-text/45 focus:border-ocean-primary focus:bg-white focus:outline-none"
             />

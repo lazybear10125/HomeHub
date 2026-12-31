@@ -14,10 +14,12 @@ import {
   Select,
 } from '../../components/ui';
 import { Pagination } from '../../components/data-table';
+import { useMediaQuery } from '../../hooks/use-media-query';
 import { READING_STATUS_META, paginateRows } from '../../components/utility/utility-constants';
 import { UtilityAiScanModal } from '../../components/utility/utility-ai-scan-modal';
 
 export function TechnicianUtilityPage() {
+  const isDesktop = useMediaQuery('(min-width: 768px)');
   const toast = useToast();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -169,6 +171,140 @@ export function TechnicianUtilityPage() {
             title="Chưa có nhiệm vụ ghi chỉ số nào trong kỳ"
             description="Quản lý cần tạo kỳ ghi hoặc phân công bạn phụ trách để danh sách căn hộ hiển thị tại đây."
           />
+        ) : !isDesktop ? (
+          <div className="space-y-3">
+            {paginatedRows.items.map((row) => {
+              const cell = edits[row.apartmentId] || {
+                previousIndex: 0,
+                currentIndex: '',
+                note: '',
+              };
+              const locked = row.status === 'CONFIRMED' || row.status === 'BILLED';
+              const statusMeta = READING_STATUS_META[row.status] || {
+                label: row.status,
+                variant: 'neutral',
+              };
+              const prevId = `tech-card-prev-${row.apartmentId}`;
+              const currId = `tech-card-curr-${row.apartmentId}`;
+              const noteId = `tech-card-note-${row.apartmentId}`;
+
+              return (
+                <div
+                  key={row.apartmentId}
+                  data-hh-tech-utility-card="true"
+                  className="rounded-xl border border-ocean-border/15 bg-white p-3.5 shadow-sm space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2 border-b border-ocean-border/10 pb-2.5">
+                    <div>
+                      <div className="flex items-center gap-1.5 font-semibold text-ocean-text">
+                        {utilityType === 'ELECTRICITY' ? (
+                          <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                        ) : (
+                          <Droplets className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                        )}
+                        <span>{row.apartmentCode}</span>
+                      </div>
+                      <div className="text-[11px] text-ocean-text/55">Tầng {row.floorNumber}</div>
+                    </div>
+                    <div className="space-y-1 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
+                        <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                        {row.anomalyFlag && (
+                          <Badge variant="danger">
+                            <AlertTriangle className="h-3 w-3 inline mr-0.5" /> Bất thường
+                          </Badge>
+                        )}
+                      </div>
+                      {row.recordedAt && (
+                        <div className="text-[11px] text-ocean-text/50">
+                          {formatDateTime(row.recordedAt)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1 min-w-0">
+                      <label
+                        htmlFor={prevId}
+                        className="block text-xs font-medium text-ocean-text/75"
+                      >
+                        Chỉ số cũ ({unitLabel})
+                      </label>
+                      <input
+                        id={prevId}
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min="0"
+                        disabled={locked}
+                        value={cell.previousIndex}
+                        onChange={(e) =>
+                          updateCell(row.apartmentId, 'previousIndex', e.target.value)
+                        }
+                        className="w-full rounded-lg border border-ocean-border/25 px-2.5 py-2 text-base disabled:bg-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-1 min-w-0">
+                      <label
+                        htmlFor={currId}
+                        className="block text-xs font-medium text-ocean-text/75"
+                      >
+                        Chỉ số mới ({unitLabel})
+                      </label>
+                      <input
+                        id={currId}
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min="0"
+                        disabled={locked}
+                        placeholder="Nhập chỉ số"
+                        value={cell.currentIndex}
+                        onChange={(e) =>
+                          updateCell(row.apartmentId, 'currentIndex', e.target.value)
+                        }
+                        className="w-full rounded-lg border border-ocean-border/25 px-2.5 py-2 text-base disabled:bg-slate-100"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor={noteId}
+                      className="block text-xs font-medium text-ocean-text/75"
+                    >
+                      Ghi chú
+                    </label>
+                    <input
+                      id={noteId}
+                      type="text"
+                      disabled={locked}
+                      value={cell.note}
+                      placeholder="Ghi chú..."
+                      onChange={(e) => updateCell(row.apartmentId, 'note', e.target.value)}
+                      className="w-full rounded-lg border border-ocean-border/20 px-2.5 py-2 text-base disabled:bg-slate-100"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-ocean-border/10 pt-2.5">
+                    <Button size="sm" variant="secondary" onClick={() => setScanRow(row)}>
+                      <Camera className="h-3.5 w-3.5" /> Chụp / AI Scan
+                    </Button>
+                    {!locked && (
+                      <Button
+                        size="sm"
+                        loading={submittingId === row.apartmentId}
+                        onClick={() => handleSubmitRow(row)}
+                      >
+                        <Send className="h-3.5 w-3.5" /> Gửi chỉ số
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -211,7 +347,10 @@ export function TechnicianUtilityPage() {
                       </td>
                       <td className="py-2.5 px-3 w-32">
                         <input
+                          id={`tech-table-prev-${row.apartmentId}`}
+                          aria-label={`Chỉ số cũ ${row.apartmentCode}`}
                           type="number"
+                          inputMode="decimal"
                           step="0.01"
                           min="0"
                           disabled={locked}
@@ -224,7 +363,10 @@ export function TechnicianUtilityPage() {
                       </td>
                       <td className="py-2.5 px-3 w-36">
                         <input
+                          id={`tech-table-curr-${row.apartmentId}`}
+                          aria-label={`Chỉ số mới ${row.apartmentCode}`}
                           type="number"
+                          inputMode="decimal"
                           step="0.01"
                           min="0"
                           disabled={locked}
@@ -253,6 +395,8 @@ export function TechnicianUtilityPage() {
                       </td>
                       <td className="py-2.5 px-3">
                         <input
+                          id={`tech-table-note-${row.apartmentId}`}
+                          aria-label={`Ghi chú ${row.apartmentCode}`}
                           type="text"
                           disabled={locked}
                           value={cell.note}

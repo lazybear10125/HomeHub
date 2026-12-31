@@ -472,7 +472,7 @@ export function GoogleSheetsPage() {
                   onClick={() =>
                     handleCopyText(overview.serviceAccountEmail, 'email Service Account')
                   }
-                  className="inline-flex items-center gap-1 text-ocean-primary hover:underline"
+                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-2 sm:px-0 text-ocean-primary hover:underline"
                 >
                   <Copy className="h-3 w-3" /> Sao chép
                 </button>

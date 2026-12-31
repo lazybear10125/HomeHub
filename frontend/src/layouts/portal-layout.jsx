@@ -178,7 +178,7 @@ export function PortalLayout() {
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Đóng thanh điều hướng"
-              className="lg:hidden rounded p-1.5 text-ocean-text/60 hover:bg-ocean-surface hover:text-ocean-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
+              className="lg:hidden flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-1.5 text-ocean-text/60 hover:bg-ocean-surface hover:text-ocean-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
             >
               <X className="h-5 w-5" />
             </button>
@@ -194,7 +194,7 @@ export function PortalLayout() {
                   title={item.label}
                   onClick={() => setSidebarOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-lg border px-3 py-2 min-h-[38px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+                    `flex items-center gap-3 rounded-lg border px-3 py-2 min-h-[44px] lg:min-h-[38px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
                       sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
                     } ${
                       isActive
@@ -218,7 +218,7 @@ export function PortalLayout() {
                     type="button"
                     onClick={() => toggleGroup(group.id)}
                     aria-expanded={isOpen}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 min-h-[44px] lg:min-h-0 text-xs font-semibold uppercase tracking-wide transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
                       sidebarCollapsed ? 'lg:hidden' : ''
                     } ${
                       hasActiveChild
@@ -252,7 +252,7 @@ export function PortalLayout() {
                           title={item.label}
                           onClick={() => setSidebarOpen(false)}
                           className={({ isActive }) =>
-                            `flex items-center gap-3 rounded-lg border px-3 py-2 min-h-[38px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+                            `flex items-center gap-3 rounded-lg border px-3 py-2 min-h-[44px] lg:min-h-[38px] text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
                               sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
                             } ${
                               isActive
@@ -281,7 +281,7 @@ export function PortalLayout() {
               disabled={loggingOut}
               title="Đăng xuất"
               aria-label="Đăng xuất"
-              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 min-h-[40px] text-sm font-medium text-ocean-text/80 hover:bg-ocean-surface hover:text-semantic-danger disabled:opacity-60 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
+              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 min-h-[44px] lg:min-h-[40px] text-sm font-medium text-ocean-text/80 hover:bg-ocean-surface hover:text-semantic-danger disabled:opacity-60 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary ${
                 sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
               }`}
             >
@@ -313,7 +313,7 @@ export function PortalLayout() {
                   type="button"
                   onClick={() => setSidebarOpen(true)}
                   aria-label="Mở thanh điều hướng"
-                  className="lg:hidden rounded-lg p-2 text-ocean-text/75 hover:bg-ocean-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
+                  className="lg:hidden flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-ocean-text/75 hover:bg-ocean-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary"
                 >
                   <Menu className="h-5 w-5" />
                 </button>

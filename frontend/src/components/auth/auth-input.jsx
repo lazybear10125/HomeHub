@@ -41,7 +41,7 @@ export const AuthInput = forwardRef(function AuthInput(
           aria-invalid={Boolean(error)}
           className={`w-full rounded-lg border bg-white ${Icon ? 'pl-10' : 'pl-3.5'} ${
             allowPasswordToggle ? 'pr-11' : 'pr-3.5'
-          } py-2.5 text-sm text-ocean-text placeholder:text-ocean-text/45 transition-colors duration-fast focus:border-ocean-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary/25 ${
+          } py-2.5 text-base sm:text-sm text-ocean-text placeholder:text-ocean-text/45 transition-colors duration-fast focus:border-ocean-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary/25 ${
             error ? 'border-semantic-danger' : 'border-ocean-border/25 hover:border-ocean-border/45'
           } ${className}`}
           {...props}
@@ -51,7 +51,7 @@ export const AuthInput = forwardRef(function AuthInput(
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-ocean-text/55 hover:bg-ocean-surface hover:text-ocean-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary transition-colors duration-fast"
+            className="absolute right-0.5 sm:right-2.5 top-1/2 -translate-y-1/2 flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded p-1.5 text-ocean-text/55 hover:bg-ocean-surface hover:text-ocean-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean-primary transition-colors duration-fast"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
